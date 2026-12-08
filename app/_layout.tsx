@@ -1,56 +1,100 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { DoorIntro } from '@/components/library/Door';
+import { Button, Heading, Page } from '@/components/ui';
+import { AuthProvider, useAuth } from '@/lib/auth';
+import { PALETTES } from '@/lib/design';
+import { serif } from '@/lib/fonts';
+import { LibraryProvider, useLibrary } from '@/lib/library';
+import { supabase } from '@/lib/supabase';
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+export { ErrorBoundary } from 'expo-router';
 
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  anchor: '(tabs)',
-};
-
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-  });
+  const [loaded, error] = useFonts({ SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf') });
 
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
   useEffect(() => {
     if (error) throw error;
   }, [error]);
 
   useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
-    }
+    if (loaded) SplashScreen.hideAsync();
   }, [loaded]);
 
-  if (!loaded) {
-    return null;
-  }
-
-  return <RootLayoutNav />;
-}
-
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
+  if (!loaded) return null;
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+    <AuthProvider>
+      <LibraryProvider>
+        <RootNavigator />
+      </LibraryProvider>
+    </AuthProvider>
+  );
+}
+
+function RootNavigator() {
+  const { session, isLoading: authLoading } = useAuth();
+  const { library, design, isLoading, error, reload } = useLibrary();
+  // The door swings open once per launch (and right after finishing setup).
+  const [doorOpened, setDoorOpened] = useState(false);
+  const onDoorDone = useCallback(() => setDoorOpened(true), []);
+  const palette = PALETTES[design.palette];
+
+  if (authLoading || (session && isLoading && !library)) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.wall }}>
+        <ActivityIndicator color={palette.ink} />
+      </View>
+    );
+  }
+
+  if (session && error && !library) {
+    // Don't send someone to setup just because the network is down.
+    return (
+      <Page>
+        <Heading sub={error}>Couldn’t reach your library</Heading>
+        <Button label="Try again" icon="refresh" onPress={reload} />
+        <Button label="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} style={{ marginTop: 8 }} />
+      </Page>
+    );
+  }
+
+  const theme = {
+    ...DefaultTheme,
+    colors: { ...DefaultTheme.colors, background: palette.wall, card: palette.wall, text: palette.ink, primary: palette.accent, border: palette.wallTrim },
+  };
+
+  return (
+    <ThemeProvider value={theme}>
+      <Stack screenOptions={{ headerTitleStyle: { fontFamily: serif }, headerTintColor: palette.ink, headerBackButtonDisplayMode: 'minimal' }}>
+        <Stack.Protected guard={!session}>
+          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!!session && !library}>
+          <Stack.Screen name="setup" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!!session && !!library}>
+          <Stack.Screen name="(library)" options={{ headerShown: false }} />
+          <Stack.Screen name="book/[id]" options={{ title: 'Book' }} />
+          <Stack.Screen name="book/new" options={{ title: 'Add a book' }} />
+          <Stack.Screen name="progress" options={{ title: 'Reading progress', presentation: 'modal' }} />
+          <Stack.Screen name="discover" options={{ title: 'Discover' }} />
+          <Stack.Screen name="stats" options={{ title: 'Stats & Tracking' }} />
+          <Stack.Screen name="collection" options={{ title: 'Collection' }} />
+          <Stack.Screen name="authors" options={{ title: 'Authors I’ve Read' }} />
+          <Stack.Screen name="author" options={{ title: 'Books read' }} />
+          <Stack.Screen name="customize/index" options={{ title: 'Customize library' }} />
+          <Stack.Screen name="customize/bookcase" options={{ title: 'Bookcase' }} />
+        </Stack.Protected>
       </Stack>
+      {session && library && !doorOpened && <DoorIntro design={design} onDone={onDoorDone} />}
     </ThemeProvider>
   );
 }

@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Button, Chip, ChipRow, ErrorText, Field, Flames, Section, Toggle } from '@/components/ui';
+import { today, useLibrary } from '@/lib/library';
+import { isValidDate, shelfLabel, STATUS_LABEL } from '@/lib/queries';
+import type { Book, BookStatus } from '@/lib/types';
+
+export type BookFormValues = {
+  title: string;
+  author: string;
+  status: BookStatus;
+  spice: number | null;
+  owned: boolean;
+  finished_on: string;
+  total_pages: string;
+  tagIds: string[];
+};
+
+export const formFromBook = (b?: Book): BookFormValues => ({
+  title: b?.title ?? '',
+  author: b?.author ?? '',
+  status: b?.status ?? 'tbr',
+  spice: b?.spice ?? null,
+  owned: b?.owned ?? false,
+  finished_on: b?.finished_on ?? '',
+  total_pages: b?.total_pages ? String(b.total_pages) : '',
+  tagIds: b?.tagIds ?? [],
+});
+
+/** Validate and convert to database columns. Throws a readable message on bad input. */
+export function formToColumns(v: BookFormValues) {
+  if (!v.title.trim()) throw new Error('Every book needs a title.');
+  const pages = v.total_pages.trim() ? Number(v.total_pages) : null;
+  if (pages != null && (!Number.isInteger(pages) || pages <= 0)) throw new Error('Pages should be a whole number above 0.');
+  let finished = v.finished_on.trim() || null;
+  if (v.status === 'read' && !finished) finished = today();
+  if (finished && !isValidDate(finished)) throw new Error('Finish date should look like 2026-12-08.');
+  return {
+    title: v.title.trim(),
+    author: v.author.trim(),
+    status: v.status,
+    spice: v.spice,
+    owned: v.owned,
+    finished_on: finished,
+    total_pages: pages,
+  };
+}
+
+export function BookForm({ value, onChange, showStatus = true }: { value: BookFormValues; onChange: (v: BookFormValues) => void; showStatus?: boolean }) {
+  const { tags, library, createTag } = useLibrary();
+  const [newTag, setNewTag] = useState('');
+  const [tagError, setTagError] = useState<string | null>(null);
+  const set = <K extends keyof BookFormValues>(k: K, v: BookFormValues[K]) => onChange({ ...value, [k]: v });
+
+  const statuses: BookStatus[] = ['tbr', 'reading', 'read', 'dnf', ...(library?.custom_shelf_name ? (['custom'] as const) : [])];
+
+  const addTag = async () => {
+    if (!newTag.trim()) return;
+    setTagError(null);
+    try {
+      const existing = tags.find((t) => t.name.toLowerCase() === newTag.trim().toLowerCase());
+      const tag = existing ?? (await createTag(newTag));
+      if (!value.tagIds.includes(tag.id)) set('tagIds', [...value.tagIds, tag.id]);
+      setNewTag('');
+    } catch (e) {
+      setTagError((e as Error).message);
+    }
+  };
+
+  return (
+    <View>
+      <Field label="Title" value={value.title} onChangeText={(t) => set('title', t)} placeholder="The Name of the Book" />
+      <Field label="Author" value={value.author} onChangeText={(t) => set('author', t)} placeholder="Author name" />
+
+      {showStatus && (
+        <Section title="Reading status">
+          <ChipRow>
+            {statuses.map((s) => (
+              <Chip
+                key={s}
+                label={s === 'custom' ? shelfLabel('custom', library?.custom_shelf_name) : STATUS_LABEL[s]}
+                selected={value.status === s}
+                onPress={() => onChange({ ...value, status: s, finished_on: s === 'read' && !value.finished_on ? today() : value.finished_on })}
+              />
+            ))}
+          </ChipRow>
+        </Section>
+      )}
+
+      <Section title="Spice">
+        <Flames value={value.spice} onChange={(v) => set('spice', v)} size={28} />
+      </Section>
+
+      <Section title="Tags">
+        <ChipRow>
+          {tags.map((t) => (
+            <Chip
+              key={t.id}
+              label={t.name}
+              selected={value.tagIds.includes(t.id)}
+              onPress={() => set('tagIds', value.tagIds.includes(t.id) ? value.tagIds.filter((x) => x !== t.id) : [...value.tagIds, t.id])}
+            />
+          ))}
+        </ChipRow>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Field label="New tag" value={newTag} onChangeText={setNewTag} placeholder="e.g. enemies to lovers" onSubmitEditing={addTag} />
+          </View>
+          <Button label="Add" kind="secondary" onPress={addTag} style={{ marginBottom: 12 }} />
+        </View>
+        <ErrorText>{tagError}</ErrorText>
+      </Section>
+
+      <Section title="Details">
+        {(value.status === 'read' || value.finished_on) && (
+          <Field label="Finish date (YYYY-MM-DD)" value={value.finished_on} onChangeText={(t) => set('finished_on', t)} placeholder={today()} autoCapitalize="none" />
+        )}
+        <Field label="Total pages (optional)" value={value.total_pages} onChangeText={(t) => set('total_pages', t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" placeholder="384" />
+        <Toggle label="I own a physical copy" value={value.owned} onChange={(v) => set('owned', v)} />
+      </Section>
+    </View>
+  );
+}

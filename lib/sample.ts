@@ -1,0 +1,10 @@
+import type { Book } from './types';
+
+/** Placeholder books for design previews before your shelves have any. */
+export const SAMPLE_BOOKS: Book[] = [
+  'A Court of Ink', 'The Ivy Gate', 'Moth & Ember', 'Sixth Letter', 'The Glass Orchard', 'Small Gods of Rain',
+  'Crown of Hollow', 'Night Library', 'Saltwater Vows', 'Wren', 'The Clockmaker’s Daughter', 'Ashes',
+].map((title, i) => ({
+  id: `sample-${i}`, title, author: '', status: 'tbr', spice: null, owned: false, finished_on: null, total_pages: null,
+  progress_page: null, progress_percent: null, progress_updated_at: null, cover_url: null, source_key: null, created_at: '', tagIds: [],
+}));

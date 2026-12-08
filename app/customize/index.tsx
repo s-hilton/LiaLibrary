@@ -1,0 +1,174 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import { applyVibe, BookcaseStylePicker, PalettePicker, VibePicker, WoodPicker, woodOptions } from '@/components/DesignPickers';
+import { Bookcase } from '@/components/library/Bookcase';
+import { DoorPreview } from '@/components/library/Door';
+import { PodiumArt } from '@/components/library/Podium';
+import { Spine } from '@/components/library/Spine';
+import { Body, Button, entries, ErrorText, Field, Heading, Icon, OptionPicker, Page, Section, usePalette } from '@/components/ui';
+import { confirm } from '@/lib/confirm';
+import { DOOR_STYLES, HARDWARE, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, type Design, type HardwareId } from '@/lib/design';
+import { useLibrary } from '@/lib/library';
+import { shelfLabel } from '@/lib/queries';
+import { SAMPLE_BOOKS } from '@/lib/sample';
+import { supabase } from '@/lib/supabase';
+import type { ShelfKey } from '@/lib/types';
+
+const paintOptions = PAINTS.map((x) => ({ id: x.color ?? 'natural', label: x.name }));
+
+export default function CustomizeScreen() {
+  const { library, design, books, updateDesign, updateLibrary } = useLibrary();
+  const p = usePalette();
+  const [name, setName] = useState(library?.name ?? '');
+  const [shelfName, setShelfName] = useState(library?.custom_shelf_name ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  const change = (fn: (d: Design) => Design) => updateDesign(fn).catch((e) => setError((e as Error).message));
+  const flash = (msg: string) => {
+    setSaved(msg);
+    setTimeout(() => setSaved(null), 2000);
+  };
+
+  const saveName = async () => {
+    if (!name.trim()) return setError('Your library needs a name.');
+    try {
+      await updateLibrary({ name: name.trim() });
+      setError(null);
+      flash('Name saved');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const saveShelf = async () => {
+    try {
+      await updateLibrary({ custom_shelf_name: shelfName.trim() || null });
+      setError(null);
+      flash(shelfName.trim() ? 'Bookcase saved' : 'Bookcase removed');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const removeShelf = async () => {
+    if (books.some((b) => b.status === 'custom')) {
+      setError(`Move the books off “${library?.custom_shelf_name}” before removing it.`);
+      return;
+    }
+    if (await confirm('Remove this bookcase?', 'Its navigation label will disappear too.', 'Remove')) {
+      setShelfName('');
+      await updateLibrary({ custom_shelf_name: null });
+      await change((d) => ({ ...d, knickknacks: d.knickknacks.filter((k) => k.shelf !== 'custom'), bookcases: { ...d.bookcases, custom: undefined } }));
+    }
+  };
+
+  const shelves: ShelfKey[] = ['read', 'tbr', 'dnf', ...(library?.custom_shelf_name ? (['custom'] as const) : [])];
+  const previewBooks = books.length ? books.slice(0, 14) : SAMPLE_BOOKS;
+
+  return (
+    <Page>
+      <Heading sub={`@${library?.username}`}>Customize</Heading>
+      <ErrorText>{error}</ErrorText>
+      {saved && <Body muted>{saved} ✓</Body>}
+
+      <Section title="Library name">
+        <Field label="Name" value={name} onChangeText={setName} onSubmitEditing={saveName} />
+        <Button label="Save name" kind="secondary" onPress={saveName} disabled={name.trim() === library?.name} />
+        <Body muted style={{ marginTop: 6, fontSize: 13 }}>Your username (@{library?.username}) stays the same.</Body>
+      </Section>
+
+      <Section title="Vibe">
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Choosing a vibe resets the room’s wood, colours, door, podium and spines. Individual bookcases and decorations are kept.</Body>
+        <VibePicker value={design.vibe} onChange={(v) => change((d) => applyVibe(d, v))} />
+      </Section>
+
+      <Section title="Room preview">
+        <View style={{ backgroundColor: PALETTES[design.palette].wall, padding: 12, borderRadius: 10 }}>
+          <Bookcase shelf="tbr" books={previewBooks} design={{ ...design, bookcases: {} }} rowHeight={70} minRows={2} />
+        </View>
+      </Section>
+
+      <Section title="Wood (all bookcases)">
+        <WoodPicker value={design.wood} onChange={(w) => change((d) => ({ ...d, wood: w }))} />
+      </Section>
+      <Section title="Colour palette">
+        <PalettePicker value={design.palette} onChange={(v) => change((d) => ({ ...d, palette: v }))} />
+      </Section>
+      <Section title="Bookcase style (all bookcases)">
+        <BookcaseStylePicker value={design.bookcaseStyle} onChange={(v) => change((d) => ({ ...d, bookcaseStyle: v }))} />
+      </Section>
+
+      <Section title="Each bookcase">
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Give a bookcase its own style, wood, colour and decorations.</Body>
+        {shelves.map((s) => {
+          const own = design.bookcases[s];
+          return (
+            <Pressable
+              key={s}
+              onPress={() => router.push({ pathname: '/customize/bookcase', params: { shelf: s } })}
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: shade(p.paper, -0.12) }}>
+              <Icon name="bookshelf" size={20} color={p.paperInk} />
+              <Text style={{ flex: 1, marginLeft: 10, color: p.paperInk, fontWeight: '600' }}>{shelfLabel(s, library?.custom_shelf_name)}</Text>
+              <Text style={{ color: p.paperInk, opacity: 0.6, marginRight: 6 }}>{own && !own.matchRoom ? 'Custom' : 'Matches room'}</Text>
+              <Icon name="chevron-right" size={20} color={p.paperInk} />
+            </Pressable>
+          );
+        })}
+      </Section>
+
+      <Section title="Your own bookcase">
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>An optional fourth bookcase with its own navigation label, e.g. “Favourites” or “Re-reads”.</Body>
+        <Field label="Name" value={shelfName} onChangeText={setShelfName} maxLength={20} placeholder="Favourites" onSubmitEditing={saveShelf} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button label={library?.custom_shelf_name ? 'Rename' : 'Create bookcase'} kind="secondary" style={{ flex: 1 }} onPress={saveShelf} disabled={!shelfName.trim() || shelfName.trim() === library?.custom_shelf_name} />
+          {library?.custom_shelf_name && <Button label="Remove" kind="ghost" onPress={removeShelf} />}
+        </View>
+      </Section>
+
+      <Section title="Door">
+        <View style={{ flexDirection: 'row', gap: 16 }}>
+          <View style={{ backgroundColor: PALETTES[design.palette].wall, padding: 10, borderRadius: 8 }}>
+            <DoorPreview design={design} width={70} />
+          </View>
+          <View style={{ flex: 1, gap: 10 }}>
+            <OptionPicker options={entries(DOOR_STYLES)} value={design.door.style} onChange={(v) => change((d) => ({ ...d, door: { ...d.door, style: v } }))} />
+            <OptionPicker options={woodOptions} value={design.door.wood} onChange={(v) => change((d) => ({ ...d, door: { ...d.door, wood: v, paint: null } }))} />
+            <OptionPicker options={paintOptions} value={design.door.paint ?? 'natural'} swatch={(id) => (id === 'natural' ? null : id)} onChange={(v) => change((d) => ({ ...d, door: { ...d.door, paint: v === 'natural' ? null : v } }))} />
+            <OptionPicker
+              options={(Object.keys(HARDWARE) as HardwareId[]).map((id) => ({ id, label: HARDWARE[id].name }))}
+              value={design.door.hardware}
+              swatch={(id) => HARDWARE[id].color}
+              onChange={(v) => change((d) => ({ ...d, door: { ...d.door, hardware: v } }))}
+            />
+          </View>
+        </View>
+      </Section>
+
+      <Section title="Podium">
+        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-end' }}>
+          <PodiumArt design={design} width={90} />
+          <View style={{ flex: 1, gap: 10 }}>
+            <OptionPicker options={entries(PODIUM_STYLES)} value={design.podium.style} onChange={(v) => change((d) => ({ ...d, podium: { ...d.podium, style: v } }))} />
+            <OptionPicker options={woodOptions} value={design.podium.wood} onChange={(v) => change((d) => ({ ...d, podium: { ...d.podium, wood: v } }))} />
+          </View>
+        </View>
+      </Section>
+
+      <Section title="Book spines">
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 10, backgroundColor: shade(PALETTES[design.palette].wall, -0.2), padding: 8, borderRadius: 8 }}>
+          {SAMPLE_BOOKS.slice(0, 8).map((b) => (
+            <Spine key={b.id} book={b} palette={PALETTES[design.palette]} spineStyle={design.spines.style} shelfHeight={90} />
+          ))}
+        </View>
+        <OptionPicker options={entries(SPINE_STYLES)} value={design.spines.style} onChange={(v) => change((d) => ({ ...d, spines: { style: v } }))} />
+      </Section>
+
+      <Section title="Account">
+        <Button label="Sign out" kind="ghost" icon="logout" onPress={() => supabase.auth.signOut()} style={{ alignSelf: 'flex-start' }} />
+      </Section>
+    </Page>
+  );
+}
