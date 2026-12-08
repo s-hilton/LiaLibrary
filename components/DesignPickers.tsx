@@ -62,7 +62,7 @@ export const BookcaseStylePicker = ({ value, onChange }: { value: BookcaseStyleI
 /** Switching vibe re-applies its look but keeps per-bookcase choices and decorations. */
 export const applyVibe = (d: Design, vibe: VibeId): Design => {
   const p = VIBES[vibe].preset;
-  return { ...d, vibe, wood: p.wood, palette: p.palette, bookcaseStyle: p.bookcaseStyle, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines } };
+  return { ...d, vibe, wood: p.wood, palette: p.palette, bookcaseStyle: p.bookcaseStyle, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, backdrop: p.backdrop };
 };
 
 const styles = StyleSheet.create({

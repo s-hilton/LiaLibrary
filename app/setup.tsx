@@ -10,7 +10,7 @@ import { usernameFromName } from '@/lib/queries';
 import { SAMPLE_BOOKS } from '@/lib/sample';
 import { supabase } from '@/lib/supabase';
 
-const STEPS = ['Name', 'Vibe', 'Wood', 'Colours', 'Bookcases'] as const;
+const STEPS = ['Name', 'Vibe', 'Wood', 'Colours', 'Bookcase shape'] as const;
 
 export default function SetupScreen() {
   const { createLibrary } = useLibrary();
@@ -64,7 +64,7 @@ export default function SetupScreen() {
       )}
       {step === 4 && (
         <>
-          <Heading sub="Later you can style each bookcase on its own and add decorations.">Bookcase style</Heading>
+          <Heading sub="Later you can give each bookcase its own shape and add decorations.">Bookcase shape</Heading>
           <BookcaseStylePicker value={design.bookcaseStyle} onChange={(v) => setDesign((d) => ({ ...d, bookcaseStyle: v }))} />
         </>
       )}

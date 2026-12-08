@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Body, Button, Icon, Page, Section, usePalette } from '@/components/ui';
+import { Dagger } from '@/components/library/Dagger';
+import { Body, Button, Page, Section, usePalette } from '@/components/ui';
 import { shade } from '@/lib/design';
-import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
 import { finishedByYear, finishedThisYear } from '@/lib/queries';
 
 export default function StatsScreen() {
-  const { books } = useLibrary();
+  const { books, design } = useLibrary();
   const p = usePalette();
   const year = new Date().getFullYear();
   const thisYear = finishedThisYear(books, year);
@@ -19,8 +19,7 @@ export default function StatsScreen() {
   return (
     <Page>
       <View style={[styles.hero, { backgroundColor: p.accent }]}>
-        <Icon name="knife" size={30} color="#fff" />
-        <Text style={styles.heroNum}>{thisYear}</Text>
+        <Dagger dagger={design.dagger} count={thisYear} height={110} stabbed={false} />
         <Text style={styles.heroLabel}>{thisYear === 1 ? 'book' : 'books'} finished in {year}</Text>
       </View>
 
@@ -66,8 +65,7 @@ export default function StatsScreen() {
 
 const styles = StyleSheet.create({
   hero: { borderRadius: 14, alignItems: 'center', paddingVertical: 20 },
-  heroNum: { color: '#fff', fontFamily: serif, fontSize: 56, fontWeight: '800', lineHeight: 64 },
-  heroLabel: { color: '#fff', fontSize: 15, opacity: 0.9 },
+  heroLabel: { color: '#fff', fontSize: 15, opacity: 0.9, marginTop: 6 },
   yearRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   year: { width: 64, fontWeight: '700' },
   track: { flex: 1, height: 16, borderRadius: 8, overflow: 'hidden' },

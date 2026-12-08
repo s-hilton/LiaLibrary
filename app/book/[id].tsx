@@ -53,7 +53,8 @@ export default function BookScreen() {
       setEditing(false);
     });
 
-  const onPodium = lib.library?.current_book_id === book.id;
+  const reading = book.status === 'reading';
+  const onPodium = lib.currentBook?.id === book.id;
   const pct = progressPercent(book);
   const tagNames = book.tagIds.map((t) => lib.tags.find((x) => x.id === t)?.name).filter(Boolean);
   const customName = lib.library?.custom_shelf_name;
@@ -79,12 +80,12 @@ export default function BookScreen() {
             <View style={{ flex: 1, gap: 6 }}>
               <Heading sub={book.author || 'Unknown author'}>{book.title}</Heading>
               <Body>
-                {onPodium ? 'On the podium' : `Shelved in ${statusName}`}
+                {onPodium ? 'Open on the podium' : reading ? 'Currently reading (floating above the podium)' : `Shelved in ${statusName}`}
                 {book.status === 'read' && book.finished_on ? ` · finished ${book.finished_on}` : ''}
               </Body>
               <Flames value={book.spice} />
               <Body muted>{book.owned ? 'You own a physical copy' : 'Not owned'}{book.total_pages ? ` · ${book.total_pages} pages` : ''}</Body>
-              {onPodium && pct != null && <Body muted>Progress: {book.progress_page != null ? `page ${book.progress_page}` : `${Math.round(pct)}%`}</Body>}
+              {reading && pct != null && <Body muted>Progress: {book.progress_page != null ? `page ${book.progress_page}` : `${Math.round(pct)}%`}</Body>}
             </View>
           </View>
           {tagNames.length > 0 && <Body muted style={{ marginTop: 12 }}>Tags: {tagNames.join(', ')}</Body>}
@@ -92,8 +93,13 @@ export default function BookScreen() {
 
           <Section title="Actions">
             <View style={{ gap: 10 }}>
-              {onPodium ? (
-                <Button label="Log progress" icon="bookmark-outline" onPress={() => router.push({ pathname: '/progress', params: { id: book.id } })} />
+              {reading ? (
+                <>
+                  <Button label="Log progress" icon="bookmark-outline" onPress={() => router.push({ pathname: '/progress', params: { id: book.id } })} />
+                  {!onPodium && (
+                    <Button label="Put it on the podium" icon="book-open-page-variant" kind="secondary" busy={busy === 'settle'} onPress={() => run('settle', async () => { await lib.settleBook(book.id); router.navigate('/'); })} />
+                  )}
+                </>
               ) : (
                 <Button label="Start reading" icon="book-open-page-variant" busy={busy === 'start'} onPress={() => run('start', async () => { await lib.startReading(book.id); router.navigate('/'); })} />
               )}

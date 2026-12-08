@@ -27,7 +27,7 @@ export function Spine({ book, palette, spineStyle, shelfHeight, onPress }: Props
   const ink = isDark(color) ? '#f6efe2' : '#2a211b';
   const gold = '#d8b45a';
   // Gold lettering only where it reads; light spines get dark ink instead.
-  const lettering = spineStyle === 'gilded' && isDark(color) ? gold : ink;
+  const lettering = spineStyle === 'gilded' && isDark(color) ? gold : spineStyle === 'plain' && height > 70 ? '#2a211b' : ink;
   const band = spineStyle === 'gilded' ? gold : shade(color, isDark(color) ? 0.3 : -0.3);
 
   return (
@@ -49,6 +49,14 @@ export function Spine({ book, palette, spineStyle, shelfHeight, onPress }: Props
           transform: [{ translateY: pressed ? -6 : 0 }],
         },
       ]}>
+      {/* rounded-spine shading: light catches the left edge, shadow on the right, worn ends */}
+      <View pointerEvents="none" style={[styles.edge, { left: 0, width: Math.max(2, width * 0.18), backgroundColor: 'rgba(255,255,255,0.16)' }]} />
+      <View pointerEvents="none" style={[styles.edge, { right: 0, width: Math.max(2, width * 0.22), backgroundColor: 'rgba(0,0,0,0.22)' }]} />
+      <View pointerEvents="none" style={[styles.cap, { top: 0, backgroundColor: 'rgba(0,0,0,0.18)' }]} />
+      <View pointerEvents="none" style={[styles.cap, { bottom: 0, backgroundColor: 'rgba(0,0,0,0.25)' }]} />
+      {spineStyle === 'plain' && height > 70 && (
+        <View pointerEvents="none" style={[styles.label, { top: height * 0.22, height: height * 0.5, backgroundColor: shade(color, isDark(color) ? 0.75 : 0.55) }]} />
+      )}
       {(spineStyle === 'banded' || spineStyle === 'gilded' || spineStyle === 'leather') && (
         <>
           <View style={[styles.band, { top: 8, backgroundColor: band }]} />
@@ -87,4 +95,7 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '-90deg' }],
   },
   title: { fontFamily: serif, fontWeight: '600' },
+  edge: { position: 'absolute', top: 0, bottom: 0 },
+  cap: { position: 'absolute', left: 0, right: 0, height: 3 },
+  label: { position: 'absolute', left: '18%', right: '22%', borderRadius: 1, opacity: 0.9 },
 });
