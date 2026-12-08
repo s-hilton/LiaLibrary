@@ -89,7 +89,7 @@ export default function CustomizeScreen() {
 
       <Section title="Room preview">
         <View style={{ backgroundColor: PALETTES[design.palette].wall, padding: 12, borderRadius: 10 }}>
-          <Bookcase shelf="tbr" books={previewBooks} design={{ ...design, bookcases: {} }} rowHeight={70} minRows={2} />
+          <Bookcase shelf="tbr" books={previewBooks} design={{ ...design, bookcases: {} }} paging={false} rowHeight={70} minRows={2} />
         </View>
       </Section>
 

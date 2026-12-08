@@ -72,7 +72,7 @@ export default function SetupScreen() {
       {step > 0 && (
         <Section title="Preview">
           <View style={{ backgroundColor: PALETTES[design.palette].wall, padding: 12, borderRadius: 10 }}>
-            <Bookcase shelf="tbr" books={SAMPLE_BOOKS} design={design} rowHeight={70} minRows={2} />
+            <Bookcase shelf="tbr" books={SAMPLE_BOOKS} design={design} paging={false} rowHeight={70} minRows={2} />
           </View>
         </Section>
       )}

@@ -1,5 +1,6 @@
-import { useId, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { bookcaseLook, PALETTES, shade, type BookcaseStyleId, type Design, type Knickknack } from '@/lib/design';
@@ -82,40 +83,52 @@ export function geometry(style: BookcaseStyleId, width: number, rowCount: number
 }
 
 type Item = { type: 'book'; book: Book; width: number } | { type: 'knick'; k: Knickknack; width: number };
+type Page = Item[][];
 
-/** Fill shelves left to right (around any decorations), adding shelves until every book fits. */
+/**
+ * The bookcase has a fixed number of shelves. Books fill them left to right (around any
+ * decorations); when they are full, the rest go onto the next "page" of empty shelves.
+ */
 function layout(style: BookcaseStyleId, width: number, books: Book[], knicks: Knickknack[], rowH: number, minRows: number, design: Design) {
   const scale = (rowH * 0.8) / KNICKKNACK_HEIGHT;
   const palette = PALETTES[design.palette];
   const kWidth = (k: Knickknack) => KNICKKNACK_WIDTH[k.kind] * scale + 6;
   const bWidth = (b: Book) => spineMetrics(b, palette, rowH).width + 2;
-  const maxKnickRow = knicks.reduce((m, k) => Math.max(m, k.row), -1);
+  const rowCount = Math.max(minRows, knicks.reduce((m, k) => Math.max(m, k.row), -1) + 1);
+  const lastKnickPage = knicks.reduce((m, k) => Math.max(m, k.page ?? 0), 0);
+  const geo = geometry(style, width, rowCount, rowH);
 
-  for (let count = Math.max(minRows, maxKnickRow + 1); ; count++) {
-    const geo = geometry(style, width, count, rowH);
-    const rows: Item[][] = [];
-    let bi = 0;
-    for (let r = 0; r < count; r++) {
-      const here = knicks.filter((k) => k.row === r).sort((a, b) => a.slot - b.slot);
+  const pages: Page[] = [];
+  let bi = 0;
+  for (let p = 0; p === 0 || bi < books.length || p <= lastKnickPage; p++) {
+    const page: Page = [];
+    for (let r = 0; r < rowCount; r++) {
+      const here = knicks.filter((k) => (k.page ?? 0) === p && k.row === r).sort((a, b) => a.slot - b.slot);
       let free = geo.rows[r].w - PAD * 2 - here.reduce((s, k) => s + kWidth(k), 0);
       const items: Item[] = [];
-      while (bi < books.length && bWidth(books[bi]) <= free) {
+      // An empty shelf always takes at least one book, so a very wide spine can't stall the fill.
+      while (bi < books.length && (bWidth(books[bi]) <= free || (items.length === 0 && here.length === 0))) {
         free -= bWidth(books[bi]);
         items.push({ type: 'book', book: books[bi], width: bWidth(books[bi]) });
         bi++;
       }
       for (const k of here) items.splice(Math.min(k.slot, items.length), 0, { type: 'knick', k, width: kWidth(k) });
-      rows.push(items);
+      page.push(items);
     }
-    if (bi >= books.length || count > 400 || width < 60) return { geo, rows, scale };
+    pages.push(page);
+    if (width < 60 || p > 5000) break;
   }
+  return { geo, pages, scale };
 }
 
-/** Rows exactly as <Bookcase> will draw them at this width (used for moving knickknacks). */
-export function bookcaseRows(shelf: ShelfKey, books: Book[], design: Design, width: number, rowHeight = 120, minRows = 4) {
+/** Pages of rows exactly as <Bookcase> will draw them at this width (used for moving knickknacks). */
+export function bookcasePages(shelf: ShelfKey, books: Book[], design: Design, width: number, rowHeight = 120, minRows = 4) {
   const knicks = design.knickknacks.filter((k) => k.shelf === shelf);
-  return layout(bookcaseLook(design, shelf).style, width, books, knicks, rowHeight, minRows, design).rows;
+  return layout(bookcaseLook(design, shelf).style, width, books, knicks, rowHeight, minRows, design).pages;
 }
+
+/** Width the arrows take on each side when a bookcase has more than one fill. */
+export const ARROW_SPACE = 34;
 
 type Props = {
   shelf: ShelfKey;
@@ -123,54 +136,132 @@ type Props = {
   design: Design;
   rowHeight?: number;
   minRows?: number;
+  /** Show the shelf arrows and allow sliding between fills. Previews pass false and show the first fill. */
+  paging?: boolean;
+  onPageChange?: (page: number) => void;
   onBookPress?: (book: Book) => void;
   selectedKnickknack?: string | null;
   onKnickknackPress?: (k: Knickknack) => void;
 };
 
-export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, onBookPress, selectedKnickknack, onKnickknackPress }: Props) {
+const native = Platform.OS !== 'web';
+
+/**
+ * Where each bookcase was left, kept across screen remounts (e.g. after adding a book) so a
+ * fill that appeared while you were away still slides into view when you come back.
+ */
+const remembered = new Map<string, { page: number; pages: number; books: number }>();
+
+export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, paging = true, onPageChange, onBookPress, selectedKnickknack, onKnickknackPress }: Props) {
   const [width, setWidth] = useState(0);
+  const memory = paging ? remembered.get(shelf) : undefined;
+  const [page, setPage] = useState(memory?.page ?? 0);
+  const [seen, setSeen] = useState<{ pages: number; books: number } | null>(memory ? { pages: memory.pages, books: memory.books } : null);
+  const [pos] = useState(() => new Animated.Value(memory?.page ?? 0));
   const look = bookcaseLook(design, shelf);
   const palette = PALETTES[design.palette];
   const knicks = design.knickknacks.filter((k) => k.shelf === shelf);
-  const onLayout = (e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width));
+  // Hidden screens report a width of 0; keep the last real width so nothing re-lays out meanwhile.
+  const onLayout = (e: LayoutChangeEvent) => {
+    const w = Math.floor(e.nativeEvent.layout.width);
+    if (w > 0) setWidth(w);
+  };
 
-  if (!width) return <View onLayout={onLayout} style={styles.wrap} />;
+  // `width` is the whole space; with more than one fill, the arrows take a column on each side.
+  const full = width ? layout(look.style, width, books, knicks, rowHeight, minRows, design) : null;
+  const laid = full && paging && full.pages.length > 1 ? layout(look.style, width - ARROW_SPACE * 2, books, knicks, rowHeight, minRows, design) : full;
+  const pageCount = paging && laid ? laid.pages.length : 1;
 
-  const { geo, rows, scale } = layout(look.style, width, books, knicks, rowHeight, minRows, design);
+  // When a new book spills onto fresh shelves, slide over to them. Clamp if books were removed.
+  if (laid && (seen?.pages !== pageCount || seen?.books !== books.length)) {
+    setSeen({ pages: pageCount, books: books.length });
+    if (seen && pageCount > seen.pages && books.length > seen.books) setPage(pageCount - 1);
+    else if (page > pageCount - 1) setPage(pageCount - 1);
+  }
+  const shown = Math.min(page, pageCount - 1);
+
+  useEffect(() => {
+    const anim = Animated.timing(pos, { toValue: shown, duration: 480, easing: Easing.inOut(Easing.cubic), useNativeDriver: native });
+    anim.start();
+    onPageChange?.(shown);
+    return () => anim.stop();
+  }, [pos, shown, onPageChange]);
+
+  useEffect(() => {
+    if (paging && seen) remembered.set(shelf, { page: shown, ...seen });
+  }, [paging, shelf, shown, seen]);
+
+  const arrows = pageCount > 1;
+  const go = (d: number) => setPage(Math.max(0, Math.min(pageCount - 1, shown + d)));
 
   return (
-    <View onLayout={onLayout} style={[styles.wrap, { height: geo.height }]}>
-      <Frame geo={geo} wood={look.wood} back={look.back} rowH={rowHeight} />
-      {rows.map((items, r) => {
-        const box = geo.rows[r];
-        return (
-          <View key={r} style={[styles.row, { left: box.x, top: box.y, width: box.w, height: rowHeight, paddingHorizontal: PAD }]}>
-            {items.map((it) =>
-              it.type === 'book' ? (
-                <Spine
-                  key={it.book.id}
-                  book={it.book}
-                  palette={palette}
-                  spineStyle={design.spines.style}
-                  shelfHeight={rowHeight}
-                  onPress={onBookPress ? () => onBookPress(it.book) : undefined}
-                />
-              ) : (
-                <Pressable
-                  key={it.k.id}
-                  disabled={!onKnickknackPress}
-                  onPress={() => onKnickknackPress?.(it.k)}
-                  accessibilityLabel={`${it.k.kind} decoration`}
-                  style={[styles.knick, selectedKnickknack === it.k.id && styles.knickSelected]}>
-                  <KnickknackArt kind={it.k.kind} scale={scale} accent={palette.accent} />
-                </Pressable>
-              )
-            )}
-          </View>
-        );
-      })}
+    <View style={styles.wrap} onLayout={onLayout}>
+      <View style={styles.sideBySide}>
+        {arrows && <Arrow dir={-1} disabled={shown === 0} color={palette.accent} onPress={() => go(-1)} />}
+        <View style={[styles.body, laid && { height: laid.geo.height }]}>
+          {laid && (
+            <>
+              <Frame geo={laid.geo} wood={look.wood} back={look.back} rowH={rowHeight} />
+              {laid.geo.rows.map((box, r) => (
+                // The frame stays put; each shelf's contents slide sideways inside its opening.
+                <View key={r} style={[styles.row, { left: box.x, top: box.y, width: box.w, height: rowHeight }]}>
+                  <Animated.View style={[styles.strip, { width: box.w * pageCount, transform: [{ translateX: Animated.multiply(pos, -box.w) }] }]}>
+                    {laid.pages.slice(0, pageCount).map((pg, p) =>
+                      Math.abs(p - shown) > 1 ? null : (
+                        <View key={p} style={[styles.pageRow, { left: p * box.w, width: box.w }]}>
+                          {pg[r].map((it) =>
+                            it.type === 'book' ? (
+                              <Spine
+                                key={it.book.id}
+                                book={it.book}
+                                palette={palette}
+                                spineStyle={design.spines.style}
+                                shelfHeight={rowHeight}
+                                onPress={onBookPress ? () => onBookPress(it.book) : undefined}
+                              />
+                            ) : (
+                              <Pressable
+                                key={it.k.id}
+                                disabled={!onKnickknackPress}
+                                onPress={() => onKnickknackPress?.(it.k)}
+                                accessibilityLabel={`${it.k.kind} decoration`}
+                                style={[styles.knick, selectedKnickknack === it.k.id && styles.knickSelected]}>
+                                <KnickknackArt kind={it.k.kind} scale={laid.scale} accent={palette.accent} />
+                              </Pressable>
+                            )
+                          )}
+                        </View>
+                      )
+                    )}
+                  </Animated.View>
+                </View>
+              ))}
+            </>
+          )}
+        </View>
+        {arrows && <Arrow dir={1} disabled={shown === pageCount - 1} color={palette.accent} onPress={() => go(1)} />}
+      </View>
+      {arrows && (
+        <Text style={[styles.pageLabel, { color: palette.ink }]}>
+          Shelves {shown + 1} of {pageCount}
+        </Text>
+      )}
     </View>
+  );
+}
+
+function Arrow({ dir, disabled, color, onPress }: { dir: 1 | -1; disabled: boolean; color: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={dir < 0 ? 'Previous shelves' : 'Next shelves'}
+      accessibilityState={{ disabled }}
+      style={[styles.arrow, { backgroundColor: color, opacity: disabled ? 0.3 : 1 }]}>
+      <MaterialCommunityIcons name={dir < 0 ? 'chevron-left' : 'chevron-right'} size={24} color="#fff" />
+    </Pressable>
   );
 }
 
@@ -381,7 +472,13 @@ function Drawers({ x, y, w, h, wood }: { x: number; y: number; w: number; h: num
 
 const styles = StyleSheet.create({
   wrap: { width: '100%' },
-  row: { position: 'absolute', flexDirection: 'row', alignItems: 'flex-end', overflow: 'hidden' },
+  sideBySide: { flexDirection: 'row', alignItems: 'center' },
+  body: { flex: 1 },
+  row: { position: 'absolute', overflow: 'hidden' },
+  strip: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  pageRow: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: PAD },
+  arrow: { width: ARROW_SPACE - 6, height: ARROW_SPACE - 6, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginHorizontal: 3, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 3 },
+  pageLabel: { textAlign: 'center', fontSize: 12, opacity: 0.75, marginTop: 6 },
   knick: { alignSelf: 'flex-end', marginHorizontal: 3, borderWidth: 1, borderColor: 'transparent', borderRadius: 6 },
   knickSelected: { backgroundColor: 'rgba(255,215,120,0.35)', borderColor: '#ffd778' },
 });

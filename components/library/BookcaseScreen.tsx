@@ -9,7 +9,7 @@ import { useLibrary } from '@/lib/library';
 import { shelfBooks, shelfLabel } from '@/lib/queries';
 import type { ShelfKey } from '@/lib/types';
 
-import { Bookcase, bookcaseRows } from './Bookcase';
+import { ARROW_SPACE, Bookcase, bookcasePages } from './Bookcase';
 import { KnickknackArt } from './Knickknack';
 import { TopBar } from './TopBar';
 
@@ -35,19 +35,23 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   }
   const [selected, setSelected] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
   const palette = PALETTES[design.palette];
   const onShelf = shelfBooks(books, shelf);
   const label = shelfLabel(shelf, library?.custom_shelf_name);
   const shelfBack = bookcaseLook(design, shelf).back;
 
-  const rows = width ? bookcaseRows(shelf, onShelf, design, width) : [];
-  const chosen = design.knickknacks.find((k) => k.id === selected) ?? null;
+  // Mirror the bookcase's own layout: it narrows by the arrow columns once there is a second fill.
+  const pagesWide = width ? bookcasePages(shelf, onShelf, design, width) : [];
+  const pages = pagesWide.length > 1 ? bookcasePages(shelf, onShelf, design, width - ARROW_SPACE * 2) : pagesWide;
+  const rows = pages[Math.min(page, pages.length - 1)] ?? [];
+  const chosen = design.knickknacks.find((k) => k.id === selected && (k.page ?? 0) === page) ?? null;
 
   const save = (change: (all: Knickknack[]) => Knickknack[]) =>
     updateDesign((d) => ({ ...d, knickknacks: change(d.knickknacks) }));
 
   const add = (kind: KnickknackKind) => {
-    const k: Knickknack = { id: newId(), kind, shelf, row: 0, slot: rows[0]?.length ?? 0 };
+    const k: Knickknack = { id: newId(), kind, shelf, page, row: 0, slot: rows[0]?.length ?? 0 };
     save((all) => [...all, k]);
     setSelected(k.id);
   };
@@ -73,7 +77,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
         })
       );
     } else {
-      const row = Math.max(0, Math.min(rows.length, chosen.row + dy));
+      const row = Math.max(0, Math.min(rows.length - 1, chosen.row + dy));
       if (row === chosen.row) return;
       save((all) => all.map((k) => (k.id === chosen.id ? { ...k, row, slot: current } : pin(k))));
     }
@@ -108,11 +112,12 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           </Pressable>
         </View>
 
-        <View style={styles.case} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+        <View style={styles.case} onLayout={(e) => e.nativeEvent.layout.width > 0 && setWidth(Math.floor(e.nativeEvent.layout.width))}>
           <Bookcase
             shelf={shelf}
             books={onShelf}
             design={design}
+            onPageChange={setPage}
             onBookPress={decorating ? undefined : (b) => router.push({ pathname: '/book/[id]', params: { id: b.id } })}
             selectedKnickknack={selected}
             onKnickknackPress={decorating ? (k) => setSelected(k.id === selected ? null : k.id) : undefined}

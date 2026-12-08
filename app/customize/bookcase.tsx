@@ -34,7 +34,7 @@ export default function BookcaseCustomizeScreen() {
       <ErrorText>{error}</ErrorText>
 
       <View style={{ backgroundColor: PALETTES[design.palette].wall, padding: 12, borderRadius: 10, marginBottom: 8 }}>
-        <Bookcase shelf={shelf} books={onShelf.length ? onShelf : SAMPLE_BOOKS} design={design} rowHeight={70} minRows={3} />
+        <Bookcase shelf={shelf} books={onShelf.length ? onShelf : SAMPLE_BOOKS} design={design} paging={false} rowHeight={70} minRows={3} />
       </View>
 
       <Toggle label="Match the rest of the room" value={own.matchRoom} onChange={(v) => set({ matchRoom: v })} />
