@@ -3,11 +3,16 @@ import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/ui';
-import { PALETTES, shade, WOODS } from '@/lib/design';
+import { PALETTES, WOODS } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
 import { finishedThisYear } from '@/lib/queries';
+
+import { Dagger, DAGGER_VIEW, ENTRY_Y } from './Dagger';
+
+const DAGGER_H = 108;
+/** How far below the top edge of the bar the blade goes in. */
+const DAGGER_ENTRY_OFFSET = 18;
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -42,13 +47,14 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
         <NavLabel label="Read" active={active === 'read'} color={ink} accent={palette.accent} onPress={() => go('read')} />
         <NavLabel label="TBR" active={active === 'tbr'} color={ink} accent={palette.accent} onPress={() => go('tbr')} />
       </View>
+      {/* The dagger is stabbed into the bar; its blade shows this year's count. */}
+      <View style={styles.daggerGap} />
       <Pressable
         onPress={() => router.push('/stats')}
-        style={[styles.knife, { backgroundColor: palette.accent, borderColor: shade(palette.accent, -0.3) }]}
+        style={[styles.dagger, { top: DAGGER_ENTRY_OFFSET - ENTRY_Y * (DAGGER_H / DAGGER_VIEW.height), marginLeft: -(DAGGER_VIEW.width * (DAGGER_H / DAGGER_VIEW.height)) / 2 }]}
         accessibilityRole="button"
         accessibilityLabel={`${count} books finished this year. Open Stats and Tracking`}>
-        <Icon name="knife" size={22} color="#fff" />
-        <Text style={styles.count}>{count}</Text>
+        <Dagger dagger={design.dagger} count={count} height={DAGGER_H} />
       </Pressable>
       <View style={styles.side}>
         <NavLabel label="DNF" active={active === 'dnf'} color={ink} accent={palette.accent} onPress={() => go('dnf')} />
@@ -64,6 +70,6 @@ const styles = StyleSheet.create({
   tab: { alignItems: 'center', paddingHorizontal: 6, paddingVertical: 6, maxWidth: 110 },
   label: { fontFamily: serif, fontSize: 16, fontWeight: '700' },
   underline: { height: 3, width: 24, borderRadius: 2, marginTop: 4 },
-  knife: { width: 62, height: 62, borderRadius: 31, borderWidth: 3, alignItems: 'center', justifyContent: 'center', marginTop: -28, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
-  count: { color: '#fff', fontWeight: '800', fontSize: 13, marginTop: -2 },
+  daggerGap: { width: 70 },
+  dagger: { position: 'absolute', left: '50%', zIndex: 5 },
 });

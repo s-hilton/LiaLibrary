@@ -4,12 +4,17 @@ import type { ShelfKey } from './types';
 
 export type WoodId = 'oak' | 'walnut' | 'cherry' | 'mahogany' | 'ebony' | 'birch' | 'maple' | 'whitewash';
 export type PaletteId = 'hearth' | 'scholar' | 'moss' | 'nocturne' | 'linen' | 'confection';
-export type BookcaseStyleId = 'classic' | 'arched' | 'gothic' | 'floating' | 'apothecary';
+export type BookcaseStyleId = 'classic' | 'arched' | 'gothic' | 'tower' | 'round' | 'stepped' | 'apothecary' | 'floating';
 export type DoorStyleId = 'panel' | 'arched' | 'double' | 'gothic';
 export type PodiumStyleId = 'lectern' | 'pedestal' | 'stand';
 export type SpineStyleId = 'plain' | 'banded' | 'gilded' | 'leather';
 export type HardwareId = 'brass' | 'iron' | 'silver';
 export type VibeId = 'cozy_cottage' | 'dark_academia' | 'enchanted_forest' | 'gothic_romance' | 'modern_minimal' | 'fairytale';
+export type DaggerStyleId = 'classic' | 'ornate' | 'kris' | 'stiletto';
+export type MetalId = 'steel' | 'silver' | 'gold' | 'bronze' | 'obsidian';
+export type GripId = 'leather' | 'black' | 'crimson' | 'bone' | 'emerald';
+export type GemId = 'none' | 'ruby' | 'emerald' | 'sapphire' | 'amethyst';
+export type BackdropId = 'hearth' | 'arched_window' | 'forest' | 'rose_window' | 'gallery' | 'starry';
 export type KnickknackKind = 'candle' | 'plant' | 'bookend' | 'lantern' | 'teacup' | 'crystal' | 'skull' | 'hourglass';
 
 export type BookcaseDesign = {
@@ -35,6 +40,8 @@ export type Design = {
   door: { style: DoorStyleId; wood: WoodId; paint: string | null; hardware: HardwareId };
   podium: { style: PodiumStyleId; wood: WoodId };
   spines: { style: SpineStyleId };
+  dagger: { style: DaggerStyleId; metal: MetalId; grip: GripId; gem: GemId };
+  backdrop: BackdropId;
   bookcases: Partial<Record<ShelfKey, BookcaseDesign>>;
   knickknacks: Knickknack[];
 };
@@ -104,9 +111,47 @@ export const PALETTES: Record<PaletteId, Palette> = {
 export const BOOKCASE_STYLES: Record<BookcaseStyleId, string> = {
   classic: 'Classic',
   arched: 'Arched',
-  gothic: 'Gothic',
-  floating: 'Floating',
+  gothic: 'Gothic spire',
+  tower: 'Domed tower',
+  round: 'Round',
+  stepped: 'Tiered',
   apothecary: 'Apothecary',
+  floating: 'Floating shelves',
+};
+export const DAGGER_STYLES: Record<DaggerStyleId, string> = {
+  classic: 'Classic',
+  ornate: 'Ornate',
+  kris: 'Wavy kris',
+  stiletto: 'Stiletto',
+};
+export const METALS: Record<MetalId, { name: string; base: string; light: string; dark: string; engrave: string }> = {
+  steel: { name: 'Steel', base: '#aeb6bf', light: '#eef2f6', dark: '#5f6872', engrave: '#2f353c' },
+  silver: { name: 'Silver', base: '#cfd3d8', light: '#ffffff', dark: '#8a9098', engrave: '#3a3f46' },
+  gold: { name: 'Gold', base: '#d4ad45', light: '#fbe7a1', dark: '#8a6a1c', engrave: '#4a3608' },
+  bronze: { name: 'Bronze', base: '#b4743a', light: '#e8b47a', dark: '#6b3f18', engrave: '#33190a' },
+  obsidian: { name: 'Obsidian', base: '#2c2a35', light: '#77758c', dark: '#0f0e14', engrave: '#e3c46a' },
+};
+export const GRIPS: Record<GripId, { name: string; color: string }> = {
+  leather: { name: 'Leather', color: '#6b4226' },
+  black: { name: 'Black', color: '#24211f' },
+  crimson: { name: 'Crimson', color: '#7a1f2b' },
+  bone: { name: 'Bone', color: '#e6dac0' },
+  emerald: { name: 'Emerald', color: '#1f5a3e' },
+};
+export const GEMS: Record<GemId, { name: string; color: string | null }> = {
+  none: { name: 'None', color: null },
+  ruby: { name: 'Ruby', color: '#c0122f' },
+  emerald: { name: 'Emerald', color: '#18a058' },
+  sapphire: { name: 'Sapphire', color: '#1f4fc0' },
+  amethyst: { name: 'Amethyst', color: '#8b3fc0' },
+};
+export const BACKDROPS: Record<BackdropId, string> = {
+  hearth: 'Hearth',
+  arched_window: 'Moonlit window',
+  forest: 'Forest window',
+  rose_window: 'Rose window',
+  gallery: 'Gallery window',
+  starry: 'Starry tower',
 };
 export const DOOR_STYLES: Record<DoorStyleId, string> = {
   panel: 'Panelled',
@@ -151,36 +196,36 @@ export const KNICKKNACKS: Record<KnickknackKind, string> = {
   hourglass: 'Hourglass',
 };
 
-export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<Design, 'wood' | 'palette' | 'bookcaseStyle' | 'door' | 'podium' | 'spines'> }> = {
+export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<Design, 'wood' | 'palette' | 'bookcaseStyle' | 'door' | 'podium' | 'spines' | 'dagger' | 'backdrop'> }> = {
   cozy_cottage: {
     name: 'Cozy Cottage', blurb: 'Warm oak, candlelight, well-loved spines',
-    preset: { wood: 'oak', palette: 'hearth', bookcaseStyle: 'classic', door: { style: 'panel', wood: 'oak', paint: null, hardware: 'brass' }, podium: { style: 'lectern', wood: 'oak' }, spines: { style: 'plain' } },
+    preset: { wood: 'oak', palette: 'hearth', bookcaseStyle: 'classic', door: { style: 'panel', wood: 'oak', paint: null, hardware: 'brass' }, podium: { style: 'lectern', wood: 'oak' }, spines: { style: 'plain' }, dagger: { style: 'classic', metal: 'steel', grip: 'leather', gem: 'none' }, backdrop: 'hearth' },
   },
   dark_academia: {
     name: 'Dark Academia', blurb: 'Walnut, gilt lettering, old leather',
-    preset: { wood: 'walnut', palette: 'scholar', bookcaseStyle: 'arched', door: { style: 'double', wood: 'walnut', paint: null, hardware: 'brass' }, podium: { style: 'pedestal', wood: 'walnut' }, spines: { style: 'gilded' } },
+    preset: { wood: 'walnut', palette: 'scholar', bookcaseStyle: 'arched', door: { style: 'double', wood: 'walnut', paint: null, hardware: 'brass' }, podium: { style: 'pedestal', wood: 'walnut' }, spines: { style: 'gilded' }, dagger: { style: 'ornate', metal: 'gold', grip: 'black', gem: 'ruby' }, backdrop: 'arched_window' },
   },
   enchanted_forest: {
     name: 'Enchanted Forest', blurb: 'Mossy greens and cherry wood',
-    preset: { wood: 'cherry', palette: 'moss', bookcaseStyle: 'arched', door: { style: 'arched', wood: 'cherry', paint: null, hardware: 'iron' }, podium: { style: 'stand', wood: 'cherry' }, spines: { style: 'banded' } },
+    preset: { wood: 'cherry', palette: 'moss', bookcaseStyle: 'arched', door: { style: 'arched', wood: 'cherry', paint: null, hardware: 'iron' }, podium: { style: 'stand', wood: 'cherry' }, spines: { style: 'banded' }, dagger: { style: 'kris', metal: 'bronze', grip: 'emerald', gem: 'emerald' }, backdrop: 'forest' },
   },
   gothic_romance: {
     name: 'Gothic Romance', blurb: 'Ebony, candle smoke, crimson',
-    preset: { wood: 'ebony', palette: 'nocturne', bookcaseStyle: 'gothic', door: { style: 'gothic', wood: 'ebony', paint: null, hardware: 'iron' }, podium: { style: 'pedestal', wood: 'ebony' }, spines: { style: 'leather' } },
+    preset: { wood: 'ebony', palette: 'nocturne', bookcaseStyle: 'gothic', door: { style: 'gothic', wood: 'ebony', paint: null, hardware: 'iron' }, podium: { style: 'pedestal', wood: 'ebony' }, spines: { style: 'leather' }, dagger: { style: 'ornate', metal: 'obsidian', grip: 'crimson', gem: 'amethyst' }, backdrop: 'rose_window' },
   },
   modern_minimal: {
     name: 'Modern Minimal', blurb: 'Pale birch, quiet neutrals',
-    preset: { wood: 'birch', palette: 'linen', bookcaseStyle: 'floating', door: { style: 'panel', wood: 'birch', paint: null, hardware: 'silver' }, podium: { style: 'stand', wood: 'birch' }, spines: { style: 'plain' } },
+    preset: { wood: 'birch', palette: 'linen', bookcaseStyle: 'floating', door: { style: 'panel', wood: 'birch', paint: null, hardware: 'silver' }, podium: { style: 'stand', wood: 'birch' }, spines: { style: 'plain' }, dagger: { style: 'stiletto', metal: 'silver', grip: 'black', gem: 'none' }, backdrop: 'gallery' },
   },
   fairytale: {
     name: 'Fairytale', blurb: 'Whitewashed shelves and sugared pastels',
-    preset: { wood: 'whitewash', palette: 'confection', bookcaseStyle: 'arched', door: { style: 'arched', wood: 'whitewash', paint: '#e3b7c0', hardware: 'brass' }, podium: { style: 'lectern', wood: 'whitewash' }, spines: { style: 'banded' } },
+    preset: { wood: 'whitewash', palette: 'confection', bookcaseStyle: 'arched', door: { style: 'arched', wood: 'whitewash', paint: '#e3b7c0', hardware: 'brass' }, podium: { style: 'lectern', wood: 'whitewash' }, spines: { style: 'banded' }, dagger: { style: 'ornate', metal: 'gold', grip: 'bone', gem: 'sapphire' }, backdrop: 'starry' },
   },
 };
 
 export function designFromVibe(vibe: VibeId): Design {
   const p = VIBES[vibe].preset;
-  return { vibe, ...p, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, bookcases: {}, knickknacks: [] };
+  return { vibe, ...p, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, bookcases: {}, knickknacks: [] };
 }
 
 /** Fill in anything missing (older rows, partial JSON) with the vibe's defaults. */
@@ -194,6 +239,9 @@ export function resolveDesign(partial: Partial<Design> | null | undefined): Desi
     door: { ...base.door, ...partial?.door },
     podium: { ...base.podium, ...partial?.podium },
     spines: { ...base.spines, ...partial?.spines },
+    dagger: { ...base.dagger, ...partial?.dagger },
+    backdrop: partial?.backdrop && BACKDROPS[partial.backdrop] ? partial.backdrop : base.backdrop,
+    bookcaseStyle: partial?.bookcaseStyle && BOOKCASE_STYLES[partial.bookcaseStyle] ? partial.bookcaseStyle : base.bookcaseStyle,
     bookcases: partial?.bookcases ?? {},
     knickknacks: partial?.knickknacks ?? [],
   };

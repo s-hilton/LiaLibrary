@@ -16,7 +16,11 @@ type LibraryState = {
   design: Design;
   books: Book[];
   tags: Tag[];
+  /** Every book you're reading (they all live on the podium). */
+  readingBooks: Book[];
+  /** The one resting open on the podium; the rest float above it. */
   currentBook: Book | null;
+  settleBook: (id: string) => Promise<void>;
   reload: () => Promise<void>;
   createLibrary: (name: string, design: Design) => Promise<Library>;
   updateLibrary: (patch: Partial<Pick<Library, 'name' | 'custom_shelf_name'>>) => Promise<void>;
@@ -113,6 +117,10 @@ export function LibraryProvider({ children }: PropsWithChildren) {
   }, [userId]);
 
   const design = useMemo(() => resolveDesign(library?.design), [library?.design]);
+  const readingBooks = useMemo(
+    () => books.filter((b) => b.status === 'reading').sort((a, b) => (b.progress_updated_at ?? b.created_at).localeCompare(a.progress_updated_at ?? a.created_at)),
+    [books]
+  );
 
   const patchLibrary = useCallback(async (patch: Partial<Library>) => {
     const { data, error } = await supabase.from('libraries').update(patch).eq('user_id', userId!).select('*').single();
@@ -134,7 +142,20 @@ export function LibraryProvider({ children }: PropsWithChildren) {
     design,
     books,
     tags,
-    currentBook: books.find((b) => b.id === library?.current_book_id) ?? null,
+    readingBooks,
+    currentBook: readingBooks.length === 1 ? readingBooks[0] : readingBooks.find((b) => b.id === library?.current_book_id) ?? null,
+
+    async settleBook(id) {
+      if (library?.current_book_id === id) return;
+      const previous = library?.current_book_id ?? null;
+      setLibrary((l) => (l ? { ...l, current_book_id: id } : l)); // settle immediately; save in the background
+      try {
+        await patchLibrary({ current_book_id: id });
+      } catch (e) {
+        setLibrary((l) => (l ? { ...l, current_book_id: previous } : l));
+        throw e;
+      }
+    },
     reload,
 
     async createLibrary(name, d) {
@@ -189,12 +210,7 @@ export function LibraryProvider({ children }: PropsWithChildren) {
     },
 
     async startReading(id) {
-      // Only one book sits on the podium: the one it replaces goes back to TBR.
-      const previous = library?.current_book_id;
-      if (previous && previous !== id) {
-        const prevBook = books.find((b) => b.id === previous);
-        if (prevBook?.status === 'reading') await updateBook(previous, { status: 'tbr' });
-      }
+      // Joins any other books in progress; the newly started one settles onto the podium.
       await updateBook(id, { status: 'reading' });
       await patchLibrary({ current_book_id: id });
     },

@@ -9,17 +9,18 @@ export function BookCover({ book, width, palette }: { book: Pick<Book, 'id' | 't
   const height = width * 1.5;
   const color = palette.spines[hashString(book.id + book.title) % palette.spines.length];
   const ink = isDark(color) ? '#f6efe2' : '#2a211b';
+  const small = width < 80;
   if (book.cover_url) {
     return <Image source={{ uri: book.cover_url }} style={[styles.cover, { width, height }]} accessibilityLabel={`Cover of ${book.title}`} />;
   }
   return (
-    <View style={[styles.cover, { width, height, backgroundColor: color, borderColor: shade(color, -0.35) }]}>
-      <View style={[styles.coverFrame, { borderColor: ink + '66' }]}>
-        <Text style={[styles.coverTitle, { color: ink, fontSize: Math.max(11, width / 8) }]} numberOfLines={4}>
+    <View style={[styles.cover, { width, height, backgroundColor: color, borderColor: shade(color, -0.35), padding: small ? 3 : 6 }]}>
+      <View style={[styles.coverFrame, { borderColor: ink + '66', padding: small ? 3 : 6 }]}>
+        <Text style={[styles.coverTitle, { color: ink, fontSize: small ? Math.max(8, width / 6.5) : Math.max(11, width / 8), marginTop: small ? 3 : 8 }]} numberOfLines={small ? 5 : 4}>
           {book.title}
         </Text>
         {!!book.author && (
-          <Text style={[styles.coverAuthor, { color: ink, fontSize: Math.max(9, width / 13) }]} numberOfLines={2}>
+          <Text style={[styles.coverAuthor, { color: ink, fontSize: small ? Math.max(7, width / 9) : Math.max(9, width / 13) }]} numberOfLines={2}>
             {book.author}
           </Text>
         )}

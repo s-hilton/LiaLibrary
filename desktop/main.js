@@ -1,4 +1,4 @@
-// Electron shell for Lia Library: serves the Expo web export (../dist) over a
+// Electron shell for Lore: serves the Expo web export (../dist) over a
 // custom app:// scheme so client-side routing and localStorage work offline.
 const { app, BrowserWindow, protocol, net, shell } = require('electron');
 const path = require('node:path');

@@ -3,15 +3,17 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { applyVibe, BookcaseStylePicker, PalettePicker, VibePicker, WoodPicker, woodOptions } from '@/components/DesignPickers';
+import { BackdropPreview } from '@/components/library/Backdrop';
 import { Bookcase } from '@/components/library/Bookcase';
+import { Dagger } from '@/components/library/Dagger';
 import { DoorPreview } from '@/components/library/Door';
 import { PodiumArt } from '@/components/library/Podium';
 import { Spine } from '@/components/library/Spine';
 import { Body, Button, entries, ErrorText, Field, Heading, Icon, OptionPicker, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
-import { DOOR_STYLES, HARDWARE, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, type Design, type HardwareId } from '@/lib/design';
+import { BACKDROPS, DAGGER_STYLES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
 import { useLibrary } from '@/lib/library';
-import { shelfLabel } from '@/lib/queries';
+import { finishedThisYear, shelfLabel } from '@/lib/queries';
 import { SAMPLE_BOOKS } from '@/lib/sample';
 import { supabase } from '@/lib/supabase';
 import type { ShelfKey } from '@/lib/types';
@@ -81,7 +83,7 @@ export default function CustomizeScreen() {
       </Section>
 
       <Section title="Vibe">
-        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Choosing a vibe resets the room’s wood, colours, door, podium and spines. Individual bookcases and decorations are kept.</Body>
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Choosing a vibe resets the room’s wood, colours, backdrop, door, podium, dagger and spines. Individual bookcases and decorations are kept.</Body>
         <VibePicker value={design.vibe} onChange={(v) => change((d) => applyVibe(d, v))} />
       </Section>
 
@@ -97,7 +99,14 @@ export default function CustomizeScreen() {
       <Section title="Colour palette">
         <PalettePicker value={design.palette} onChange={(v) => change((d) => ({ ...d, palette: v }))} />
       </Section>
-      <Section title="Bookcase style (all bookcases)">
+      <Section title="Room backdrop">
+        <BackdropPreview design={design} />
+        <View style={{ marginTop: 10 }}>
+          <OptionPicker options={entries(BACKDROPS)} value={design.backdrop} onChange={(v) => change((d) => ({ ...d, backdrop: v }))} />
+        </View>
+      </Section>
+
+      <Section title="Bookcase shape (all bookcases)">
         <BookcaseStylePicker value={design.bookcaseStyle} onChange={(v) => change((d) => ({ ...d, bookcaseStyle: v }))} />
       </Section>
 
@@ -153,6 +162,21 @@ export default function CustomizeScreen() {
           <View style={{ flex: 1, gap: 10 }}>
             <OptionPicker options={entries(PODIUM_STYLES)} value={design.podium.style} onChange={(v) => change((d) => ({ ...d, podium: { ...d.podium, style: v } }))} />
             <OptionPicker options={woodOptions} value={design.podium.wood} onChange={(v) => change((d) => ({ ...d, podium: { ...d.podium, wood: v } }))} />
+          </View>
+        </View>
+      </Section>
+
+      <Section title="Dagger">
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Stabbed into the bottom bar, engraved with how many books you’ve finished this year.</Body>
+        <View style={{ flexDirection: 'row', gap: 16 }}>
+          <View style={{ backgroundColor: WOODS[design.wood].dark, borderRadius: 8, paddingHorizontal: 12, paddingTop: 6, height: 128, justifyContent: 'flex-start' }}>
+            <Dagger dagger={design.dagger} count={finishedThisYear(books)} height={112} />
+          </View>
+          <View style={{ flex: 1, gap: 10 }}>
+            <OptionPicker options={entries(DAGGER_STYLES)} value={design.dagger.style} onChange={(v) => change((d) => ({ ...d, dagger: { ...d.dagger, style: v } }))} />
+            <OptionPicker options={(Object.keys(METALS) as MetalId[]).map((id) => ({ id, label: METALS[id].name }))} value={design.dagger.metal} swatch={(id) => METALS[id].base} onChange={(v) => change((d) => ({ ...d, dagger: { ...d.dagger, metal: v } }))} />
+            <OptionPicker options={(Object.keys(GRIPS) as GripId[]).map((id) => ({ id, label: `${GRIPS[id].name} grip` }))} value={design.dagger.grip} swatch={(id) => GRIPS[id].color} onChange={(v) => change((d) => ({ ...d, dagger: { ...d.dagger, grip: v } }))} />
+            <OptionPicker options={(Object.keys(GEMS) as GemId[]).map((id) => ({ id, label: id === 'none' ? 'No gem' : GEMS[id].name }))} value={design.dagger.gem} swatch={(id) => GEMS[id].color} onChange={(v) => change((d) => ({ ...d, dagger: { ...d.dagger, gem: v } }))} />
           </View>
         </View>
       </Section>
