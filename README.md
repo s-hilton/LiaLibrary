@@ -34,6 +34,19 @@ npm run desktop:dist   # installers (.dmg / .exe / .AppImage) in desktop/dist
 
 Store builds for iOS/Android: `npx eas-cli@latest build --platform all` (no Mac needed for iOS).
 
+## Website (GitHub Pages)
+
+Every push to `main` builds the web app and publishes it to `https://<user>.github.io/LiaLibrary/`
+(`.github/workflows/deploy-pages.yml`). One-time setup in the GitHub repo:
+
+1. **Settings → Pages → Build and deployment → Source:** "GitHub Actions".
+2. **Settings → Secrets and variables → Actions → New repository secret:** add
+   `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (same values as your `.env`).
+3. In Supabase, **Authentication → URL Configuration → Site URL:** set it to your Pages address so
+   confirmation emails link back to the site.
+
+To redeploy without a code change: **Actions → Deploy to GitHub Pages → Run workflow**.
+
 ## Features
 
 - **Account & setup:** create an account, name your library (a username is generated from the name),
