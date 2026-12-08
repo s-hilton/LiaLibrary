@@ -1,4 +1,4 @@
-# Lia Library
+# Lore
 
 One React Native codebase for **iOS, Android, web, and desktop** (Windows/macOS/Linux),
 backed by **Supabase**.

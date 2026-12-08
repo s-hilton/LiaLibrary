@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Body, Button, ErrorText, Field, Icon, Page, usePalette } from '@/components/ui';
+import { Logo } from '@/components/Logo';
+import { Body, Button, ErrorText, Field, Page, usePalette } from '@/components/ui';
 import { serif } from '@/lib/fonts';
 import { supabase } from '@/lib/supabase';
 
@@ -31,8 +32,8 @@ export default function SignInScreen() {
   return (
     <Page contentStyle={{ justifyContent: 'center', flexGrow: 1 }}>
       <View style={styles.head}>
-        <Icon name="door-closed" size={48} color={p.accent} />
-        <Text style={[styles.title, { color: p.paperInk }]}>Lia Library</Text>
+        <Logo size={64} color={p.accent} />
+        <Text style={[styles.title, { color: p.paperInk }]}>Lore</Text>
         <Body muted>{mode === 'signUp' ? 'Create your account to build your library.' : 'Welcome back.'}</Body>
       </View>
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="you@example.com" />
