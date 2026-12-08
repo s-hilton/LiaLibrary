@@ -41,6 +41,15 @@ jobs:
             echo "::error::Add the EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY repository secrets (Settings -> Secrets and variables -> Actions)."
             exit 1
           fi
+          # A malformed URL makes the Supabase client throw on load, which leaves a blank page.
+          if ! printf '%s' "$EXPO_PUBLIC_SUPABASE_URL" | grep -Eq '^https://[a-z0-9-]+\.supabase\.co/?$'; then
+            echo "::error::EXPO_PUBLIC_SUPABASE_URL must look like https://<project-ref>.supabase.co (no spaces, quotes or extra path). Fix the repository secret and re-run."
+            exit 1
+          fi
+          if ! printf '%s' "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" | grep -Eq '^(sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]+)$'; then
+            echo "::error::EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY should be the publishable key (sb_publishable_...), with no spaces or quotes."
+            exit 1
+          fi
 
       - run: npm ci
 
