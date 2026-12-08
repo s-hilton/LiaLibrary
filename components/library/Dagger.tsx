@@ -56,7 +56,9 @@ export function Dagger({ dagger, count, height, stabbed = true }: { dagger: Desi
           : `M8 ${guardY + 1} L56 ${guardY + 1} L54 ${guardY + 7} L10 ${guardY + 7} Z`;
 
   const digits = String(count);
-  const fontSize = digits.length > 2 ? 12 : dagger.style === 'stiletto' ? 13 : 17;
+  // Fit the count across the blade: the stiletto's is narrower, and long counts get smaller type.
+  const bladeWidth = dagger.style === 'stiletto' ? 14 : 22;
+  const fontSize = Math.min(17, dagger.style === 'stiletto' ? 13 : 17, (bladeWidth / (digits.length * 0.62)));
 
   return (
     <Svg width={DAGGER_VIEW.width * scale} height={DAGGER_VIEW.height * scale} viewBox={`0 0 ${DAGGER_VIEW.width} ${DAGGER_VIEW.height}`}>
