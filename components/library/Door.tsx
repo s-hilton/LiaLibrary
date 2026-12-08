@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { HARDWARE, PALETTES, shade, WOODS, type Design } from '@/lib/design';
+import { HARDWARE, mute, PALETTES, shade, WOODS, type Design } from '@/lib/design';
 
 const native = Platform.OS !== 'web';
 
@@ -25,29 +25,80 @@ function outline(style: string, w: number, h: number) {
 }
 
 function Leaf({ design, w, h, side }: { design: Design; w: number; h: number; side: 'full' | 'left' | 'right' }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const id = (n: string) => `${n}${uid}`;
+  const u = (n: string) => `url(#${id(n)})`;
   const wood = WOODS[design.door.wood];
-  const base = design.door.paint ?? wood.base;
-  const dark = shade(base, -0.25);
+  const base = mute(design.door.paint ?? wood.base, design.door.paint ? 0.15 : 0.2);
   const metal = HARDWARE[design.door.hardware].color;
   const top = design.door.style === 'panel' ? h * 0.08 : design.door.style === 'double' ? w * 0.45 : w * 0.62;
   const panelH = (h - top - h * 0.12) / 2;
   const knobX = side === 'left' ? w - 16 : side === 'right' ? 16 : w - 22;
+  const outline = leafPath(design.door.style, w, h, side);
+  const panels = [top, top + panelH + h * 0.04];
   return (
     <Svg width={w} height={h}>
-      <Path d={leafPath(design.door.style, w, h, side)} fill={base} stroke={dark} strokeWidth={3} />
-      {/* vertical planks */}
-      {[0.25, 0.5, 0.75].map((f) => (
-        <Rect key={f} x={w * f} y={top * 0.6} width={1.5} height={h - top * 0.6} fill={dark} opacity={0.35} />
-      ))}
-      <Rect x={w * 0.14} y={top} width={w * 0.72} height={panelH} rx={4} fill="none" stroke={dark} strokeWidth={3} />
-      <Rect x={w * 0.14} y={top + panelH + h * 0.04} width={w * 0.72} height={panelH} rx={4} fill="none" stroke={dark} strokeWidth={3} />
+      <Defs>
+        {/* boards side by side, each a slightly different tone */}
+        <LinearGradient id={id('boards')} x1="0" y1="0" x2="1" y2="0">
+          {[0, 0.24, 0.25, 0.49, 0.5, 0.74, 0.75, 1].map((o, i) => (
+            <Stop key={o} offset={o} stopColor={shade(base, [0.04, -0.02, -0.12, 0.02, -0.1, -0.04, -0.14, -0.2][i])} />
+          ))}
+        </LinearGradient>
+        <LinearGradient id={id('light')} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#fff" stopOpacity={0.12} />
+          <Stop offset="0.6" stopColor="#000" stopOpacity={0} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0.3} />
+        </LinearGradient>
+        <RadialGradient id={id('knob')} cx="35%" cy="35%" r="65%">
+          <Stop offset="0" stopColor={shade(metal, 0.6)} />
+          <Stop offset="0.45" stopColor={metal} />
+          <Stop offset="1" stopColor={shade(metal, -0.5)} />
+        </RadialGradient>
+        <LinearGradient id={id('strap')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={shade(metal, 0.35)} />
+          <Stop offset="0.5" stopColor={metal} />
+          <Stop offset="1" stopColor={shade(metal, -0.45)} />
+        </LinearGradient>
+        <ClipPath id={id('clip')}>
+          <Path d={outline} />
+        </ClipPath>
+      </Defs>
+      <Path d={outline} fill={u('boards')} />
+      <G clipPath={u('clip')}>
+        {/* grain running down each board */}
+        <G opacity={0.12}>
+          {Array.from({ length: Math.floor(w / 5) }, (_, i) => (
+            <Path key={i} d={`M${i * 5 + 2} 0 C ${i * 5 + 4} ${h * 0.3}, ${i * 5} ${h * 0.6}, ${i * 5 + 2.5} ${h}`} stroke={i % 3 ? '#000' : '#fff'} strokeWidth={0.6 + (i % 2) * 0.5} fill="none" />
+          ))}
+        </G>
+        {[0.25, 0.5, 0.75].map((f) => (
+          <Rect key={f} x={w * f - 0.5} y={0} width={1.2} height={h} fill="#000" opacity={0.35} />
+        ))}
+        {/* raised panels: lit top and left bevels, shadowed bottom and right */}
+        {panels.map((py) => (
+          <G key={py}>
+            <Rect x={w * 0.14} y={py} width={w * 0.72} height={panelH} rx={3} fill="#000" opacity={0.12} />
+            <Path d={`M${w * 0.14} ${py + panelH} V${py} H${w * 0.86}`} stroke="#000" strokeOpacity={0.4} strokeWidth={3} fill="none" />
+            <Path d={`M${w * 0.86} ${py} V${py + panelH} H${w * 0.14}`} stroke="#fff" strokeOpacity={0.14} strokeWidth={3} fill="none" />
+            <Rect x={w * 0.2} y={py + 8} width={w * 0.6} height={panelH - 16} rx={2} fill={u('boards')} />
+            <Rect x={w * 0.2} y={py + 8} width={w * 0.6} height={panelH - 16} rx={2} fill={u('light')} />
+          </G>
+        ))}
+        <Rect x={0} y={0} width={w} height={h} fill={u('light')} />
+      </G>
+      <Path d={outline} fill="none" stroke="#000" strokeOpacity={0.45} strokeWidth={2} />
       {side !== 'right' && side !== 'left' && (
         <>
-          <Rect x={2} y={h * 0.2} width={22} height={7} rx={2} fill={metal} />
-          <Rect x={2} y={h * 0.75} width={22} height={7} rx={2} fill={metal} />
+          <Rect x={2} y={h * 0.2} width={24} height={7} rx={2} fill={u('strap')} />
+          <Rect x={2} y={h * 0.75} width={24} height={7} rx={2} fill={u('strap')} />
         </>
       )}
-      <Circle cx={knobX} cy={h * 0.55} r={7} fill={metal} stroke={shade(metal, -0.3)} strokeWidth={1.5} />
+      {/* knob with backplate and a soft shadow on the door */}
+      <Circle cx={knobX + 1.5} cy={h * 0.55 + 2.5} r={8} fill="#000" opacity={0.3} />
+      <Circle cx={knobX} cy={h * 0.55} r={9.5} fill={u('strap')} opacity={0.85} />
+      <Circle cx={knobX} cy={h * 0.55} r={6.5} fill={u('knob')} />
+      <Circle cx={knobX - 2} cy={h * 0.55 - 2} r={1.6} fill="#fff" opacity={0.7} />
     </Svg>
   );
 }
@@ -99,11 +150,26 @@ export function DoorIntro({ design, onDone }: { design: Design; onDone: () => vo
       <View style={[styles.floor, { backgroundColor: palette.floor }]} />
       <View style={[styles.frame, { width: doorW + 28, height: doorH + 14 }]}>
         <Svg width={doorW + 28} height={doorH + 14} style={StyleSheet.absoluteFill}>
-          <Path d={outline(design.door.style, doorW + 28, doorH + 14)} fill={shade(WOODS[design.door.wood].dark, -0.1)} />
+          <Defs>
+            <LinearGradient id="doorCasing" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor={shade(mute(WOODS[design.door.wood].dark, 0.2), -0.35)} />
+              <Stop offset="0.04" stopColor={mute(WOODS[design.door.wood].base, 0.2)} />
+              <Stop offset="0.96" stopColor={shade(mute(WOODS[design.door.wood].dark, 0.2), -0.1)} />
+              <Stop offset="1" stopColor={shade(mute(WOODS[design.door.wood].dark, 0.2), -0.45)} />
+            </LinearGradient>
+          </Defs>
+          <Path d={outline(design.door.style, doorW + 28, doorH + 14)} fill="url(#doorCasing)" />
         </Svg>
         <View style={{ width: doorW, height: doorH }}>
           <Svg width={doorW} height={doorH} style={StyleSheet.absoluteFill}>
-            <Path d={outline(design.door.style, doorW, doorH)} fill="#ffe3a8" />
+            <Defs>
+              <RadialGradient id="doorwayLight" cx="50%" cy="60%" r="70%">
+                <Stop offset="0" stopColor="#fff4d6" />
+                <Stop offset="0.6" stopColor="#ffd88f" />
+                <Stop offset="1" stopColor="#c98a3c" />
+              </RadialGradient>
+            </Defs>
+            <Path d={outline(design.door.style, doorW, doorH)} fill="url(#doorwayLight)" />
           </Svg>
           {double ? (
             <View style={{ flexDirection: 'row' }}>

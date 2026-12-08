@@ -4,7 +4,7 @@ import type { ShelfKey } from './types';
 
 export type WoodId = 'oak' | 'walnut' | 'cherry' | 'mahogany' | 'ebony' | 'birch' | 'maple' | 'whitewash';
 export type PaletteId = 'hearth' | 'scholar' | 'moss' | 'nocturne' | 'linen' | 'confection';
-export type BookcaseStyleId = 'classic' | 'arched' | 'gothic' | 'tower' | 'round' | 'stepped' | 'apothecary' | 'floating';
+export type BookcaseStyleId = 'classic' | 'arched' | 'gothic' | 'tower' | 'round' | 'stepped' | 'apothecary';
 export type DoorStyleId = 'panel' | 'arched' | 'double' | 'gothic';
 export type PodiumStyleId = 'lectern' | 'pedestal' | 'stand';
 export type SpineStyleId = 'plain' | 'banded' | 'gilded' | 'leather';
@@ -111,13 +111,12 @@ export const PALETTES: Record<PaletteId, Palette> = {
 
 export const BOOKCASE_STYLES: Record<BookcaseStyleId, string> = {
   classic: 'Classic',
-  arched: 'Arched',
-  gothic: 'Gothic spire',
-  tower: 'Domed tower',
-  round: 'Round',
-  stepped: 'Tiered',
-  apothecary: 'Apothecary',
-  floating: 'Floating shelves',
+  arched: 'Arched top',
+  gothic: 'Gothic Revival',
+  tower: 'Bonnet top',
+  round: 'Breakfront',
+  stepped: 'Ladder shelf',
+  apothecary: 'Drawer base',
 };
 export const DAGGER_STYLES: Record<DaggerStyleId, string> = {
   classic: 'Classic',
@@ -216,7 +215,7 @@ export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<D
   },
   modern_minimal: {
     name: 'Modern Minimal', blurb: 'Pale birch, quiet neutrals',
-    preset: { wood: 'birch', palette: 'linen', bookcaseStyle: 'floating', door: { style: 'panel', wood: 'birch', paint: null, hardware: 'silver' }, podium: { style: 'stand', wood: 'birch' }, spines: { style: 'plain' }, dagger: { style: 'stiletto', metal: 'silver', grip: 'black', gem: 'none' }, backdrop: 'gallery' },
+    preset: { wood: 'birch', palette: 'linen', bookcaseStyle: 'classic', door: { style: 'panel', wood: 'birch', paint: null, hardware: 'silver' }, podium: { style: 'stand', wood: 'birch' }, spines: { style: 'plain' }, dagger: { style: 'stiletto', metal: 'silver', grip: 'black', gem: 'none' }, backdrop: 'gallery' },
   },
   fairytale: {
     name: 'Fairytale', blurb: 'Whitewashed shelves and sugared pastels',
@@ -251,7 +250,9 @@ export function resolveDesign(partial: Partial<Design> | null | undefined): Desi
 export function bookcaseLook(design: Design, shelf: ShelfKey) {
   const own = design.bookcases[shelf];
   const custom = own && !own.matchRoom;
-  const style = custom ? own.style : design.bookcaseStyle;
+  // Saved designs may name a style that no longer exists (e.g. the old wall shelves).
+  const wanted = custom ? own.style : design.bookcaseStyle;
+  const style: BookcaseStyleId = BOOKCASE_STYLES[wanted] ? wanted : 'classic';
   const wood = WOODS[custom ? own.wood : design.wood];
   const paint = custom ? own.paint : null;
   return {
@@ -267,6 +268,19 @@ export function shade(hex: string, amount: number) {
   const ch = (v: number) => Math.round(amount < 0 ? v * (1 + amount) : v + (255 - v) * amount);
   const r = ch((n >> 16) & 255), g = ch((n >> 8) & 255), b = ch(n & 255);
   return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+}
+
+/**
+ * Pull a colour towards a warm grey: real cloth and leather are never fully saturated.
+ * amount 0 = unchanged, 1 = all grey.
+ */
+export function mute(hex: string, amount = 0.18) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+  const grey = [lum * 1.04, lum, lum * 0.92];
+  const mix = (v: number, t: number) => Math.max(0, Math.min(255, Math.round(v + (t - v) * amount)));
+  return '#' + ((1 << 24) | (mix(r, grey[0]) << 16) | (mix(g, grey[1]) << 8) | mix(b, grey[2])).toString(16).slice(1);
 }
 
 /** Whether light text reads better than dark text on this colour. */

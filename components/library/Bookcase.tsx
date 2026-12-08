@@ -1,12 +1,13 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { bookcaseLook, PALETTES, shade, type BookcaseStyleId, type Design, type Knickknack } from '@/lib/design';
+import { bookcaseLook, mute, PALETTES, shade, type BookcaseStyleId, type Design, type Knickknack } from '@/lib/design';
 import type { Book, ShelfKey } from '@/lib/types';
 
 import { KnickknackArt, KNICKKNACK_HEIGHT, KNICKKNACK_WIDTH } from './Knickknack';
+import { TexturePattern } from './Texture';
 import { Spine, spineMetrics } from './Spine';
 
 const BOARD = 10;
@@ -29,55 +30,36 @@ type Geometry = {
 /** Where every shelf sits for a given shape, width and number of shelves. */
 export function geometry(style: BookcaseStyleId, width: number, rowCount: number, rowH: number): Geometry {
   const pitch = rowH + BOARD;
-  const frameW = style === 'tower' ? Math.min(width, Math.max(150, width * 0.66)) : width;
-  const frameX = (width - frameW) / 2;
-  const post = style === 'floating' ? 0 : style === 'round' ? 14 : 12;
+  const frameW = width;
+  const frameX = 0;
+  const post = style === 'stepped' ? 10 : 14;
   const innerX = frameX + post;
   const innerW = frameW - post * 2;
   const rect = (top: number) => Array.from({ length: rowCount }, (_, r) => ({ x: innerX, y: top + r * pitch, w: innerW }));
 
   switch (style) {
-    case 'floating': {
-      const rows = Array.from({ length: rowCount }, (_, r) => ({ x: 4, y: r * pitch + 6, w: width - 8 }));
-      return { style, width, height: rowCount * pitch + 20, frameX: 0, frameW: width, post, top: 6, bodyBottom: rowCount * pitch + 6, rows };
-    }
-    case 'round': {
-      const rowsH = rowCount * pitch;
-      const height = Math.max(rowsH + rowH * 1.4 + post * 2, frameW);
-      const r = frameW / 2 - post;
-      const capTop = post + r;
-      const capBottom = height - post - r;
-      const halfAt = (y: number) => {
-        const d = y < capTop ? capTop - y : y > capBottom ? y - capBottom : 0;
-        return d >= r ? 0 : Math.sqrt(r * r - d * d);
-      };
-      const top = (height - rowsH) / 2;
-      const rows = Array.from({ length: rowCount }, (_, i) => {
-        const y = top + i * pitch;
-        const hw = Math.max(0, Math.min(halfAt(y), halfAt(y + pitch)) - 4);
-        return { x: frameX + frameW / 2 - hw, y, w: hw * 2 };
-      });
-      return { style, width, height: height + 16, frameX, frameW, post, top, bodyBottom: height, rows };
-    }
     case 'stepped': {
-      const crest = 20;
-      const step = Math.min(26, frameW * 0.07, rowCount > 1 ? (innerW * 0.42) / (rowCount - 1) : 26);
+      // A leaning ladder shelf: the rails splay out, so lower shelves are wider.
+      const top = 14;
+      const step = Math.min(18, innerW * 0.05);
       const rows = Array.from({ length: rowCount }, (_, r) => {
-        const inset = (rowCount - 1 - r) * step;
-        return { x: innerX + inset, y: crest + r * pitch, w: innerW - inset * 2 };
+        const inset = (rowCount - 1 - r) * step + step * 0.5;
+        return { x: innerX + inset, y: top + r * pitch, w: innerW - inset * 2 };
       });
-      const bodyBottom = crest + rowCount * pitch + 6;
-      return { style, width, height: bodyBottom + 20, frameX, frameW, post, top: crest, bodyBottom, rows };
+      const bodyBottom = top + rowCount * pitch;
+      return { style, width, height: bodyBottom + 14, frameX, frameW, post, top, bodyBottom, rows };
     }
     default: {
+      // Height of everything above the first shelf opening.
       const top =
-        style === 'arched' ? Math.min(96, frameW * 0.24)
-        : style === 'gothic' ? Math.min(130, frameW * 0.36) + 14
-        : style === 'tower' ? frameW * 0.42 + 18
-        : 28;
-      const bodyBottom = top + rowCount * pitch + 6;
-      const drawers = style === 'apothecary' ? 64 : 0;
-      return { style, width, height: bodyBottom + drawers + 22, frameX, frameW, post, top, bodyBottom, rows: rect(top) };
+        style === 'arched' ? Math.min(84, frameW * 0.2) + 16
+        : style === 'gothic' ? 100
+        : style === 'tower' ? Math.min(104, frameW * 0.28) + 26
+        : style === 'round' ? 72
+        : 38;
+      const bodyBottom = top + rowCount * pitch + 4;
+      const drawers = style === 'apothecary' ? 72 : 0;
+      return { style, width, height: bodyBottom + drawers + 30, frameX, frameW, post, top, bodyBottom, rows: rect(top) };
     }
   }
 }
@@ -158,6 +140,7 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, p
   const [page, setPage] = useState(memory?.page ?? 0);
   const [seen, setSeen] = useState<{ pages: number; books: number } | null>(memory ? { pages: memory.pages, books: memory.books } : null);
   const [pos] = useState(() => new Animated.Value(memory?.page ?? 0));
+  const aoId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const look = bookcaseLook(design, shelf);
   const palette = PALETTES[design.palette];
   const knicks = design.knickknacks.filter((k) => k.shelf === shelf);
@@ -234,6 +217,18 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, p
                       )
                     )}
                   </Animated.View>
+                  {/* the board above shades the tops of the books; the corners stay dim */}
+                  <Svg pointerEvents="none" width={box.w} height={rowHeight} style={StyleSheet.absoluteFill}>
+                    <Defs>
+                      <LinearGradient id={`ao${r}${aoId}`} x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor="#000" stopOpacity={0.45} />
+                        <Stop offset="0.3" stopColor="#000" stopOpacity={0.08} />
+                        <Stop offset="0.85" stopColor="#000" stopOpacity={0} />
+                        <Stop offset="1" stopColor="#000" stopOpacity={0.18} />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect x={0} y={0} width={box.w} height={rowHeight} fill={`url(#ao${r}${aoId})`} />
+                  </Svg>
                 </View>
               ))}
             </>
@@ -265,205 +260,256 @@ function Arrow({ dir, disabled, color, onPress }: { dir: 1 | -1; disabled: boole
   );
 }
 
-/** The carcass: outline, wood shading and grain, back panel, shelf boards and trim. */
-function Frame({ geo, wood, back, rowH }: { geo: Geometry; wood: Wood; back: string; rowH: number }) {
+/** The carcass: wood shapes, textured grain, back panel, shelf boards, mouldings and base. */
+function Frame({ geo, wood: raw, back, rowH }: { geo: Geometry; wood: Wood; back: string; rowH: number }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const id = (n: string) => `${n}${uid}`;
+  const u = (n: string) => `url(#${id(n)})`;
+  // Real timber is less saturated than a swatch.
+  const wood = { base: mute(raw.base, 0.2), dark: mute(raw.dark, 0.2), light: mute(raw.light, 0.2) };
   const { style, width, height, frameX: fx, frameW: fw, post, top, bodyBottom, rows } = geo;
   const cx = fx + fw / 2;
   const ix = fx + post;
   const iw = fw - post * 2;
-  const woodFill = `url(#${id('wood')})`;
-  const boardFill = `url(#${id('board')})`;
+  const cabinet = style !== 'stepped';
 
-  // Outer silhouette and the opening (back panel) for each shape.
-  let outer = '';
-  let inner = '';
-  const trim: ReactNode[] = [];
-  switch (style) {
-    case 'arched': {
-      const a = top;
-      outer = `M${fx} ${bodyBottom} L${fx} ${a} A ${fw / 2} ${a} 0 0 1 ${fx + fw} ${a} L${fx + fw} ${bodyBottom} Z`;
-      inner = `M${ix} ${bodyBottom - 6} L${ix} ${a} A ${iw / 2} ${a - post} 0 0 1 ${ix + iw} ${a} L${ix + iw} ${bodyBottom - 6} Z`;
-      trim.push(<Path key="k" d={`M${cx - 9} ${-1} L${cx + 9} ${-1} L${cx + 6} ${post + 8} L${cx - 6} ${post + 8} Z`} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
-      trim.push(<Path key="m" d={`M${ix + 4} ${a} A ${iw / 2 - 4} ${a - post - 4} 0 0 1 ${ix + iw - 4} ${a}`} fill="none" stroke={wood.dark} strokeOpacity={0.5} strokeWidth={2} />);
-      break;
+  // Every wooden surface is collected here (shape + fill), then textured in one pass.
+  const parts: { d: string; fill: string; key: string }[] = [];
+  const add = (key: string, d: string, fill = u('face')) => parts.push({ key, d, fill });
+  const box = (x: number, y: number, w: number, h: number) => `M${x} ${y} h${w} v${h} h${-w} Z`;
+  const extras: ReactNode[] = []; // non-wood details drawn last (shadows, brass)
+  let opening = ''; // the back panel's outline
+
+  const bodyTop = top - 10; // top rail above the first opening
+  const plinthY = height - 30;
+
+  /** Stacked crown moulding: cap, cove, fillet, then a dentil band. */
+  const crown = (x: number, w: number, y: number, key: string, dentils = true) => {
+    add(`${key}cap`, box(x - 10, y, w + 20, 7), u('top'));
+    add(`${key}cove`, box(x - 6, y + 7, w + 12, 9), u('cove'));
+    add(`${key}fil`, box(x - 3, y + 16, w + 6, 4), u('top'));
+    if (dentils) {
+      const n = Math.floor((w - 6) / 11);
+      for (let i = 0; i < n; i++) extras.push(<Rect key={`${key}d${i}`} x={x + 4 + i * 11} y={y + 21} width={6} height={5} fill="#000" opacity={0.28} />);
     }
-    case 'gothic': {
-      const g = top - 14;
-      outer = `M${fx} ${bodyBottom} L${fx} ${14 + g * 0.72} Q ${fx + fw * 0.08} ${14 + g * 0.2} ${cx} 14 Q ${fx + fw * 0.92} ${14 + g * 0.2} ${fx + fw} ${14 + g * 0.72} L${fx + fw} ${bodyBottom} Z`;
-      inner = `M${ix} ${bodyBottom - 6} L${ix} ${14 + g * 0.78} Q ${ix + iw * 0.1} ${14 + g * 0.32} ${cx} ${14 + post * 1.4} Q ${ix + iw * 0.9} ${14 + g * 0.32} ${ix + iw} ${14 + g * 0.78} L${ix + iw} ${bodyBottom - 6} Z`;
-      // finial, side pinnacles and a trefoil window in the arch
-      trim.push(<Path key="f" d={`M${cx} 0 L${cx + 5} 16 L${cx - 5} 16 Z`} fill={wood.light} />);
-      trim.push(<Circle key="fb" cx={cx} cy={16} r={4} fill={wood.base} stroke={wood.dark} />);
-      for (const x of [fx + post / 2, fx + fw - post / 2]) trim.push(<Path key={`p${x}`} d={`M${x} ${14 + g * 0.5} L${x + 7} ${14 + g * 0.72} L${x - 7} ${14 + g * 0.72} Z`} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
-      const ty = 14 + g * 0.55;
-      const tr = Math.min(12, iw * 0.06);
-      for (const [dx, dy] of [[0, -tr], [-tr, tr * 0.6], [tr, tr * 0.6]]) trim.push(<Circle key={`t${dx}${dy}`} cx={cx + dx} cy={ty + dy} r={tr} fill={shade(back, -0.3)} stroke={wood.base} strokeWidth={3} />);
-      break;
+  };
+
+  if (cabinet) {
+    const carcass =
+      style === 'arched'
+        ? `M${fx} ${plinthY} V${top * 0.62} Q ${cx} ${-top * 0.28} ${fx + fw} ${top * 0.62} V${plinthY} Z`
+        : style === 'gothic' ? box(fx, 44, fw, plinthY - 44)
+        : box(fx, bodyTop - 20, fw, plinthY - bodyTop + 20);
+    add('carcass', carcass);
+    opening =
+      style === 'arched'
+        ? `M${ix} ${bodyBottom - 4} V${top + 6} Q ${cx} ${top * 0.18} ${ix + iw} ${top + 6} V${bodyBottom - 4} Z`
+        : box(ix, top, iw, bodyBottom - top - 4);
+
+    if (style === 'arched') {
+      // arch moulding and keystone
+      extras.push(<Path key="archm" d={`M${fx + 5} ${top * 0.66} Q ${cx} ${-top * 0.18} ${fx + fw - 5} ${top * 0.66}`} stroke="#fff" strokeOpacity={0.14} strokeWidth={2} fill="none" />);
+      add('key', `M${cx - 10} 2 L${cx + 10} 2 L${cx + 7} ${top * 0.36} L${cx - 7} ${top * 0.36} Z`, u('top'));
+    } else if (style === 'round') {
+      // breakfront: raised centre crown with a low pediment, wings stepped down
+      const cw = fw * 0.46;
+      crown(fx, fw, 32, 'wing');
+      crown(cx - cw / 2, cw, 18, 'mid');
+      add('ped', `M${cx - cw / 2 - 8} 19 L${cx} 1 L${cx + cw / 2 + 8} 19 Z`, u('top'));
+      add('frieze', box(cx - cw / 2, 44, cw, bodyTop - 44), u('face'));
+      for (let i = 0; i < Math.floor(cw / 9); i++) extras.push(<Rect key={`fl${i}`} x={cx - cw / 2 + 4 + i * 9} y={46} width={3} height={bodyTop - 48} rx={1.5} fill="#000" opacity={0.22} />);
+    } else if (style === 'gothic') {
+      crown(fx, fw, 22, 'c', false);
+      // carved frieze of pointed arches
+      const n = Math.max(4, Math.round(iw / 26));
+      const aw = iw / n;
+      for (let i = 0; i < n; i++) {
+        const ax = ix + i * aw + 3;
+        const w2 = aw - 6;
+        const d = `M${ax} ${bodyTop - 4} V${58 + w2 * 0.5} Q ${ax} 56 ${ax + w2 / 2} 52 Q ${ax + w2} 56 ${ax + w2} ${58 + w2 * 0.5} V${bodyTop - 4} Z`;
+        extras.push(<Path key={`ga${i}`} d={d} fill="#000" opacity={0.32} />);
+        extras.push(<Path key={`gb${i}`} d={d} fill="none" stroke="#fff" strokeOpacity={0.1} strokeWidth={1.2} />);
+      }
+      // corner finials
+      for (const x of [fx + 8, fx + fw - 8]) add(`fin${x}`, `M${x - 5} 22 Q ${x - 5} 6 ${x} 0 Q ${x + 5} 6 ${x + 5} 22 Z`, u('top'));
+    } else if (style === 'tower') {
+      // bonnet top: a broken swan-neck pediment with an urn finial
+      crown(fx, fw, bodyTop - 26, 'c');
+      const py = bodyTop - 26;
+      const gap = fw * 0.07;
+      const rise = Math.min(py - 14, fw * 0.17);
+      for (const side of [-1, 1]) {
+        const ox = side < 0 ? fx - 6 : fx + fw + 6; // outer corner
+        const ex = cx + side * gap; // scroll end, near the centre
+        const inward = -side;
+        // an S-shaped board, ~10px thick, rising from the corner to the scroll
+        add(
+          `neck${side}`,
+          `M${ox} ${py} C ${ox + inward * fw * 0.22} ${py}, ${ex - inward * fw * 0.12} ${py - rise * 0.1}, ${ex} ${py - rise} ` +
+            `L${ex + side * 14} ${py - rise + 12} C ${ex - inward * fw * 0.08} ${py - rise * 0.05 + 16}, ${ox + inward * fw * 0.2} ${py + 14}, ${ox} ${py + 14} Z`,
+          u('top')
+        );
+        extras.push(<Circle key={`ros${side}`} cx={ex + side * 4} cy={py - rise + 4} r={6} fill={wood.dark} />);
+        extras.push(<Circle key={`ros2${side}`} cx={ex + side * 4 - 1} cy={py - rise + 3} r={2.5} fill="#c9a24a" opacity={0.85} />);
+      }
+      add('urnb', box(cx - 8, py - 8, 16, 8), u('top'));
+      add('urn', `M${cx - 9} ${py - 8} Q ${cx - 12} ${py - 26} ${cx} ${py - 30} Q ${cx + 12} ${py - 26} ${cx + 9} ${py - 8} Z`, u('top'));
+      add('flame', `M${cx} ${py - 44} Q ${cx + 5} ${py - 36} ${cx} ${py - 30} Q ${cx - 5} ${py - 36} ${cx} ${py - 44} Z`, u('top'));
+    } else {
+      crown(fx, fw, 0, 'c');
     }
-    case 'tower': {
-      const dh = top - 18;
-      const base = top;
-      outer = `M${fx} ${bodyBottom} L${fx} ${base} L${fx + fw} ${base} L${fx + fw} ${bodyBottom} Z`;
-      inner = `M${ix} ${bodyBottom - 6} L${ix} ${base + 18} Q ${ix} ${base + 4} ${ix + 14} ${base + 4} L${ix + iw - 14} ${base + 4} Q ${ix + iw} ${base + 4} ${ix + iw} ${base + 18} L${ix + iw} ${bodyBottom - 6} Z`;
-      const dome = `M${fx - 6} ${base} C ${fx - 6} ${base - dh * 0.55}, ${cx - fw * 0.12} ${base - dh * 0.5}, ${cx} ${base - dh} C ${cx + fw * 0.12} ${base - dh * 0.5}, ${fx + fw + 6} ${base - dh * 0.55}, ${fx + fw + 6} ${base} Z`;
-      trim.push(<Path key="d" d={dome} fill={`url(#${id('dome')})`} stroke={wood.dark} strokeWidth={1.5} />);
-      for (const f of [-0.3, 0, 0.3]) trim.push(<Path key={`r${f}`} d={`M${cx + fw * f} ${base} Q ${cx + fw * f * 0.6} ${base - dh * 0.6} ${cx} ${base - dh}`} stroke={wood.dark} strokeOpacity={0.45} fill="none" />);
-      trim.push(<Line key="sp" x1={cx} y1={base - dh} x2={cx} y2={2} stroke={wood.dark} strokeWidth={2} />);
-      trim.push(<Circle key="sb" cx={cx} cy={6} r={4.5} fill="#c9a24a" />);
-      trim.push(<Rect key="band" x={fx - 6} y={base - 4} width={fw + 12} height={8} rx={2} fill={wood.dark} />);
-      break;
-    }
-    case 'round': {
-      const r = fw / 2;
-      outer = roundRect(fx, 0, fw, bodyBottom, r);
-      inner = roundRect(ix, post, iw, bodyBottom - post * 2, r - post);
-      trim.push(<Path key="ring" d={roundRect(ix - 4, post - 4, iw + 8, bodyBottom - post * 2 + 8, r - post + 4)} fill="none" stroke={wood.light} strokeOpacity={0.6} strokeWidth={1.5} />);
-      // little stand
-      trim.push(<Path key="stand" d={`M${cx - fw * 0.28} ${height} L${cx - fw * 0.18} ${bodyBottom - 4} L${cx + fw * 0.18} ${bodyBottom - 4} L${cx + fw * 0.28} ${height} Z`} fill={wood.dark} />);
-      break;
-    }
-    case 'stepped': {
-      // Build a ziggurat outline from each shelf's width.
-      const left: string[] = [];
-      const right: string[] = [];
-      rows.forEach((row, r) => {
-        const y0 = r === 0 ? 0 : row.y;
-        const y1 = row.y + rowH + BOARD;
-        left.push(`L${row.x - post} ${y0} L${row.x - post} ${y1}`);
-        right.unshift(`L${row.x + row.w + post} ${y1} L${row.x + row.w + post} ${y0}`);
-      });
-      const last = rows[rows.length - 1];
-      outer = `M${rows[0].x - post} 0 ${left.join(' ')} L${last.x - post} ${bodyBottom} L${last.x + last.w + post} ${bodyBottom} ${right.join(' ')} Z`;
-      inner = rows.map((row) => `M${row.x} ${row.y} h${row.w} v${rowH + BOARD} h${-row.w} Z`).join(' ');
-      trim.push(<Rect key="crest" x={rows[0].x - post - 5} y={0} width={rows[0].w + post * 2 + 10} height={8} rx={2} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
-      break;
-    }
-    case 'floating':
-      break;
-    default: {
-      // classic / apothecary: straight carcass with crown moulding
-      outer = `M${fx} ${top - 4} H${fx + fw} V${height - 22} H${fx} Z`;
-      inner = `M${ix} ${top} H${ix + iw} V${bodyBottom - 6} H${ix} Z`;
-      trim.push(<Rect key="c1" x={fx - 8} y={0} width={fw + 16} height={10} rx={2} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
-      trim.push(<Rect key="c2" x={fx - 3} y={10} width={fw + 6} height={top - 12} fill={woodFill} />);
-      const dentils = Math.floor((fw - 8) / 12);
-      for (let i = 0; i < dentils; i++) trim.push(<Rect key={`d${i}`} x={fx + 4 + i * 12} y={top - 12} width={7} height={6} fill={wood.dark} opacity={0.55} />);
-      if (style === 'apothecary') trim.push(<Drawers key="dr" x={fx} y={bodyBottom} w={fw} h={64} wood={wood} />);
-    }
+
+    // plinth: moulded base on bracket feet
+    add('plinth', box(fx - 5, plinthY, fw + 10, 16), u('top'));
+    add('torus', box(fx - 7, plinthY - 4, fw + 14, 5), u('cove'));
+    for (const x of [fx - 5, fx + fw - 23]) add(`foot${x}`, `M${x} ${plinthY + 16} h28 v6 q -6 8 -14 8 q -8 0 -14 -8 Z`, u('face'));
+    extras.push(<Rect key="skirt" x={fx + 24} y={plinthY + 16} width={fw - 48} height={4} fill="#000" opacity={0.3} />);
+    if (style === 'apothecary') extras.push(<Drawers key="dr" x={fx} y={bodyBottom} w={fw} h={70} />);
   }
 
-  const grainLines = style === 'floating' ? [] : Array.from({ length: Math.ceil(fw / 7) }, (_, i) => fx + 3 + i * 7);
+  if (style === 'stepped') {
+    // splayed side rails
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    add('railL', `M${first.x - post} 2 L${first.x} 2 L${last.x} ${height - 2} L${last.x - post - 4} ${height - 2} Z`);
+    add('railR', `M${first.x + first.w} 2 L${first.x + first.w + post} 2 L${last.x + last.w + post + 4} ${height - 2} L${last.x + last.w} ${height - 2} Z`);
+  }
+
+  // shelf boards
+  rows.forEach((row, r) => {
+    const y = row.y + rowH;
+    add(`b${r}`, box(row.x - 1, y, row.w + 2, BOARD), u('edge'));
+  });
+
   const plank = Math.max(28, Math.min(46, iw / 6));
 
   return (
     <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
-        <LinearGradient id={id('wood')} x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor={wood.light} />
-          <Stop offset="0.25" stopColor={wood.base} />
-          <Stop offset="0.8" stopColor={wood.base} />
-          <Stop offset="1" stopColor={wood.dark} />
+        <LinearGradient id={id('face')} x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={shade(wood.dark, -0.15)} />
+          <Stop offset="0.04" stopColor={wood.light} />
+          <Stop offset="0.3" stopColor={wood.base} />
+          <Stop offset="0.85" stopColor={wood.base} />
+          <Stop offset="0.97" stopColor={wood.dark} />
+          <Stop offset="1" stopColor={shade(wood.dark, -0.3)} />
         </LinearGradient>
-        <LinearGradient id={id('board')} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={wood.light} />
-          <Stop offset="0.35" stopColor={wood.base} />
-          <Stop offset="1" stopColor={wood.dark} />
+        <LinearGradient id={id('top')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={shade(wood.light, 0.12)} />
+          <Stop offset="0.45" stopColor={wood.base} />
+          <Stop offset="1" stopColor={shade(wood.dark, -0.15)} />
+        </LinearGradient>
+        <LinearGradient id={id('cove')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={shade(wood.dark, -0.35)} />
+          <Stop offset="0.6" stopColor={wood.base} />
+          <Stop offset="1" stopColor={shade(wood.light, 0.15)} />
+        </LinearGradient>
+        <LinearGradient id={id('edge')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={shade(wood.light, 0.18)} />
+          <Stop offset="0.2" stopColor={wood.light} />
+          <Stop offset="0.55" stopColor={wood.base} />
+          <Stop offset="1" stopColor={shade(wood.dark, -0.25)} />
         </LinearGradient>
         <LinearGradient id={id('back')} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={shade(back, -0.35)} />
-          <Stop offset="0.5" stopColor={back} />
-          <Stop offset="1" stopColor={shade(back, 0.08)} />
+          <Stop offset="0" stopColor={shade(back, -0.45)} />
+          <Stop offset="0.5" stopColor={shade(back, -0.12)} />
+          <Stop offset="1" stopColor={shade(back, -0.05)} />
         </LinearGradient>
-        <LinearGradient id={id('dome')} x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor={wood.light} />
-          <Stop offset="0.45" stopColor={wood.base} />
-          <Stop offset="1" stopColor={wood.dark} />
+        <LinearGradient id={id('fall')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.7} />
+          <Stop offset="0.35" stopColor="#000" stopOpacity={0.25} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
         </LinearGradient>
-        <ClipPath id={id('clip')}>
-          <Path d={inner || 'M0 0'} />
+        <LinearGradient id={id('drop')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.4} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id={id('sideL')} x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.55} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id={id('sideR')} x1="1" y1="0" x2="0" y2="0">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.6} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
+        </LinearGradient>
+        <RadialGradient id={id('floor')} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.55} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
+        </RadialGradient>
+        <TexturePattern id={id('grain')} kind="wood" scale={0.5} />
+        <TexturePattern id={id('grainBack')} kind="wood" scale={0.7} x={37} />
+        <ClipPath id={id('wood')}>
+          {parts.map((p) => (
+            <Path key={p.key} d={p.d} />
+          ))}
+        </ClipPath>
+        <ClipPath id={id('open')}>
+          <Path d={opening || 'M0 0'} />
         </ClipPath>
       </Defs>
 
-      {style !== 'floating' && (
-        <>
-          {/* carcass + grain */}
-          <Path d={outer} fill={woodFill} stroke={wood.dark} strokeWidth={1.5} />
-          <G opacity={0.16}>
-            {grainLines.map((x, i) => (
-              <Path key={i} d={`M${x} 0 Q ${x + (i % 3) - 1} ${height * 0.3} ${x + ((i * 7) % 5) - 2} ${height * 0.55} T ${x} ${height}`} stroke={wood.dark} strokeWidth={1} fill="none" />
-            ))}
-          </G>
-          {/* back panel with plank seams */}
-          <Path d={inner} fill={`url(#${id('back')})`} />
-          <G clipPath={`url(#${id('clip')})`}>
-            {Array.from({ length: Math.ceil(fw / plank) }, (_, i) => (
-              <Line key={i} x1={fx + post + (i + 1) * plank} y1={0} x2={fx + post + (i + 1) * plank} y2={height} stroke="#000" strokeOpacity={0.18} strokeWidth={1} />
-            ))}
-            {/* shadow cast by each board above */}
-            {rows.map((row, r) => (
-              <Rect key={r} x={row.x} y={row.y} width={row.w} height={10} fill="#000" opacity={0.25} />
-            ))}
-          </G>
-        </>
-      )}
+      <Ellipse cx={cx} cy={height - 3} rx={fw * 0.6} ry={8} fill={u('floor')} />
 
-      {/* shelf boards */}
-      {rows.map((row, r) => {
-        const y = row.y + rowH;
-        if (style === 'floating') {
-          return (
-            <G key={r}>
-              <Rect x={row.x + 4} y={y + BOARD} width={row.w - 8} height={8} fill="#000" opacity={0.18} rx={4} />
-              <Rect x={row.x} y={y} width={row.w} height={BOARD} rx={2} fill={boardFill} />
-              {[0.15, 0.85].map((f) => (
-                <Path key={f} d={`M${row.x + row.w * f - 3} ${y + BOARD} h6 v10 l-6 6 Z`} fill={wood.dark} />
-              ))}
-            </G>
-          );
-        }
-        return (
-          <G key={r}>
-            <Rect x={row.x - 1} y={y} width={row.w + 2} height={BOARD} fill={boardFill} />
-            <Line x1={row.x} y1={y + 1} x2={row.x + row.w} y2={y + 1} stroke={wood.light} strokeOpacity={0.8} />
-          </G>
-        );
-      })}
+      {/* wood parts with their shading, then the grain texture over all of them */}
+      {parts.map((p) => (
+        <Path key={p.key} d={p.d} fill={p.fill} />
+      ))}
+      <Rect x={0} y={0} width={width} height={height} fill={u('grain')} clipPath={u('wood')} />
 
-      {trim}
-
-      {/* plinth with feet */}
-      {style !== 'floating' && style !== 'round' && (
+      {cabinet && (
         <G>
-          <Rect x={fx - 4} y={height - 22} width={fw + 8} height={12} rx={2} fill={woodFill} stroke={wood.dark} strokeWidth={1} />
-          <Rect x={fx - 6} y={height - 12} width={22} height={12} rx={2} fill={wood.dark} />
-          <Rect x={fx + fw - 16} y={height - 12} width={22} height={12} rx={2} fill={wood.dark} />
+          {/* the recessed back panel, its own planks and the shade the shelves cast on it */}
+          <Path d={opening} fill={u('back')} />
+          <G clipPath={u('open')}>
+            <Rect x={0} y={0} width={width} height={height} fill={u('grainBack')} opacity={0.8} />
+            {Array.from({ length: Math.ceil(iw / plank) }, (_, i) => (
+              <Rect key={i} x={ix + (i + 1) * plank} y={0} width={1} height={height} fill="#000" opacity={0.35} />
+            ))}
+            {rows.map((row, r) => (
+              <G key={r}>
+                <Rect x={row.x} y={row.y - 10} width={row.w} height={rowH * 0.6} fill={u('fall')} />
+                <Rect x={row.x} y={row.y} width={Math.min(28, row.w * 0.1)} height={rowH} fill={u('sideL')} />
+                <Rect x={row.x + row.w - Math.min(32, row.w * 0.12)} y={row.y} width={Math.min(32, row.w * 0.12)} height={rowH} fill={u('sideR')} />
+              </G>
+            ))}
+          </G>
+          {/* boards sit in front of the back panel */}
+          {rows.map((row, r) => (
+            <G key={`bf${r}`}>
+              <Rect x={row.x - 1} y={row.y + rowH - 2} width={row.w + 2} height={2} fill="#000" opacity={0.35} />
+              <Rect x={row.x - 1} y={row.y + rowH} width={row.w + 2} height={BOARD} fill={u('edge')} />
+              <Rect x={row.x - 1} y={row.y + rowH} width={row.w + 2} height={BOARD} fill={u('grain')} />
+              <Rect x={row.x} y={row.y + rowH} width={row.w} height={0.8} fill="#fff" opacity={0.25} />
+            </G>
+          ))}
+          {/* inner edges of the stiles catch a little light */}
+          <Rect x={ix - 1.5} y={top} width={1.5} height={bodyBottom - top - 4} fill="#000" opacity={0.4} />
+          <Rect x={ix + iw} y={top} width={1.5} height={bodyBottom - top - 4} fill="#fff" opacity={0.08} />
         </G>
       )}
+      {extras}
     </Svg>
   );
 }
 
-function roundRect(x: number, y: number, w: number, h: number, r: number) {
-  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
-  return `M${x + rr} ${y} H${x + w - rr} A ${rr} ${rr} 0 0 1 ${x + w} ${y + rr} V${y + h - rr} A ${rr} ${rr} 0 0 1 ${x + w - rr} ${y + h} H${x + rr} A ${rr} ${rr} 0 0 1 ${x} ${y + h - rr} V${y + rr} A ${rr} ${rr} 0 0 1 ${x + rr} ${y} Z`;
-}
-
-function Drawers({ x, y, w, h, wood }: { x: number; y: number; w: number; h: number; wood: Wood }) {
+function Drawers({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
   const cols = Math.max(2, Math.min(4, Math.floor(w / 100)));
-  const cw = (w - 16 - (cols - 1) * 6) / cols;
-  const rh = (h - 16) / 2;
+  const cw = (w - 28 - (cols - 1) * 6) / cols;
+  const rh = (h - 18) / 2;
   const cells: ReactNode[] = [];
   for (let r = 0; r < 2; r++)
     for (let c = 0; c < cols; c++) {
-      const dx = x + 8 + c * (cw + 6);
-      const dy = y + 6 + r * (rh + 4);
+      const dx = x + 14 + c * (cw + 6);
+      const dy = y + 6 + r * (rh + 5);
       cells.push(
         <G key={`${r}${c}`}>
-          <Rect x={dx} y={dy} width={cw} height={rh} rx={2} fill={shade(wood.base, 0.06)} stroke={wood.dark} strokeWidth={1.5} />
-          <Rect x={dx + cw / 2 - 12} y={dy + 4} width={24} height={8} rx={1} fill="#efe6cf" stroke="#b49b6a" strokeWidth={0.8} />
-          <Circle cx={dx + cw / 2} cy={dy + rh - 6} r={3} fill="#c9a24a" />
+          {/* the gap around each drawer front, a lit top edge, a brass label holder and pull */}
+          <Rect x={dx - 1.5} y={dy - 1.5} width={cw + 3} height={rh + 3} rx={2} fill="#000" opacity={0.45} />
+          <Rect x={dx} y={dy} width={cw} height={1} fill="#fff" opacity={0.15} />
+          <Rect x={dx + cw / 2 - 13} y={dy + 4} width={26} height={9} rx={1} fill="#a8864f" />
+          <Rect x={dx + cw / 2 - 11} y={dy + 5.5} width={22} height={6} fill="#ece2c9" />
+          <Circle cx={dx + cw / 2} cy={dy + rh - 7} r={3.6} fill="#8a6c38" />
+          <Circle cx={dx + cw / 2 - 1} cy={dy + rh - 8} r={1.3} fill="#f3dc9e" opacity={0.8} />
         </G>
       );
     }
