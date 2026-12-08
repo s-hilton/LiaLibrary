@@ -34,19 +34,44 @@ npm run desktop:dist   # installers (.dmg / .exe / .AppImage) in desktop/dist
 
 Store builds for iOS/Android: `npx eas-cli@latest build --platform all` (no Mac needed for iOS).
 
+## Features
+
+- **Account & setup:** create an account, name your library (a username is generated from the name),
+  then pick a vibe, wood, colour palette and bookcase style.
+- **The room:** on launch a door swings open onto your library. The podium holds the book you're reading:
+  closed until you log progress, then open at your page or percentage. Tap it to update.
+- **Bookcases:** Read, TBR and DNF, plus one optional bookcase you name yourself, each in the bottom nav.
+  Tap a spine for details; start, finish or DNF a book to move it.
+- **Customize anything:** vibe, wood, palette, bookcase style, door, podium and spines for the whole room,
+  or a different style, wood and colour per bookcase. Decorate shelves with candles, plants, bookends and
+  more (add, move, remove).
+- **Books:** title, author, status, spice (flames), your own tags, finish date, owned or not.
+  Filter by author, status, spice and several tags at once.
+- **Authors I've Read:** filter by tags (e.g. enemies to lovers + hurt/comfort shows authors with a finished
+  book carrying both), pick one or more authors, and share or copy a list of what you've read by them.
+- **Stats & Tracking (the knife):** books finished this year and by year, and owned vs not owned.
+- **Discover (the star):** search the free Open Library catalog by genres, tropes and your tags, and add
+  results to your TBR. Catalogs don't rate spice, so your spice preference is saved on added books
+  rather than used to filter.
+
 ## Project layout
 
 ```
-app/              Expo Router screens (every file is a route)
-  _layout.tsx     root navigator
-  (tabs)/         Library tab
-lib/supabase.ts   Supabase client
+app/                    Expo Router screens (every file is a route)
+  _layout.tsx           sign-in -> setup -> library, plus the door animation
+  (library)/            the room (index) and the bookcase tabs, with the custom bottom nav
+  book/, progress.tsx   book details, add book, log progress
+  stats, collection, authors, author, discover, customize/
+components/library/     room pieces: door, podium, bookcase, spines, knickknacks, nav bars
+lib/                    Supabase client, data provider, design catalog, filters and stats
+supabase/migrations/    database schema (tables, row-level security, username generation)
 desktop/          Electron wrapper
 ```
 
 ## Supabase notes
 
 - Only the **publishable** key belongs in the app. Never ship the secret / service_role key.
-- There is no sign-in yet (personal use). That means anyone who has the app (or this repo's
-  publishable key) can read and write the tables it uses. Keep the key out of git (.env is ignored), and don't publish
-  the web build publicly until auth is added.
+- Every table has Row Level Security: each account can only see and change its own library.
+- Schema changes live in `supabase/migrations/` and are applied to the project after the PR merges.
+- New Supabase projects require email confirmation on sign-up. For a personal app you can turn this off
+  under Authentication → Sign In / Providers → Email → "Confirm email".

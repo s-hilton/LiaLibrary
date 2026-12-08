@@ -1,0 +1,231 @@
+// Loads the signed-in user's library, books and tags, and exposes every change
+// the app makes to them. Updates are applied locally after Supabase accepts them.
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+
+import { useAuth } from './auth';
+import { resolveDesign, type Design } from './design';
+import { supabase } from './supabase';
+import type { Book, BookStatus, Library, Tag } from './types';
+
+export type BookInput = Partial<Omit<Book, 'id' | 'created_at' | 'tagIds'>> & { title: string };
+
+type LibraryState = {
+  isLoading: boolean;
+  error: string | null;
+  library: Library | null;
+  design: Design;
+  books: Book[];
+  tags: Tag[];
+  currentBook: Book | null;
+  reload: () => Promise<void>;
+  createLibrary: (name: string, design: Design) => Promise<Library>;
+  updateLibrary: (patch: Partial<Pick<Library, 'name' | 'custom_shelf_name'>>) => Promise<void>;
+  updateDesign: (change: (d: Design) => Design) => Promise<void>;
+  addBook: (input: BookInput, tagIds?: string[]) => Promise<Book>;
+  updateBook: (id: string, patch: Partial<BookInput>) => Promise<void>;
+  setBookTags: (id: string, tagIds: string[]) => Promise<void>;
+  deleteBook: (id: string) => Promise<void>;
+  startReading: (id: string) => Promise<void>;
+  setStatus: (id: string, status: Exclude<BookStatus, 'reading'>, finishedOn?: string | null) => Promise<void>;
+  createTag: (name: string) => Promise<Tag>;
+  deleteTag: (id: string) => Promise<void>;
+};
+
+const Ctx = createContext<LibraryState | null>(null);
+
+const BOOK_COLUMNS =
+  'id,title,author,status,spice,owned,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,source_key,created_at,book_tags(tag_id)';
+
+type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
+const toBook = ({ book_tags, ...row }: BookRow): Book => ({
+  ...row,
+  progress_percent: row.progress_percent == null ? null : Number(row.progress_percent),
+  tagIds: (book_tags ?? []).map((t) => t.tag_id),
+});
+
+function fail(error: { message: string } | null): asserts error is null {
+  if (error) throw new Error(error.message);
+}
+
+export const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+async function fetchAll(userId: string) {
+  const [lib, bk, tg] = await Promise.all([
+    supabase.from('libraries').select('*').maybeSingle(),
+    supabase.from('books').select(BOOK_COLUMNS).order('created_at'),
+    supabase.from('tags').select('id,name').order('name'),
+  ]);
+  fail(lib.error);
+  fail(bk.error);
+  fail(tg.error);
+  return {
+    userId,
+    library: lib.data as Library | null,
+    books: (bk.data as BookRow[]).map(toBook),
+    tags: tg.data as Tag[],
+  };
+}
+
+export function LibraryProvider({ children }: PropsWithChildren) {
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
+  const [data, setData] = useState<{ userId: string; library: Library | null; books: Book[]; tags: Tag[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Everything below belongs to the signed-in user; data for anyone else is ignored.
+  const mine = data && data.userId === userId ? data : null;
+  const isLoading = !!userId && !mine && !error;
+  const library = mine?.library ?? null;
+  const books = useMemo(() => mine?.books ?? [], [mine]);
+  const tags = useMemo(() => mine?.tags ?? [], [mine]);
+
+  const update = useCallback(
+    (fn: (d: { library: Library | null; books: Book[]; tags: Tag[] }) => Partial<{ library: Library | null; books: Book[]; tags: Tag[] }>) =>
+      setData((d) => (d ? { ...d, ...fn(d) } : d)),
+    []
+  );
+  const setLibrary = useCallback((fn: (l: Library | null) => Library | null) => update((d) => ({ library: fn(d.library) })), [update]);
+  const setBooks = useCallback((fn: (b: Book[]) => Book[]) => update((d) => ({ books: fn(d.books) })), [update]);
+  const setTags = useCallback((fn: (t: Tag[]) => Tag[]) => update((d) => ({ tags: fn(d.tags) })), [update]);
+
+  const reload = useCallback(async () => {
+    if (!userId) return;
+    try {
+      setData(await fetchAll(userId));
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    fetchAll(userId)
+      .then((d) => !cancelled && (setData(d), setError(null)))
+      .catch((e) => !cancelled && setError((e as Error).message));
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const design = useMemo(() => resolveDesign(library?.design), [library?.design]);
+
+  const patchLibrary = useCallback(async (patch: Partial<Library>) => {
+    const { data, error } = await supabase.from('libraries').update(patch).eq('user_id', userId!).select('*').single();
+    fail(error);
+    setLibrary(() => data as Library);
+  }, [userId, setLibrary]);
+
+  const updateBook = useCallback(async (id: string, patch: Partial<BookInput>) => {
+    const { data, error } = await supabase.from('books').update(patch).eq('id', id).select(BOOK_COLUMNS).single();
+    fail(error);
+    const book = toBook(data as BookRow);
+    setBooks((all) => all.map((b) => (b.id === book.id ? book : b)));
+  }, [setBooks]);
+
+  const value: LibraryState = {
+    isLoading,
+    error,
+    library,
+    design,
+    books,
+    tags,
+    currentBook: books.find((b) => b.id === library?.current_book_id) ?? null,
+    reload,
+
+    async createLibrary(name, d) {
+      const { data, error } = await supabase.rpc('create_library', { p_name: name, p_design: d });
+      fail(error);
+      setData((d) => ({ books: [], tags: [], ...d, userId: userId!, library: data as Library }));
+      return data as Library;
+    },
+
+    updateLibrary: (patch) => patchLibrary(patch),
+
+    async updateDesign(change) {
+      const next = change(design);
+      setLibrary((l) => (l ? { ...l, design: next } : l)); // feels instant while saving
+      try {
+        await patchLibrary({ design: next });
+      } catch (e) {
+        setLibrary((l) => (l ? { ...l, design } : l));
+        throw e;
+      }
+    },
+
+    async addBook(input, tagIds = []) {
+      const { data, error } = await supabase.from('books').insert(input).select(BOOK_COLUMNS).single();
+      fail(error);
+      let book = toBook(data as BookRow);
+      if (tagIds.length) {
+        const res = await supabase.from('book_tags').insert(tagIds.map((tag_id) => ({ book_id: book.id, tag_id })));
+        fail(res.error);
+        book = { ...book, tagIds };
+      }
+      setBooks((all) => [...all, book]);
+      return book;
+    },
+
+    updateBook,
+
+    async setBookTags(id, tagIds) {
+      const book = books.find((b) => b.id === id);
+      if (!book) return;
+      const removed = book.tagIds.filter((t) => !tagIds.includes(t));
+      const added = tagIds.filter((t) => !book.tagIds.includes(t));
+      if (removed.length) fail((await supabase.from('book_tags').delete().eq('book_id', id).in('tag_id', removed)).error);
+      if (added.length) fail((await supabase.from('book_tags').insert(added.map((tag_id) => ({ book_id: id, tag_id })))).error);
+      setBooks((all) => all.map((b) => (b.id === id ? { ...b, tagIds } : b)));
+    },
+
+    async deleteBook(id) {
+      fail((await supabase.from('books').delete().eq('id', id)).error);
+      setBooks((all) => all.filter((b) => b.id !== id));
+      if (library?.current_book_id === id) setLibrary((l) => (l ? { ...l, current_book_id: null } : l));
+    },
+
+    async startReading(id) {
+      // Only one book sits on the podium: the one it replaces goes back to TBR.
+      const previous = library?.current_book_id;
+      if (previous && previous !== id) {
+        const prevBook = books.find((b) => b.id === previous);
+        if (prevBook?.status === 'reading') await updateBook(previous, { status: 'tbr' });
+      }
+      await updateBook(id, { status: 'reading' });
+      await patchLibrary({ current_book_id: id });
+    },
+
+    async setStatus(id, status, finishedOn) {
+      const patch: Partial<BookInput> = { status };
+      if (status === 'read') patch.finished_on = finishedOn ?? books.find((b) => b.id === id)?.finished_on ?? today();
+      await updateBook(id, patch);
+      if (library?.current_book_id === id) await patchLibrary({ current_book_id: null });
+    },
+
+    async createTag(name) {
+      const { data, error } = await supabase.from('tags').insert({ name: name.trim() }).select('id,name').single();
+      if (error?.code === '23505') throw new Error(`You already have a tag called “${name.trim()}”.`);
+      fail(error);
+      setTags((all) => [...all, data as Tag].sort((a, b) => a.name.localeCompare(b.name)));
+      return data as Tag;
+    },
+
+    async deleteTag(id) {
+      fail((await supabase.from('tags').delete().eq('id', id)).error);
+      setTags((all) => all.filter((t) => t.id !== id));
+      setBooks((all) => all.map((b) => ({ ...b, tagIds: b.tagIds.filter((t) => t !== id) })));
+    },
+  };
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useLibrary() {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error('useLibrary must be used inside <LibraryProvider>');
+  return ctx;
+}

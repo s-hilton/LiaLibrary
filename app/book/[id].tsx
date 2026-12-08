@@ -1,0 +1,130 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { BookForm, formFromBook, formToColumns, type BookFormValues } from '@/components/BookForm';
+import { BookCover } from '@/components/library/BookOnPodium';
+import { Body, Button, ErrorText, Flames, Heading, Page, Section, usePalette } from '@/components/ui';
+import { confirm } from '@/lib/confirm';
+import { today, useLibrary } from '@/lib/library';
+import { progressPercent, shelfLabel, STATUS_LABEL } from '@/lib/queries';
+
+export default function BookScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const lib = useLibrary();
+  const palette = usePalette();
+  const book = lib.books.find((b) => b.id === id);
+  const [value, setValue] = useState<BookFormValues>(formFromBook(book));
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!book) {
+    return (
+      <Page>
+        <Heading>Book not found</Heading>
+        <Body muted>It may have been deleted.</Body>
+      </Page>
+    );
+  }
+
+  const run = async (label: string, fn: () => Promise<unknown>) => {
+    setBusy(label);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const save = () =>
+    run('save', async () => {
+      const cols = formToColumns(value);
+      const { status, ...rest } = cols;
+      await lib.updateBook(book.id, rest);
+      await lib.setBookTags(book.id, value.tagIds);
+      if (status !== book.status) {
+        if (status === 'reading') await lib.startReading(book.id);
+        else await lib.setStatus(book.id, status, cols.finished_on);
+      }
+      setEditing(false);
+    });
+
+  const onPodium = lib.library?.current_book_id === book.id;
+  const pct = progressPercent(book);
+  const tagNames = book.tagIds.map((t) => lib.tags.find((x) => x.id === t)?.name).filter(Boolean);
+  const customName = lib.library?.custom_shelf_name;
+  const statusName = book.status === 'custom' ? shelfLabel('custom', customName) : STATUS_LABEL[book.status];
+
+  return (
+    <Page>
+      <Stack.Screen options={{ title: book.title }} />
+      {editing ? (
+        <>
+          <Heading>Edit book</Heading>
+          <BookForm value={value} onChange={setValue} />
+          <ErrorText>{error}</ErrorText>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+            <Button label="Save" icon="content-save" onPress={save} busy={busy === 'save'} style={{ flex: 1 }} />
+            <Button label="Cancel" kind="secondary" onPress={() => setEditing(false)} style={{ flex: 1 }} />
+          </View>
+        </>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <BookCover book={book} width={110} palette={palette} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <Heading sub={book.author || 'Unknown author'}>{book.title}</Heading>
+              <Body>
+                {onPodium ? 'On the podium' : `Shelved in ${statusName}`}
+                {book.status === 'read' && book.finished_on ? ` · finished ${book.finished_on}` : ''}
+              </Body>
+              <Flames value={book.spice} />
+              <Body muted>{book.owned ? 'You own a physical copy' : 'Not owned'}{book.total_pages ? ` · ${book.total_pages} pages` : ''}</Body>
+              {onPodium && pct != null && <Body muted>Progress: {book.progress_page != null ? `page ${book.progress_page}` : `${Math.round(pct)}%`}</Body>}
+            </View>
+          </View>
+          {tagNames.length > 0 && <Body muted style={{ marginTop: 12 }}>Tags: {tagNames.join(', ')}</Body>}
+          <ErrorText>{error}</ErrorText>
+
+          <Section title="Actions">
+            <View style={{ gap: 10 }}>
+              {onPodium ? (
+                <Button label="Log progress" icon="bookmark-outline" onPress={() => router.push({ pathname: '/progress', params: { id: book.id } })} />
+              ) : (
+                <Button label="Start reading" icon="book-open-page-variant" busy={busy === 'start'} onPress={() => run('start', async () => { await lib.startReading(book.id); router.navigate('/'); })} />
+              )}
+              {book.status !== 'read' && (
+                <Button label="Mark finished" icon="check-decagram" kind="secondary" busy={busy === 'read'} onPress={() => run('read', () => lib.setStatus(book.id, 'read', today()))} />
+              )}
+              {book.status !== 'dnf' && (
+                <Button label="Did not finish" icon="close-octagon-outline" kind="secondary" busy={busy === 'dnf'} onPress={() => run('dnf', () => lib.setStatus(book.id, 'dnf'))} />
+              )}
+              {book.status !== 'tbr' && (
+                <Button label="Move to TBR" icon="bookmark-plus-outline" kind="secondary" busy={busy === 'tbr'} onPress={() => run('tbr', () => lib.setStatus(book.id, 'tbr'))} />
+              )}
+              {customName && book.status !== 'custom' && (
+                <Button label={`Move to ${customName}`} icon="bookshelf" kind="secondary" busy={busy === 'custom'} onPress={() => run('custom', () => lib.setStatus(book.id, 'custom'))} />
+              )}
+              <Button label="Edit details" icon="pencil" kind="secondary" onPress={() => { setValue(formFromBook(book)); setEditing(true); }} />
+              <Button
+                label="Delete book"
+                icon="trash-can-outline"
+                kind="ghost"
+                onPress={async () => {
+                  if (await confirm('Delete this book?', `“${book.title}” will be removed from your library.`, 'Delete')) {
+                    await run('delete', () => lib.deleteBook(book.id));
+                    router.back();
+                  }
+                }}
+              />
+            </View>
+          </Section>
+        </>
+      )}
+    </Page>
+  );
+}

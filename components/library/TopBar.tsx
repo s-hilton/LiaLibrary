@@ -1,0 +1,48 @@
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon, type IconName } from '@/components/ui';
+import { PALETTES } from '@/lib/design';
+import { useLibrary } from '@/lib/library';
+
+function IconButton({ name, label, color, onPress }: { name: IconName; label: string; color: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}>
+      <Icon name={name} size={26} color={color} />
+    </Pressable>
+  );
+}
+
+/** Home door (left) · Discover star (centre) · add book + customize (right). */
+export function TopBar({ showHome = true }: { showHome?: boolean }) {
+  const { design } = useLibrary();
+  const insets = useSafeAreaInsets();
+  const p = PALETTES[design.palette];
+
+  return (
+    <View style={[styles.bar, { paddingTop: insets.top + 6 }]}>
+      <View style={styles.side}>
+        {showHome && <IconButton color={p.ink} name="door-open" label="Back to the podium" onPress={() => router.navigate('/')} />}
+      </View>
+      <Pressable
+        onPress={() => router.push('/discover')}
+        accessibilityRole="button"
+        accessibilityLabel="Discover new books"
+        style={[styles.star, { backgroundColor: p.accent }]}>
+        <Icon name="star-four-points" size={26} color="#fff6d8" />
+      </Pressable>
+      <View style={[styles.side, { justifyContent: 'flex-end' }]}>
+        <IconButton color={p.ink} name="book-plus" label="Add a book" onPress={() => router.push('/book/new')} />
+        <IconButton color={p.ink} name="palette-outline" label="Customize library" onPress={() => router.push('/customize')} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 6 },
+  side: { flex: 1, flexDirection: 'row', gap: 6 },
+  iconButton: { padding: 6 },
+  star: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 4 },
+});
