@@ -110,7 +110,7 @@ export const applyVibe = (d: Design, vibe: VibeId): Design => {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  vibe: { width: 160, flexGrow: 1, borderRadius: 10, borderWidth: 3, padding: 10 },
+  vibe: { width: 160, flexGrow: 1, maxWidth: 260, borderRadius: 10, borderWidth: 3, padding: 10 },
   swatches: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 34 },
   miniSpine: { width: 10, height: 30, borderRadius: 1 },
   shelf: { height: 5, marginBottom: 8 },
