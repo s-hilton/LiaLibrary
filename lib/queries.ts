@@ -12,7 +12,8 @@ export const STATUS_LABEL: Record<BookStatus, string> = {
 export const shelfBooks = (books: Book[], shelf: ShelfKey) =>
   books
     .filter((b) => b.status === shelf)
-    .sort((a, b) => a.author.localeCompare(b.author) || a.title.localeCompare(b.title));
+    // In the order they were added, so new books go onto the empty shelves after the last one.
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.title.localeCompare(b.title));
 
 export type BookFilter = {
   author?: string; // case-insensitive "contains"
