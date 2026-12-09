@@ -6,6 +6,7 @@ import { Atmosphere, Glow, hearthFire } from '@/components/library/Atmosphere';
 import { Backdrop } from '@/components/library/Backdrop';
 import { Depth } from '@/components/library/Depth';
 import { FilmGrain } from '@/components/library/materials';
+import { RoomLife } from '@/components/library/RoomLife';
 import { PodiumStage } from '@/components/library/PodiumStage';
 import { TopBar } from '@/components/library/TopBar';
 import { notify } from '@/lib/confirm';
@@ -29,7 +30,8 @@ export default function RoomScreen() {
       {/* The far wall: where you walk in from the door. */}
       {size.width > 0 && (
         <Depth fill scale={1.1} enterZoom={0.3} arriveZoom={0.06}>
-          <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} />
+          <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} live />
+          <RoomLife design={design} width={size.width} height={size.height} floorY={floorY} />
           {design.backdrop === 'hearth' ? (
             <Glow {...hearthFire(size.width, size.height, floorY)} color="#ff9a3c" strength={0.6} flicker />
           ) : (

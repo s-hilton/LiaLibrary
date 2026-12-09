@@ -22,6 +22,7 @@ export type MetalId = 'steel' | 'silver' | 'gold' | 'bronze' | 'obsidian';
 export type GripId = 'leather' | 'black' | 'crimson' | 'bone' | 'emerald';
 export type GemId = 'none' | 'ruby' | 'emerald' | 'sapphire' | 'amethyst';
 export type BackdropId = 'hearth' | 'arched_window' | 'forest' | 'rose_window' | 'gallery' | 'starry' | 'seaside' | 'harvest_moon' | 'chandelier' | 'blossom' | 'sunburst';
+export type WeatherId = 'clear' | 'rain' | 'snow';
 export type KnickknackKind = 'candle' | 'plant' | 'bookend' | 'lantern' | 'teacup' | 'crystal' | 'skull' | 'hourglass';
 
 export type BookcaseDesign = {
@@ -50,6 +51,8 @@ export type Design = {
   spines: { style: SpineStyleId };
   dagger: { style: DaggerStyleId; metal: MetalId; grip: GripId; gem: GemId };
   backdrop: BackdropId;
+  /** What falls past the room's window, if it has one. */
+  weather: WeatherId;
   bookcases: Partial<Record<ShelfKey, BookcaseDesign>>;
   knickknacks: Knickknack[];
 };
@@ -250,6 +253,11 @@ export const BACKDROPS: Record<BackdropId, string> = {
   blossom: 'Blossom window',
   sunburst: 'Gilded sunburst',
 };
+export const WEATHER: Record<WeatherId, string> = {
+  clear: 'Clear',
+  rain: 'Rain',
+  snow: 'Snow',
+};
 export const DOOR_STYLES: Record<DoorStyleId, string> = {
   panel: 'Panelled',
   arched: 'Arched',
@@ -367,7 +375,7 @@ export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<D
 
 export function designFromVibe(vibe: VibeId): Design {
   const p = VIBES[vibe].preset;
-  return { vibe, ...p, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, bookcases: {}, knickknacks: [] };
+  return { vibe, ...p, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, weather: 'clear', bookcases: {}, knickknacks: [] };
 }
 
 /** Fill in anything missing (older rows, partial JSON) with the vibe's defaults. */
@@ -383,6 +391,7 @@ export function resolveDesign(partial: Partial<Design> | null | undefined): Desi
     spines: { ...base.spines, ...partial?.spines },
     dagger: { ...base.dagger, ...partial?.dagger },
     backdrop: partial?.backdrop && BACKDROPS[partial.backdrop] ? partial.backdrop : base.backdrop,
+    weather: partial?.weather && WEATHER[partial.weather] ? partial.weather : base.weather,
     bookcaseStyle: partial?.bookcaseStyle && BOOKCASE_STYLES[partial.bookcaseStyle] ? partial.bookcaseStyle : base.bookcaseStyle,
     bookcases: partial?.bookcases ?? {},
     knickknacks: partial?.knickknacks ?? [],
