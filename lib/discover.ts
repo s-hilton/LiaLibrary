@@ -47,3 +47,28 @@ export async function searchBooks(subjects: string[], text: string, signal?: Abo
     coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null,
   }));
 }
+
+const COVER_TIMEOUT_MS = 8000;
+
+/**
+ * The cover of a real edition of a book, looked up on Open Library by title (and author, when given).
+ * Resolves to null when nothing has a cover, the search is slow, or the device is offline: never throws.
+ */
+export async function findCover(title: string, author?: string | null): Promise<string | null> {
+  if (!title.trim()) return null;
+  const params = new URLSearchParams({ title: title.trim(), limit: '5', fields: 'cover_i' });
+  if (author?.trim()) params.set('author', author.trim());
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), COVER_TIMEOUT_MS);
+  try {
+    const res = await fetch(`https://openlibrary.org/search.json?${params}`, { signal: abort.signal });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { docs?: { cover_i?: number }[] };
+    const id = json.docs?.find((d) => d.cover_i)?.cover_i;
+    return id ? `https://covers.openlibrary.org/b/id/${id}-M.jpg` : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
