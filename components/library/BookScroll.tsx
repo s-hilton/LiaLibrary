@@ -17,12 +17,15 @@ const PAPER = '#f4e4c1';
 const PAPER_EDGE = '#d6b980';
 const INK = '#4a3218';
 const ROLL = 24; // roller thickness
-const MS = 520;
+const STRETCH_MS = 340; // the rolled scroll straightens and stretches into the two rollers
+const UNROLL_MS = 600; // then the top roller climbs, unrolling the sheet
+const ICON = 64;
 const LIFT = DAGGER_RISE + 8; // the open scroll sits above the dagger standing in the bottom bar
 
 /** The scroll, closed in the corner or unrolled into a list. Fills its parent, which must be the screen's root view. */
 export function BookScroll({ books, title, design, width, height }: { books: Book[]; title: string; design: Design; width: number; height: number }) {
   const [open, setOpen] = useState(false);
+  const [stretch] = useState(() => new Animated.Value(0));
   const [unroll] = useState(() => new Animated.Value(0));
   const palette = PALETTES[design.palette];
   const knob = WOODS[design.wood];
@@ -32,10 +35,16 @@ export function BookScroll({ books, title, design, width, height }: { books: Boo
 
   const show = () => {
     setOpen(true);
-    Animated.timing(unroll, { toValue: 1, duration: MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    Animated.sequence([
+      Animated.timing(stretch, { toValue: 1, duration: STRETCH_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
+      Animated.timing(unroll, { toValue: 1, duration: UNROLL_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
+    ]).start();
   };
   const hide = () =>
-    Animated.timing(unroll, { toValue: 0, duration: MS * 0.8, easing: Easing.in(Easing.cubic), useNativeDriver: false }).start(({ finished }) => {
+    Animated.sequence([
+      Animated.timing(unroll, { toValue: 0, duration: UNROLL_MS * 0.7, easing: Easing.in(Easing.cubic), useNativeDriver: false }),
+      Animated.timing(stretch, { toValue: 0, duration: STRETCH_MS * 0.8, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
+    ]).start(({ finished }) => {
       if (finished) setOpen(false);
     });
 
@@ -47,17 +56,37 @@ export function BookScroll({ books, title, design, width, height }: { books: Boo
     );
   }
 
+  // While stretching, the closed roll (two rollers pressed together) starts small, tilted and down in the
+  // corner where the icon was, then straightens, rises above the dagger and widens to full width.
+  const rolledH = ROLL * 2;
+  const iconCentre = 12 + ICON / 2; // distance of the icon's centre from the bottom
+  const startScaleX = Math.min(1, (ICON - 8) / panelW);
+  const startScaleY = 0.45;
+  const panelMotion = {
+    transformOrigin: 'right bottom',
+    transform: [
+      { translateY: stretch.interpolate({ inputRange: [0, 1], outputRange: [LIFT - iconCentre + (rolledH * startScaleY) / 2, 0] }) },
+      { translateX: stretch.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) },
+      { rotate: stretch.interpolate({ inputRange: [0, 1], outputRange: ['-28deg', '0deg'] }) },
+      { scaleX: stretch.interpolate({ inputRange: [0, 1], outputRange: [startScaleX, 1] }) },
+      { scaleY: stretch.interpolate({ inputRange: [0, 1], outputRange: [startScaleY, 1] }) },
+    ],
+  } as const;
+  // The surface of the top roller turns as it climbs: a full unroll spins it many times over.
+  const spin = Animated.modulo(unroll.interpolate({ inputRange: [0, 1], outputRange: [0, 96] }), STRIPE);
+
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View style={[StyleSheet.absoluteFill, styles.dim, { opacity: unroll.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }) }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.dim, { opacity: stretch }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={hide} accessibilityLabel="Close the book list" />
       </Animated.View>
       <Animated.View
         style={[
           styles.panel,
-          { bottom: LIFT, width: panelW, height: unroll.interpolate({ inputRange: [0, 1], outputRange: [ROLL * 2, panelH] }) },
+          { bottom: LIFT, width: panelW, height: unroll.interpolate({ inputRange: [0, 1], outputRange: [rolledH, panelH] }) },
+          panelMotion,
         ]}>
-        <Roller width={panelW} knob={knob.dark} />
+        <Roller width={panelW} knob={knob.dark} spin={spin} />
         <View style={styles.paper}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
@@ -95,12 +124,18 @@ export function BookScroll({ books, title, design, width, height }: { books: Boo
         </View>
         <Roller width={panelW} knob={knob.dark} bottom />
       </Animated.View>
+      {/* the sealed roll fades as it straightens out into the rollers */}
+      <Animated.View pointerEvents="none" style={[styles.closed, { opacity: stretch.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>
+        <RolledScroll ribbon={palette.accent} knob={knob.dark} />
+      </Animated.View>
     </View>
   );
 }
 
-/** A paper roll with wooden knobs at both ends. */
-function Roller({ width, knob, bottom }: { width: number; knob: string; bottom?: boolean }) {
+const STRIPE = 6; // spacing of the paper-layer lines that travel round a turning roller
+
+/** A paper roll with wooden knobs at both ends. Given `spin`, the layer lines on the roll travel round it so it looks to turn. */
+function Roller({ width, knob, bottom, spin }: { width: number; knob: string; bottom?: boolean; spin?: Animated.AnimatedInterpolation<number> }) {
   const w = width + 20;
   return (
     <View style={[styles.roller, { width: w, marginLeft: -10 }]}>
@@ -120,6 +155,13 @@ function Roller({ width, knob, bottom }: { width: number; knob: string; bottom?:
           </G>
         ))}
       </Svg>
+      <View pointerEvents="none" style={[styles.turn, { width: w - 36 }]}>
+        <Animated.View style={{ transform: [{ translateY: spin ? Animated.add(spin, -STRIPE) : -STRIPE / 2 }] }}>
+          {Array.from({ length: Math.ceil(ROLL / STRIPE) + 2 }, (_, i) => (
+            <View key={i} style={styles.layer} />
+          ))}
+        </Animated.View>
+      </View>
     </View>
   );
 }
@@ -161,6 +203,8 @@ const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(20, 12, 6, 0.35)' },
   panel: { position: 'absolute', right: 12, overflow: 'visible' },
   roller: { height: ROLL, zIndex: 2 },
+  turn: { position: 'absolute', left: 18, top: 3, height: ROLL - 6, overflow: 'hidden', borderRadius: (ROLL - 6) / 2 },
+  layer: { height: STRIPE, borderBottomWidth: 1, borderColor: shade(PAPER_EDGE, -0.35), opacity: 0.5 },
   paper: {
     flex: 1,
     marginVertical: -ROLL / 2, // the sheet runs into both rolls
