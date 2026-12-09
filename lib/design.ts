@@ -4,7 +4,9 @@ import type { ShelfKey } from './types';
 
 export type WoodId = 'oak' | 'walnut' | 'cherry' | 'mahogany' | 'ebony' | 'birch' | 'maple' | 'whitewash';
 export type PaletteId = 'hearth' | 'scholar' | 'moss' | 'nocturne' | 'linen' | 'confection';
-export type BookcaseStyleId = 'classic' | 'arched' | 'gothic' | 'tower' | 'round' | 'stepped' | 'apothecary' | 'floating';
+export type BookcaseStyleId =
+  | 'classic' | 'arched' | 'gothic' | 'tower' | 'round' | 'stepped' | 'apothecary' | 'floating'
+  | 'cathedral' | 'coffin' | 'keyhole' | 'sweetheart' | 'ogee' | 'rococo' | 'tree' | 'mushroom' | 'castle' | 'cottage';
 export type DoorStyleId = 'panel' | 'arched' | 'double' | 'gothic';
 export type PodiumStyleId = 'lectern' | 'pedestal' | 'stand';
 export type SpineStyleId = 'plain' | 'banded' | 'gilded' | 'leather';
@@ -117,7 +119,25 @@ export const BOOKCASE_STYLES: Record<BookcaseStyleId, string> = {
   stepped: 'Tiered',
   apothecary: 'Apothecary',
   floating: 'Floating shelves',
+  cathedral: 'Cathedral',
+  coffin: 'Coffin',
+  keyhole: 'Keyhole',
+  sweetheart: 'Sweetheart',
+  ogee: 'Onion arch',
+  rococo: 'Rococo scroll',
+  tree: 'Hollow tree',
+  mushroom: 'Toadstool',
+  castle: 'Castle',
+  cottage: 'Cottage',
 };
+/** Shapes grouped by mood, for the shape picker. */
+export const BOOKCASE_GROUPS: { name: string; styles: BookcaseStyleId[] }[] = [
+  { name: 'Gothic', styles: ['gothic', 'cathedral', 'coffin', 'keyhole'] },
+  { name: 'Romantic', styles: ['sweetheart', 'ogee', 'rococo', 'arched'] },
+  { name: 'Enchanted', styles: ['tree', 'mushroom', 'tower', 'round'] },
+  { name: 'Fairytale & cozy', styles: ['castle', 'cottage', 'apothecary'] },
+  { name: 'Timeless', styles: ['classic', 'stepped', 'floating'] },
+];
 export const DAGGER_STYLES: Record<DaggerStyleId, string> = {
   classic: 'Classic',
   ornate: 'Ornate',

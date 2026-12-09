@@ -65,7 +65,7 @@ export default function SetupScreen() {
       {step === 4 && (
         <>
           <Heading sub="Later you can give each bookcase its own shape and add decorations.">Bookcase shape</Heading>
-          <BookcaseStylePicker value={design.bookcaseStyle} onChange={(v) => setDesign((d) => ({ ...d, bookcaseStyle: v }))} />
+          <BookcaseStylePicker design={design} value={design.bookcaseStyle} onChange={(v) => setDesign((d) => ({ ...d, bookcaseStyle: v }))} />
         </>
       )}
 
