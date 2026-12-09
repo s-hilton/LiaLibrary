@@ -12,8 +12,12 @@ function rng(seed: number) {
   return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
 }
 
-/** The room behind the podium. `floorY` is where the wall meets the floor (the podium stands there). */
-export function Backdrop({ design, width: W, height: H, floorY }: { design: Design; width: number; height: number; floorY: number }) {
+/**
+ * The room behind the podium. `floorY` is where the wall meets the floor (the podium stands there).
+ * With `live`, the parts that RoomLife animates (the fire's flames, the forest's trees) are left out
+ * so the moving copies drawn over the top are the only ones.
+ */
+export function Backdrop({ design, width: W, height: H, floorY, live }: { design: Design; width: number; height: number; floorY: number; live?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const id = (n: string) => `${n}${uid}`;
   const p = PALETTES[design.palette];
@@ -24,6 +28,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
   const featureBottom = wainTop - 4;
   const fw = Math.min(W * 0.56, 340);
 
+  const standsOnFloor = design.backdrop === 'hearth';
   let feature: ReactNode = null;
   let decoClip = '';
   let glass = ''; // the window's glass, for reflections and the shadow of its recess
@@ -58,10 +63,14 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
           {stones}
           <Path d={`M${cx - ow / 2} ${floorY} L${cx - ow / 2} ${floorY - oh + ow * 0.2} Q ${cx} ${floorY - oh - ow * 0.15} ${cx + ow / 2} ${floorY - oh + ow * 0.2} L${cx + ow / 2} ${floorY} Z`} fill="#1a1210" />
           <Ellipse cx={cx} cy={floorY - 10} rx={ow * 0.42} ry={oh * 0.5} fill={`url(#${id('fire')})`} />
-          {[-0.22, 0, 0.2].map((f, i) => (
-            <Path key={i} d={`M${cx + ow * f - 16} ${floorY - 8} Q ${cx + ow * f - 20} ${floorY - 40 - i * 8} ${cx + ow * f} ${floorY - 62 - i * 10} Q ${cx + ow * f + 4} ${floorY - 36} ${cx + ow * f + 16} ${floorY - 8} Z`} fill={i === 1 ? '#ffb347' : '#ff7a2f'} opacity={0.9} />
-          ))}
-          <Path d={`M${cx - 8} ${floorY - 8} Q ${cx - 10} ${floorY - 30} ${cx} ${floorY - 44} Q ${cx + 6} ${floorY - 26} ${cx + 8} ${floorY - 8} Z`} fill="#fff1a8" />
+          {!live && (
+            <>
+              {[-0.22, 0, 0.2].map((f, i) => (
+                <Path key={i} d={`M${cx + ow * f - 16} ${floorY - 8} Q ${cx + ow * f - 20} ${floorY - 40 - i * 8} ${cx + ow * f} ${floorY - 62 - i * 10} Q ${cx + ow * f + 4} ${floorY - 36} ${cx + ow * f + 16} ${floorY - 8} Z`} fill={i === 1 ? '#ffb347' : '#ff7a2f'} opacity={0.9} />
+              ))}
+              <Path d={`M${cx - 8} ${floorY - 8} Q ${cx - 10} ${floorY - 30} ${cx} ${floorY - 44} Q ${cx + 6} ${floorY - 26} ${cx + 8} ${floorY - 8} Z`} fill="#fff1a8" />
+            </>
+          )}
           <Rect x={cx - ow * 0.36} y={floorY - 12} width={ow * 0.72} height={8} rx={4} fill="#4a2c1a" />
           {/* mantel with candles */}
           <Rect x={x - 22} y={y - 18} width={w + 44} height={16} rx={3} fill={wood.base} stroke={wood.dark} />
@@ -146,17 +155,14 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       feature = (
         <G>
           <Circle cx={cx} cy={cy} r={rr} fill={`url(#${id('sky')})`} />
-          {[0, 1, 2].map((layer) =>
-            Array.from({ length: 7 }, (_, i) => {
-              const tx = cx - rr + (i / 6) * rr * 2 + (layer * 13) % 20 - 10;
-              const th = rr * (0.7 - layer * 0.12) * (0.8 + r() * 0.4);
-              const base = cy + rr * (0.9 - layer * 0.08);
-              return <Path key={`${layer}-${i}`} d={`M${tx} ${base - th} L${tx + th * 0.32} ${base} L${tx - th * 0.32} ${base} Z`} fill={shade('#245c26', -0.15 * layer + 0.1)} />;
-            })
-          )}
-          {Array.from({ length: 14 }, (_, i) => (
-            <Circle key={i} cx={cx - rr * 0.8 + r() * rr * 1.6} cy={cy - rr * 0.2 + r() * rr * 0.9} r={1.8} fill="#f7f39a" opacity={0.85} />
-          ))}
+          {!live &&
+            forestTrees(cx, cy, rr).map((t, i) => (
+              <Path key={i} d={`M${t.x} ${t.base - t.h} L${t.x + t.h * 0.32} ${t.base} L${t.x - t.h * 0.32} ${t.base} Z`} fill={t.color} />
+            ))}
+          {!live &&
+            Array.from({ length: 14 }, (_, i) => (
+              <Circle key={i} cx={cx - rr * 0.8 + r() * rr * 1.6} cy={cy - rr * 0.2 + r() * rr * 0.9} r={1.8} fill="#f7f39a" opacity={0.85} />
+            ))}
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.dark} strokeWidth={2} />
           {[0, 45, 90, 135].map((a) => (
@@ -616,7 +622,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       <Texture name="plaster" x={0} y={0} width={W} height={floorY} opacity={0.45} />
       {/* light from the window or fire spilling onto the wall around it */}
       <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />
-      {feature}
+      {!standsOnFloor && feature}
       {glass !== '' && (
         <G clipPath={`url(#${id('glass')})`}>
           {/* reflections across the glass, and the shadow just inside the window recess */}
@@ -649,6 +655,8 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       <Rect x={0} y={wainTop} width={W} height={1} fill="#fff" opacity={0.25} />
       <Rect x={0} y={floorY - 12} width={W} height={12} fill={shade(p.wallTrim, -0.3)} />
       <Rect x={0} y={floorY - 12} width={W} height={1.5} fill={shade(p.wallTrim, 0.2)} />
+      {/* a fireplace stands in front of the panelling, down to the floor */}
+      {standsOnFloor && feature}
 
       {/* floor: grained boards, darker into the distance, with light reflected near the podium */}
       <Rect x={0} y={floorY} width={W} height={H - floorY} fill={p.floor} />
@@ -707,6 +715,116 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       <Rect x={0} y={0} width={W} height={H} fill={`url(#${id('vignette')})`} />
     </Svg>
   );
+}
+
+/** The fir trees seen through the forest window, back row first. */
+export function forestTrees(cx: number, cy: number, rr: number) {
+  const r = rng(5);
+  const trees: { x: number; base: number; h: number; color: string; layer: number }[] = [];
+  for (let layer = 0; layer < 3; layer++)
+    for (let i = 0; i < 7; i++)
+      trees.push({
+        x: cx - rr + (i / 6) * rr * 2 + ((layer * 13) % 20) - 10,
+        h: rr * (0.7 - layer * 0.12) * (0.8 + r() * 0.4),
+        base: cy + rr * (0.9 - layer * 0.08),
+        color: shade('#245c26', -0.15 * layer + 0.1),
+        layer,
+      });
+  return trees;
+}
+
+export type Flame = { x: number; y: number; size: number };
+export type RoomWindow = { x: number; y: number; w: number; h: number; shape: 'round' | 'arch' | 'rect' };
+
+/**
+ * Where the moving parts of each backdrop are: candle flames (centre of each flame, and its
+ * height), the fireplace, the window's glass, and the forest window. Mirrors the drawing above.
+ */
+export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, floorY: number) {
+  const cx = W / 2;
+  const wainTop = floorY - Math.min(110, H * 0.13);
+  const featureTop = Math.max(90, H * 0.1);
+  const featureBottom = wainTop - 4;
+  const fw = Math.min(W * 0.56, 340);
+  const flames: Flame[] = [];
+  let fire: { cx: number; floorY: number; ow: number } | null = null;
+  let glassArea: RoomWindow | null = null;
+  let forest: { cx: number; cy: number; rr: number } | null = null;
+  const sconces = (x: number, x2: number, y: number, tall?: boolean) => {
+    for (const sx of [x, x2]) for (const dx of tall ? [-10, 0, 10] : [0]) flames.push({ x: sx + dx, y: y - 10 - (dx === 0 && tall ? 6 : 0), size: 12 });
+  };
+  const round = (ccx: number, ccy: number, rr: number): RoomWindow => ({ x: ccx - rr + 7, y: ccy - rr + 7, w: (rr - 7) * 2, h: (rr - 7) * 2, shape: 'round' });
+
+  switch (backdrop) {
+    case 'hearth': {
+      const w = Math.min(W * 0.78, 440);
+      const h = Math.min((floorY - featureTop) * 0.62, 280);
+      const x = cx - w / 2;
+      const y = floorY - h;
+      [x + 20, x + w - 30, cx - w * 0.28, cx + w * 0.24].forEach((cxx, i) => flames.push({ x: cxx + 4.5, y: y - 18 - 32 - (i % 2) * 8, size: 12 }));
+      fire = { cx, floorY, ow: w * 0.52 };
+      break;
+    }
+    case 'arched_window':
+    case 'starry': {
+      const starry = backdrop === 'starry';
+      const w = starry ? fw * 0.72 : fw;
+      const x = cx - w / 2;
+      const y = featureTop;
+      const h = featureBottom - y;
+      glassArea = { x: x + 6, y: y + 6, w: w - 12, h: h - 10, shape: 'arch' };
+      if (!starry) sconces(x - 70, x + w + 70, y + h * 0.45);
+      break;
+    }
+    case 'forest': {
+      const rr = Math.min(fw * 0.5, (featureBottom - featureTop) * 0.5);
+      const cy = featureTop + rr + 6;
+      glassArea = round(cx, cy, rr);
+      forest = { cx, cy, rr };
+      break;
+    }
+    case 'rose_window': {
+      const rr = Math.min(fw * 0.42, (featureBottom - featureTop) * 0.34);
+      const cy = featureTop + rr + 30;
+      const archW = rr * 2 + 60;
+      const ax = cx - archW / 2;
+      sconces(ax - 50, ax + archW + 50, cy + rr * 0.4, true);
+      break;
+    }
+    case 'gallery': {
+      const w = Math.min(W * 0.8, 520);
+      const y = featureTop + 20;
+      const h = Math.min(featureBottom - y - 10, w * 0.6);
+      glassArea = { x: cx - w / 2 + 5, y: y + 5, w: w - 10, h: h - 10, shape: 'rect' };
+      break;
+    }
+    case 'seaside': {
+      const w = Math.min(W * 0.66, 420);
+      const y = featureTop + 10;
+      const h = Math.min(featureBottom - y - 8, w * 0.72);
+      glassArea = { x: cx - w / 2 + 5, y: y + 5, w: w - 10, h: h - 10, shape: 'rect' };
+      break;
+    }
+    case 'harvest_moon': {
+      const rr = Math.min(fw * 0.46, (featureBottom - featureTop) * 0.46);
+      const cy = featureTop + rr + 14;
+      glassArea = round(cx, cy, rr);
+      sconces(cx - rr - 60, cx + rr + 60, cy + rr * 0.2, true);
+      break;
+    }
+    case 'chandelier': {
+      const cy = featureTop + 46;
+      const armW = Math.min(fw * 0.32, 120);
+      for (const f of [-1, -0.5, 0, 0.5, 1]) flames.push({ x: cx + armW * f, y: (f === 0 ? cy - 16 : cy + 4) - 19, size: 10 });
+      break;
+    }
+    case 'blossom': {
+      const rr = Math.min(fw * 0.5, (featureBottom - featureTop) * 0.48);
+      glassArea = round(cx, featureTop + rr + 10, rr);
+      break;
+    }
+  }
+  return { flames, fire, glass: glassArea, forest };
 }
 
 function circlePath(x: number, y: number, r: number) {

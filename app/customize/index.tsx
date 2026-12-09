@@ -11,7 +11,7 @@ import { PodiumArt } from '@/components/library/Podium';
 import { Spine } from '@/components/library/Spine';
 import { Body, Button, entries, ErrorText, Field, Heading, Icon, OptionPicker, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
-import { BACKDROPS, DAGGER_STYLES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
+import { BACKDROPS, WEATHER, DAGGER_STYLES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
 import { useLibrary } from '@/lib/library';
 import { finishedThisYear, shelfLabel } from '@/lib/queries';
 import { SAMPLE_BOOKS } from '@/lib/sample';
@@ -19,6 +19,8 @@ import { supabase } from '@/lib/supabase';
 import type { ShelfKey } from '@/lib/types';
 
 const paintOptions = PAINTS.map((x) => ({ id: x.color ?? 'natural', label: x.name }));
+/** Backdrops with no window, where the weather outside can't be seen. */
+const WINDOWLESS: Design['backdrop'][] = ['hearth', 'rose_window', 'chandelier', 'sunburst'];
 
 export default function CustomizeScreen() {
   const { library, design, books, updateDesign, updateLibrary } = useLibrary();
@@ -104,6 +106,12 @@ export default function CustomizeScreen() {
         <View style={{ marginTop: 10 }}>
           <OptionPicker options={entries(BACKDROPS)} value={design.backdrop} onChange={(v) => change((d) => ({ ...d, backdrop: v }))} />
         </View>
+      </Section>
+      <Section title="Weather outside">
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>
+          {WINDOWLESS.includes(design.backdrop) ? 'This backdrop has no window to see it through. Pick a window backdrop to watch the rain or snow.' : 'Seen falling past the room’s window.'}
+        </Body>
+        <OptionPicker options={entries(WEATHER)} value={design.weather} onChange={(v) => change((d) => ({ ...d, weather: v }))} />
       </Section>
 
       <Section title="Bookcase shape (all bookcases)">

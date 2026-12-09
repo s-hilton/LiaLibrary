@@ -1,7 +1,10 @@
 import { useId } from 'react';
+import { Animated, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { shade, type KnickknackKind } from '@/lib/design';
+
+import { LiveFlame, useLoop } from './RoomLife';
 
 export const KNICKKNACK_WIDTH: Record<KnickknackKind, number> = {
   candle: 26, plant: 44, bookend: 22, lantern: 34, teacup: 40, crystal: 30, skull: 36, hourglass: 26,
@@ -38,6 +41,7 @@ export function KnickknackArt({ kind, scale = 1, accent }: { kind: KnickknackKin
   const shadow = <Ellipse cx={cx} cy={h - 1} rx={w / 2 - 1} ry={2.2} fill="#000" opacity={0.35} />;
 
   return (
+    <View style={{ width: w * scale, height: h * scale }}>
     <Svg width={w * scale} height={h * scale} viewBox={`0 0 ${w} ${h}`}>
       <Defs>
         {cylinder('wax', '#f4ead7', 0.3)}
@@ -165,9 +169,6 @@ export function KnickknackArt({ kind, scale = 1, accent }: { kind: KnickknackKin
           <Ellipse cx={cx - 2} cy={h - 27} rx={(w - 18) / 2} ry={2.4} fill="none" stroke="#fffaf0" strokeWidth={0.8} />
           <Rect x={8} y={h - 22} width={w - 20} height={2.6} fill={accent} />
           <Rect x={8} y={h - 22} width={w - 20} height={2.6} fill={url('china')} opacity={0.35} />
-          {/* steam */}
-          <Path d={`M${cx - 4} ${h - 31} q 3 -5 0 -10 q -3 -5 0 -10`} stroke="#ffffff" strokeOpacity={0.45} strokeWidth={1.4} fill="none" strokeLinecap="round" />
-          <Path d={`M${cx + 1} ${h - 32} q 2.5 -4 0 -8 q -2.5 -4 0 -8`} stroke="#ffffff" strokeOpacity={0.3} strokeWidth={1.1} fill="none" strokeLinecap="round" />
         </>
       )}
 
@@ -222,5 +223,51 @@ export function KnickknackArt({ kind, scale = 1, accent }: { kind: KnickknackKin
         </>
       )}
     </Svg>
+      {kind === 'candle' && <CandleFlame cx={cx * scale} y={(h - 52) * scale} size={16 * scale} />}
+      {kind === 'teacup' && <Steam x={(cx - 1) * scale} y={(h - 29) * scale} scale={scale} />}
+    </View>
+  );
+}
+
+function CandleFlame({ cx, y, size }: { cx: number; y: number; size: number }) {
+  const clock = useLoop();
+  return <LiveFlame x={cx} y={y} size={size} clock={clock} speed={21} halo={false} />;
+}
+
+/** Wisps of steam curling up out of a hot cup and fading. (x, y) is the surface of the drink. */
+function Steam({ x, y, scale }: { x: number; y: number; scale: number }) {
+  const clock = useLoop(4200);
+  const ww = 8 * scale;
+  const wh = 18 * scale;
+  return (
+    <>
+      {[0, 1, 2].map((k) => {
+        const t = Animated.modulo(Animated.add(clock, k / 3), 1);
+        return (
+          <Animated.View
+            key={k}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: x - ww / 2 + (k - 1) * 3.5 * scale,
+              top: y - wh,
+              width: ww,
+              height: wh,
+              transformOrigin: '50% 100%',
+              opacity: t.interpolate({ inputRange: [0, 0.25, 0.7, 1], outputRange: [0, 0.8, 0.4, 0] }),
+              transform: [
+                { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [2 * scale, -12 * scale] }) },
+                { scaleY: t.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.25] }) },
+                { scaleX: t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.8, 1.2, 1.6] }) },
+                { skewX: t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [k === 1 ? '-6deg' : '6deg', '0deg', k === 1 ? '10deg' : '-10deg'] }) },
+              ],
+            }}>
+            <Svg width={ww} height={wh} viewBox="0 0 8 18">
+              <Path d="M4 18 q 3 -4 0 -8.5 q -3 -4.5 0 -9" stroke="#ffffff" strokeWidth={1.4} fill="none" strokeLinecap="round" />
+            </Svg>
+          </Animated.View>
+        );
+      })}
+    </>
   );
 }

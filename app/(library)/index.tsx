@@ -6,6 +6,7 @@ import { Atmosphere, Glow, hearthFire } from '@/components/library/Atmosphere';
 import { Backdrop } from '@/components/library/Backdrop';
 import { Depth } from '@/components/library/Depth';
 import { FilmGrain } from '@/components/library/materials';
+import { RoomLife } from '@/components/library/RoomLife';
 import { PodiumStage } from '@/components/library/PodiumStage';
 import { TopBar } from '@/components/library/TopBar';
 import { notify } from '@/lib/confirm';
@@ -26,10 +27,11 @@ export default function RoomScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.wall }} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
-      {/* The far wall: slides against the reader's look, and is where you walk in from the door. */}
+      {/* The far wall: where you walk in from the door. */}
       {size.width > 0 && (
-        <Depth fill depth={16} scale={1.1} enterZoom={0.3} arriveZoom={0.06}>
-          <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} />
+        <Depth fill scale={1.1} enterZoom={0.3} arriveZoom={0.06}>
+          <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} live />
+          <RoomLife design={design} width={size.width} height={size.height} floorY={floorY} />
           {design.backdrop === 'hearth' ? (
             <Glow {...hearthFire(size.width, size.height, floorY)} color="#ff9a3c" strength={0.6} flicker />
           ) : (
@@ -41,7 +43,7 @@ export default function RoomScreen() {
       <TopBar showHome={false} />
 
       {/* The podium and its books, a little nearer than the wall. */}
-      <Depth depth={-5} enterZoom={0.14} arriveZoom={0.03} style={{ flex: 1 }}>
+      <Depth enterZoom={0.14} arriveZoom={0.03} style={{ flex: 1 }}>
         <View style={[styles.plaque, { borderColor: '#d8aa36', backgroundColor: shade(p.wallTrim, -0.25) + 'e6' }]}>
           <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>{library?.name}</Text>
           <Text style={[styles.username, { color: p.ink }]}>@{library?.username}</Text>
@@ -70,7 +72,7 @@ export default function RoomScreen() {
 
       {/* A few soft motes right in front of the reader. */}
       {size.width > 0 && (
-        <Depth fill depth={-20} enterZoom={0.5}>
+        <Depth fill enterZoom={0.5}>
           <Atmosphere backdrop={design.backdrop} width={size.width} height={size.height} floorY={floorY} near />
         </Depth>
       )}
