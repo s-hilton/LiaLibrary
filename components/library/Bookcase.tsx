@@ -121,7 +121,7 @@ export function geometry(style: BookcaseStyleId, width: number, rowCount: number
   const frameX = (width - frameW) / 2;
   const spec = PROFILES[style];
   if (spec) return traced(style, spec, width, rowCount, rowH);
-  const post = style === 'floating' ? 0 : style === 'round' ? 14 : style === 'castle' ? 24 : 12;
+  const post = style === 'floating' ? 0 : style === 'round' ? 14 : style === 'castle' ? 24 : style === 'revival' ? 16 : style === 'cloister' ? 14 : 12;
   const innerX = frameX + post;
   const innerW = frameW - post * 2;
   const rect = (top: number) => Array.from({ length: rowCount }, (_, r) => ({ x: innerX, y: top + r * pitch, w: innerW }));
@@ -170,6 +170,10 @@ export function geometry(style: BookcaseStyleId, width: number, rowCount: number
         : style === 'rococo' ? 70
         : style === 'castle' ? 76
         : style === 'cottage' ? Math.min(130, frameW * 0.36) + 12
+        : style === 'revival' ? Math.max(84, Math.min(104, frameW * 0.26) + 24)
+        : style === 'cloister' ? 80
+        : style === 'lancet' ? Math.min(120, (frameW - 24) * 0.38) + 26
+        : style === 'victorian' ? 98
         : 28;
       const bodyBottom = top + rowCount * pitch + 6;
       const drawers = style === 'apothecary' ? 64 : 0;
@@ -464,6 +468,115 @@ function Frame({ geo, wood, back, rowH, accent }: { geo: Geometry; wood: Wood; b
       trim.push(<Line key="w1" x1={cx - wr} y1={wy} x2={cx + wr} y2={wy} stroke={wood.dark} strokeWidth={2} />);
       trim.push(<Line key="w2" x1={cx} y1={wy - wr} x2={cx} y2={wy + wr} stroke={wood.dark} strokeWidth={2} />);
       trim.push(<Rect key="eave" x={fx - 4} y={a} width={fw + 8} height={6} fill={wood.dark} />);
+      break;
+    }
+    case 'revival': {
+      const c = top - 18; // cornice line
+      outer = `M${fx} ${height - 22} V${c} L${cx} 18 L${fx + fw} ${c} V${height - 22} Z`;
+      inner = `M${ix} ${top} H${ix + iw} V${bodyBottom - 6} H${ix} Z`;
+      // gable moulding with crockets and a finial
+      trim.push(<Path key="gm" d={`M${fx - 8} ${c + 2} L${cx} 13 L${fx + fw + 8} ${c + 2}`} fill="none" stroke={wood.dark} strokeWidth={8} strokeLinejoin="round" />);
+      trim.push(<Path key="gl" d={`M${fx - 8} ${c + 2} L${cx} 13 L${fx + fw + 8} ${c + 2}`} fill="none" stroke={wood.light} strokeWidth={4} strokeLinejoin="round" />);
+      for (let k = 1; k <= 4; k++)
+        for (const side of [-1, 1]) {
+          const f = k / 5;
+          trim.push(<Circle key={`cr${k}${side}`} cx={cx + side * (fw / 2 + 8) * f} cy={13 + (c + 2 - 13) * f - 5} r={3} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
+        }
+      trim.push(<Path key="fin" d={`M${cx} 0 L${cx + 5} 10 L${cx} 14 L${cx - 5} 10 Z`} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
+      // quatrefoil in the gable
+      const qy = c - (c - 18) * 0.42;
+      const qr = Math.min(9, (c - 18) * 0.16);
+      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) trim.push(<Circle key={`q${dx}${dy}`} cx={cx + dx * qr} cy={qy + dy * qr} r={qr} fill={shade(back, -0.3)} stroke={wood.base} strokeWidth={2.5} />);
+      trim.push(<Rect key="cb" x={fx - 6} y={c} width={fw + 12} height={9} rx={1} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
+      trim.push(<Rect key="cb2" x={fx} y={c + 9} width={fw} height={top - c - 9} fill={woodFill} />);
+      // pinnacle posts up both sides
+      for (const x of [fx - 3, fx + fw - post - 3]) {
+        const py = c - 26;
+        trim.push(<Rect key={`pp${x}`} x={x} y={py} width={post + 6} height={bodyBottom - py} fill={woodFill} stroke={wood.dark} strokeWidth={1} />);
+        trim.push(<Line key={`pl${x}`} x1={x + (post + 6) / 2} y1={py + 8} x2={x + (post + 6) / 2} y2={bodyBottom - 10} stroke={wood.dark} strokeOpacity={0.4} strokeWidth={2} />);
+        trim.push(<Path key={`ps${x}`} d={`M${x - 2} ${py} L${x + (post + 6) / 2} ${py - 30} L${x + post + 8} ${py} Z`} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
+        trim.push(<Circle key={`pb${x}`} cx={x + (post + 6) / 2} cy={py - 31} r={3} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
+      }
+      break;
+    }
+    case 'cloister': {
+      const openTop = 30;
+      outer = `M${fx} 8 H${fx + fw} V${height - 22} H${fx} Z`;
+      inner = `M${ix} ${openTop} H${ix + iw} V${bodyBottom - 6} H${ix} Z`;
+      trim.push(<Rect key="c1" x={fx - 8} y={0} width={fw + 16} height={12} rx={2} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
+      trim.push(<Rect key="c2" x={fx - 3} y={12} width={fw + 6} height={8} fill={wood.dark} opacity={0.6} />);
+      // arcade of pointed tracery arches hanging under the cornice
+      const n = Math.max(3, Math.round(iw / 52));
+      const aw = iw / n;
+      const by = top - 2;
+      const ah = by - openTop;
+      trim.push(<Rect key="band" x={ix} y={openTop} width={iw} height={ah} fill={woodFill} />);
+      for (let i = 0; i < n; i++) {
+        const x0 = ix + i * aw + 4;
+        const x1 = ix + (i + 1) * aw - 4;
+        const sy = by - ah * 0.2;
+        const ap = openTop + 6;
+        trim.push(<Path key={`a${i}`} d={`M${x0} ${by} L${x0} ${sy} C ${x0} ${sy - (sy - ap) * 0.6} ${(x0 + x1) / 2 - aw * 0.12} ${ap + 4} ${(x0 + x1) / 2} ${ap} C ${(x0 + x1) / 2 + aw * 0.12} ${ap + 4} ${x1} ${sy - (sy - ap) * 0.6} ${x1} ${sy} L${x1} ${by} Z`} fill={shade(back, -0.15)} stroke={wood.dark} strokeWidth={1.2} />);
+        if (i > 0) trim.push(<Circle key={`ro${i}`} cx={ix + i * aw} cy={openTop + 9} r={3.5} fill={shade(back, -0.3)} stroke={wood.light} strokeWidth={1} />);
+        if (i > 0) trim.push(<Rect key={`cl${i}`} x={ix + i * aw - 2} y={sy} width={4} height={by - sy} fill={wood.light} />);
+      }
+      // colonnettes on the sides
+      for (const x of [fx + 2, fx + fw - post + 2]) {
+        trim.push(<Rect key={`col${x}`} x={x + 2} y={openTop} width={post - 8} height={bodyBottom - openTop} rx={2} fill={wood.light} opacity={0.55} />);
+        trim.push(<Rect key={`cap${x}`} x={x - 1} y={openTop - 4} width={post - 2} height={7} rx={1} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
+        trim.push(<Rect key={`bas${x}`} x={x - 1} y={bodyBottom - 10} width={post - 2} height={7} rx={1} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
+      }
+      break;
+    }
+    case 'lancet': {
+      const h = top - 26;
+      const ap = top - h;
+      outer = `M${fx} 10 H${fx + fw} V${height - 22} H${fx} Z`;
+      const arch = (x: number, w: number, a: number) =>
+        `M${x} ${bodyBottom - 6} L${x} ${top} C ${x} ${top - h * 0.62} ${x + w / 2 - w * 0.2} ${a + h * 0.14} ${x + w / 2} ${a} C ${x + w / 2 + w * 0.2} ${a + h * 0.14} ${x + w} ${top - h * 0.62} ${x + w} ${top} L${x + w} ${bodyBottom - 6} Z`;
+      inner = arch(ix, iw, ap);
+      trim.push(<Path key="m" d={arch(ix + 5, iw - 10, ap + 7)} fill="none" stroke={wood.light} strokeOpacity={0.45} strokeWidth={2} />);
+      trim.push(<Rect key="c" x={fx - 6} y={0} width={fw + 12} height={12} rx={2} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
+      // carved trefoils in the spandrels
+      for (const side of [-1, 1]) {
+        const sx = cx + side * iw * 0.36;
+        const sy = ap + h * 0.32;
+        const tr = Math.min(7, iw * 0.03);
+        for (const [dx, dy] of [[0, -tr], [-tr, tr * 0.6], [tr, tr * 0.6]]) trim.push(<Circle key={`t${side}${dx}${dy}`} cx={sx + dx} cy={sy + dy} r={tr} fill={shade(back, -0.3)} stroke={wood.light} strokeOpacity={0.6} strokeWidth={1.5} />);
+      }
+      // corner finials and a fleur on top
+      for (const x of [fx, fx + fw]) {
+        trim.push(<Circle key={`fb${x}`} cx={x} cy={4} r={5} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
+      }
+      trim.push(<Path key="key" d={`M${cx - 8} 12 L${cx + 8} 12 L${cx + 5} ${ap + 4} L${cx - 5} ${ap + 4} Z`} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
+      break;
+    }
+    case 'victorian': {
+      const c = top - 16;
+      outer = `M${fx} ${c} H${fx + fw} V${height - 22} H${fx} Z`;
+      inner = `M${ix} ${bodyBottom - 6} V${top + 16} Q ${ix} ${top} ${ix + 16} ${top} H${ix + iw - 16} Q ${ix + iw} ${top} ${ix + iw} ${top + 16} V${bodyBottom - 6} Z`;
+      // pointed, scrolled crest
+      const l = fx + fw * 0.1;
+      const r = fx + fw * 0.9;
+      const crest = `M${l} ${c} C ${l + fw * 0.1} ${c - 4} ${cx - fw * 0.28} ${c - 46} ${cx - fw * 0.12} ${c - 52} C ${cx - fw * 0.04} ${c - 56} ${cx - 6} ${c - 64} ${cx} 4 C ${cx + 6} ${c - 64} ${cx + fw * 0.04} ${c - 56} ${cx + fw * 0.12} ${c - 52} C ${cx + fw * 0.28} ${c - 46} ${r - fw * 0.1} ${c - 4} ${r} ${c} Z`;
+      trim.push(<Path key="cr" d={crest} fill={woodFill} stroke={wood.dark} strokeWidth={1.5} />);
+      trim.push(<Path key="crl" d={`M${l + 14} ${c - 3} C ${l + fw * 0.12} ${c - 8} ${cx - fw * 0.26} ${c - 42} ${cx - fw * 0.12} ${c - 47}`} fill="none" stroke={wood.light} strokeWidth={2} strokeOpacity={0.6} />);
+      trim.push(<Path key="crr" d={`M${r - 14} ${c - 3} C ${r - fw * 0.12} ${c - 8} ${cx + fw * 0.26} ${c - 42} ${cx + fw * 0.12} ${c - 47}`} fill="none" stroke={wood.light} strokeWidth={2} strokeOpacity={0.6} />);
+      for (const x of [l, r]) trim.push(<Circle key={`v${x}`} cx={x} cy={c - 5} r={5} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
+      // carved quatrefoil boss
+      const qy = c - 30;
+      for (const [dx, dy] of [[0, -5], [5, 0], [0, 5], [-5, 0]]) trim.push(<Circle key={`q${dx}${dy}`} cx={cx + dx} cy={qy + dy} r={5} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
+      trim.push(<Circle key="qc" cx={cx} cy={qy} r={2.5} fill={wood.dark} />);
+      trim.push(<Rect key="c1" x={fx - 8} y={c} width={fw + 16} height={10} rx={2} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
+      // corner finials and brackets under the cornice
+      for (const x of [fx, fx + fw]) {
+        trim.push(<Rect key={`fp${x}`} x={x - 2} y={c - 16} width={4} height={16} fill={wood.dark} />);
+        trim.push(<Path key={`fb${x}`} d={`M${x} ${c - 26} L${x + 5} ${c - 16} L${x - 5} ${c - 16} Z`} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
+      }
+      for (const x of [ix, ix + iw]) {
+        const s = x === ix ? 1 : -1;
+        trim.push(<Path key={`br${x}`} d={`M${x} ${c + 10} h${s * 18} q ${-s * 2} 14 ${-s * 18} 22 Z`} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
+      }
       break;
     }
     case 'coffin': {

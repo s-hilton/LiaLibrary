@@ -8,7 +8,8 @@ export type PaletteId =
   | 'tide' | 'cauldron' | 'regency' | 'blossom' | 'celestial' | 'harvest' | 'velvet' | 'meadow' | 'lagoon' | 'deco';
 export type BookcaseStyleId =
   | 'classic' | 'arched' | 'gothic' | 'tower' | 'round' | 'stepped' | 'apothecary' | 'floating'
-  | 'cathedral' | 'coffin' | 'keyhole' | 'sweetheart' | 'ogee' | 'rococo' | 'tree' | 'mushroom' | 'castle' | 'cottage';
+  | 'cathedral' | 'coffin' | 'keyhole' | 'sweetheart' | 'ogee' | 'rococo' | 'tree' | 'mushroom' | 'castle' | 'cottage'
+  | 'revival' | 'cloister' | 'lancet' | 'victorian';
 export type DoorStyleId = 'panel' | 'arched' | 'double' | 'gothic';
 export type PodiumStyleId = 'lectern' | 'pedestal' | 'stand';
 export type SpineStyleId = 'plain' | 'banded' | 'gilded' | 'leather';
@@ -195,10 +196,14 @@ export const BOOKCASE_STYLES: Record<BookcaseStyleId, string> = {
   mushroom: 'Toadstool',
   castle: 'Castle',
   cottage: 'Cottage',
+  revival: 'Gothic Revival',
+  cloister: 'Cloister',
+  lancet: 'Lancet',
+  victorian: 'Victorian crest',
 };
 /** Shapes grouped by mood, for the shape picker. */
 export const BOOKCASE_GROUPS: { name: string; styles: BookcaseStyleId[] }[] = [
-  { name: 'Gothic', styles: ['gothic', 'cathedral', 'coffin', 'keyhole'] },
+  { name: 'Gothic', styles: ['gothic', 'revival', 'lancet', 'cloister', 'victorian', 'cathedral', 'coffin', 'keyhole'] },
   { name: 'Romantic', styles: ['sweetheart', 'ogee', 'rococo', 'arched'] },
   { name: 'Enchanted', styles: ['tree', 'mushroom', 'tower', 'round'] },
   { name: 'Fairytale & cozy', styles: ['castle', 'cottage', 'apothecary'] },
