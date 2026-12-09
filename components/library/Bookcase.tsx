@@ -55,7 +55,7 @@ const PROFILES: Partial<Record<BookcaseStyleId, Profile>> = {
       const cy = t + r;
       const circle = Math.abs(y - cy) < r ? Math.sqrt(r * r - (y - cy) ** 2) : 0;
       const neck = cy + r * 0.3;
-      const flare = y >= neck ? lerp(fw * 0.22, fw / 2, (y - neck) / (b - neck)) : 0;
+      const flare = y >= neck ? lerp(fw * 0.22, fw / 2, (y - neck) / Math.min(b - neck, fw * 0.9)) : 0; // then straight sides
       return Math.max(circle, flare);
     },
   },
@@ -151,7 +151,7 @@ export function geometry(style: BookcaseStyleId, width: number, rowCount: number
     }
     case 'stepped': {
       const crest = 20;
-      const step = Math.min(26, frameW * 0.07, rowCount > 1 ? (innerW * 0.42) / (rowCount - 1) : 26);
+      const step = Math.min(26, frameW * 0.07, rowCount > 1 ? (innerW * 0.2) / (rowCount - 1) : 26); // top shelf keeps 60% of the width
       const rows = Array.from({ length: rowCount }, (_, r) => {
         const inset = (rowCount - 1 - r) * step;
         return { x: innerX + inset, y: crest + r * pitch, w: innerW - inset * 2 };
