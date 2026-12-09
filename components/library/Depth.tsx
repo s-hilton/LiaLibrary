@@ -1,5 +1,5 @@
-// A layer of the scene at some depth. Far layers slide against the way the reader looks and near
-// layers slide with it, so the room feels deep. Every layer comes toward the reader as they step in.
+// A layer of the scene. Every layer comes toward the reader as they step in, far layers less
+// than near ones, so the room feels deep. Layers never follow the mouse or the phone's tilt.
 import { useIsFocused } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
@@ -7,9 +7,7 @@ import { Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from 're
 import { useMotion } from '@/lib/motion';
 
 type Props = {
-  /** How far the layer slides at a full look, in px. Positive for far layers, negative for near ones. */
-  depth: number;
-  /** Scale at rest: far layers are drawn a little larger so their edges never show as they slide. */
+  /** Scale at rest. */
   scale?: number;
   /** How much larger the layer starts while the reader walks in through the door (0.2 = 20%). */
   enterZoom?: number;
@@ -20,8 +18,8 @@ type Props = {
   children?: ReactNode;
 };
 
-export function Depth({ depth, scale = 1, enterZoom = 0, arriveZoom = 0, fill, style, children }: Props) {
-  const { look, entrance, reduced } = useMotion();
+export function Depth({ scale = 1, enterZoom = 0, arriveZoom = 0, fill, style, children }: Props) {
+  const { entrance, reduced } = useMotion();
   const arrive = useArrival(arriveZoom > 0 && !reduced);
 
   if (reduced) return <Animated.View pointerEvents="box-none" style={[fill && StyleSheet.absoluteFill, scale !== 1 && { transform: [{ scale }] }, style]}>{children}</Animated.View>;
@@ -34,8 +32,6 @@ export function Depth({ depth, scale = 1, enterZoom = 0, arriveZoom = 0, fill, s
         style,
         {
           transform: [
-            { translateX: Animated.multiply(look.x, -depth) },
-            { translateY: Animated.multiply(look.y, -depth) },
             { scale },
             { scale: entrance.interpolate({ inputRange: [0, 1], outputRange: [1 + enterZoom, 1] }) },
             { scale: arrive.interpolate({ inputRange: [0, 1], outputRange: [1 + arriveZoom, 1] }) },
