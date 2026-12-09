@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
 import { bookcaseLook, KNICKKNACKS, PALETTES, shade, type Knickknack, type KnickknackKind } from '@/lib/design';
@@ -9,7 +9,7 @@ import { useLibrary } from '@/lib/library';
 import { shelfBooks, shelfLabel } from '@/lib/queries';
 import type { ShelfKey } from '@/lib/types';
 
-import { Bookcase, bookcaseRows } from './Bookcase';
+import { Bookcase, bookcaseFills, shelvesThatFit } from './Bookcase';
 import { KnickknackArt } from './Knickknack';
 import { TopBar } from './TopBar';
 
@@ -23,6 +23,25 @@ function Ctl({ icon, label, bg, color, onPress }: { icon: IconName; label: strin
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
+const ROW_HEIGHT = 120;
+const CHROME = 250; // top bar, plaque and bottom tabs: the bookcase gets the rest of the screen
+const GUTTER = 26; // room beside the bookcase for the arrows
+
+function Arrow({ dir, disabled, onPress, bg, color }: { dir: -1 | 1; disabled: boolean; onPress: () => void; bg: string; color: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={dir < 0 ? 'Previous shelves' : 'Next shelves'}
+      accessibilityState={{ disabled }}
+      hitSlop={8}
+      style={[styles.arrow, { backgroundColor: bg, opacity: disabled ? 0.35 : 1 }, dir < 0 ? { left: 0 } : { right: 0 }]}>
+      <Icon name={dir < 0 ? 'chevron-left' : 'chevron-right'} size={26} color={color} />
+    </Pressable>
+  );
+}
+
 export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const { books, design, library, updateDesign } = useLibrary();
   const params = useLocalSearchParams<{ decorate?: string }>();
@@ -35,19 +54,41 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   }
   const [selected, setSelected] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
+  const { height: screenH } = useWindowDimensions();
   const palette = PALETTES[design.palette];
   const onShelf = shelfBooks(books, shelf);
   const label = shelfLabel(shelf, library?.custom_shelf_name);
   const shelfBack = bookcaseLook(design, shelf).back;
 
-  const rows = width ? bookcaseRows(shelf, onShelf, design, width) : [];
+  // Each bookcase keeps a fixed number of shelves (as many as fit on screen). Books that don't
+  // fit go onto the next fill: fresh empty shelves that slide in while the frame stays put.
+  const shelfCount = width ? shelvesThatFit(shelf, design, width, ROW_HEIGHT, screenH - CHROME) : 3;
+  const fills = width ? bookcaseFills(shelf, onShelf, design, width, ROW_HEIGHT, shelfCount) : [[]];
+  const last = fills.length - 1;
+  const [picked, setPicked] = useState<number | null>(null); // null until the bookcase is measured: show the newest fill
+  const fill = Math.min(picked ?? last, last);
+  // When the bookcase fills up and a new set of shelves starts, slide to it. Books are usually
+  // added on another screen, so wait until this one is showing again to make the slide visible.
+  const focused = useIsFocused();
+  const [seenFills, setSeenFills] = useState(0);
+  const [newFill, setNewFill] = useState(false);
+  if (width && fills.length !== seenFills) {
+    if (seenFills && fills.length > seenFills) setNewFill(true);
+    if (picked === null) setPicked(seenFills ? Math.min(seenFills - 1, last) : last);
+    setSeenFills(fills.length);
+  }
+  if (newFill && focused) {
+    setNewFill(false);
+    setPicked(last);
+  }
+  const rows = fills[fill] ?? [];
   const chosen = design.knickknacks.find((k) => k.id === selected) ?? null;
 
   const save = (change: (all: Knickknack[]) => Knickknack[]) =>
     updateDesign((d) => ({ ...d, knickknacks: change(d.knickknacks) }));
 
   const add = (kind: KnickknackKind) => {
-    const k: Knickknack = { id: newId(), kind, shelf, row: 0, slot: rows[0]?.length ?? 0 };
+    const k: Knickknack = { id: newId(), kind, shelf, fill, row: 0, slot: rows[0]?.length ?? 0 };
     save((all) => [...all, k]);
     setSelected(k.id);
   };
@@ -73,7 +114,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
         })
       );
     } else {
-      const row = Math.max(0, Math.min(rows.length, chosen.row + dy));
+      const row = Math.max(0, Math.min(rows.length - 1, chosen.row + dy));
       if (row === chosen.row) return;
       save((all) => all.map((k) => (k.id === chosen.id ? { ...k, row, slot: current } : pin(k))));
     }
@@ -94,6 +135,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
             <Text style={[styles.plaqueText, { color: palette.ink }]}>{label}</Text>
             <Text style={[styles.plaqueCount, { color: palette.ink }]}>
               {onShelf.length} {onShelf.length === 1 ? 'book' : 'books'}
+              {fills.length > 1 ? `  ·  shelves ${fill + 1} of ${fills.length}` : ''}
             </Text>
           </View>
           <Pressable
@@ -108,15 +150,26 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           </Pressable>
         </View>
 
-        <View style={styles.case} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+        <View style={styles.caseRow}>
+          <View style={styles.case} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
           <Bookcase
             shelf={shelf}
             books={onShelf}
             design={design}
+            rowHeight={ROW_HEIGHT}
+            rows={shelfCount}
+            fill={fill}
             onBookPress={decorating ? undefined : (b) => router.push({ pathname: '/book/[id]', params: { id: b.id } })}
             selectedKnickknack={selected}
             onKnickknackPress={decorating ? (k) => setSelected(k.id === selected ? null : k.id) : undefined}
           />
+          </View>
+          {fills.length > 1 && (
+            <>
+              <Arrow dir={-1} disabled={fill === 0} onPress={() => { setPicked(fill - 1); setSelected(null); }} bg={shade(palette.wallTrim, -0.2)} color={palette.ink} />
+              <Arrow dir={1} disabled={fill === last} onPress={() => { setPicked(fill + 1); setSelected(null); }} bg={shade(palette.wallTrim, -0.2)} color={palette.ink} />
+            </>
+          )}
         </View>
 
         {onShelf.length === 0 && !decorating && (
@@ -157,13 +210,15 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 40, alignItems: 'center' },
+  content: { padding: 16, paddingHorizontal: 8, paddingBottom: 40, alignItems: 'center' },
   titleRow: { width: '100%', maxWidth: 820, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   plaque: { borderWidth: 2, borderRadius: 6, paddingHorizontal: 14, paddingVertical: 6 },
   plaqueText: { fontFamily: serif, fontSize: 22, fontWeight: '700' },
   plaqueCount: { fontSize: 12, opacity: 0.75 },
   decorate: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  case: { width: '100%', maxWidth: 820 },
+  caseRow: { width: '100%', maxWidth: 820 + GUTTER * 2, paddingHorizontal: GUTTER, justifyContent: 'center' },
+  case: { width: '100%' },
+  arrow: { position: 'absolute', width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#d8aa36' },
   empty: { marginTop: 18, textAlign: 'center', opacity: 0.8, maxWidth: 420 },
   tray: { borderTopWidth: 2, padding: 10 },
   ctlRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' },

@@ -37,6 +37,7 @@ export type Knickknack = {
   shelf: ShelfKey;
   row: number; // which shelf board, 0 = top
   slot: number; // position among the items on that row
+  fill?: number; // which set of shelves it sits on when a bookcase has slid on (0 = the first)
 };
 
 export type Design = {
