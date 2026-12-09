@@ -148,7 +148,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
                   const t = (i + 1) / 9;
                   const lx = sx + side * -(60 * Math.sin(t * Math.PI) * 0.9 + 6);
                   const ly = 40 + t * (H * 0.44);
-                  return <Ellipse key={i} cx={lx + (i % 2 ? 8 : -8)} cy={ly} rx={8} ry={4} fill={i % 2 ? '#5aaa34' : '#43902a'} rotation={i % 2 ? 30 : -30} origin={`${lx}, ${ly}`} />;
+                  return <Ellipse key={i} cx={lx + (i % 2 ? 8 : -8)} cy={ly} rx={8} ry={4} fill={i % 2 ? '#5aaa34' : '#43902a'} transform={`rotate(${i % 2 ? 30 : -30} ${lx} ${ly})`} />;
                 })}
               </G>
             );
@@ -451,7 +451,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
           {Array.from({ length: 14 }, (_, i) => {
             const px = r() * W;
             const py = featureTop + r() * (featureBottom - featureTop);
-            return <Ellipse key={i} cx={px} cy={py} rx={3} ry={1.8} fill="#f8b4cc" opacity={0.8} rotation={r() * 180} origin={`${px}, ${py}`} />;
+            return <Ellipse key={i} cx={px} cy={py} rx={3} ry={1.8} fill="#f8b4cc" opacity={0.8} transform={`rotate(${r() * 180} ${px} ${py})`} />;
           })}
           {/* paper lantern */}
           <Line x1={cx + rr + 40} y1={0} x2={cx + rr + 40} y2={featureTop + 30} stroke="#3a2418" strokeWidth={1.5} />

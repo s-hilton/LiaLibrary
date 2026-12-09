@@ -136,7 +136,7 @@ function RolledScroll({ ribbon, knob }: { ribbon: string; knob: string }) {
         </LinearGradient>
       </Defs>
       <Ellipse cx={33} cy={54} rx={24} ry={4} fill="#000" opacity={0.25} />
-      <G rotation={-28} origin="32, 34">
+      <G transform="rotate(-28 32 34)">
         {/* the curl of loose paper peeking from the roll */}
         <Path d="M10 38 Q 6 46 14 47 L 50 47 Q 44 44 46 38 Z" fill={shade(PAPER, -0.05)} stroke={PAPER_EDGE} strokeWidth={0.8} />
         <Rect x={8} y={26} width={48} height={14} rx={7} fill="url(#rolled)" stroke={PAPER_EDGE} strokeWidth={0.8} />
