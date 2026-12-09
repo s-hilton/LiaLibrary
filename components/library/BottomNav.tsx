@@ -13,6 +13,8 @@ import { Dagger, DAGGER_VIEW, ENTRY_Y } from './Dagger';
 const DAGGER_H = 108;
 /** How far below the top edge of the bar the blade goes in. */
 const DAGGER_ENTRY_OFFSET = 18;
+/** How far the dagger rises above the top of the bar. */
+export const DAGGER_RISE = Math.ceil(ENTRY_Y * (DAGGER_H / DAGGER_VIEW.height) - DAGGER_ENTRY_OFFSET);
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 

@@ -3,10 +3,11 @@ import { useState } from 'react';
 
 import { BookForm, formFromBook, formToColumns, type BookFormValues } from '@/components/BookForm';
 import { Button, ErrorText, Heading, Page } from '@/components/ui';
+import { findCover } from '@/lib/discover';
 import { useLibrary } from '@/lib/library';
 
 export default function NewBookScreen() {
-  const { addBook, startReading } = useLibrary();
+  const { addBook, startReading, updateBook } = useLibrary();
   const [value, setValue] = useState<BookFormValues>(formFromBook());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,6 +19,12 @@ export default function NewBookScreen() {
       const cols = formToColumns(value);
       const book = await addBook({ ...cols, status: cols.status === 'reading' ? 'tbr' : cols.status }, value.tagIds);
       if (cols.status === 'reading') await startReading(book.id);
+      // Find the real cover in the background: the book shows its drawn cover until one turns up.
+      if (!book.cover_url) {
+        findCover(book.title, book.author)
+          .then((cover_url) => (cover_url ? updateBook(book.id, { cover_url }) : undefined))
+          .catch(() => {}); // keep the drawn cover if the save fails
+      }
       router.replace({ pathname: '/book/[id]', params: { id: book.id } });
     } catch (e) {
       setError((e as Error).message);
