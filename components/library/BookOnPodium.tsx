@@ -1,11 +1,13 @@
 import { useId } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { hashString, isDark, shade, type Palette } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { progressPercent } from '@/lib/queries';
 import type { Book } from '@/lib/types';
+
+import { Texture } from './materials';
 
 export function BookCover({ book, width, palette }: { book: Pick<Book, 'id' | 'title' | 'author' | 'cover_url'>; width: number; palette: Palette }) {
   const height = width * 1.5;
@@ -72,6 +74,10 @@ export function OpenBook({ book, width, palette }: { book: Book; width: number; 
               <Stop offset="0.94" stopColor="#fbf6ea" />
               <Stop offset="1" stopColor="#efe5cf" />
             </LinearGradient>
+            <ClipPath id={`pp${uid}`}>
+              <Path d={page(-1)} />
+              <Path d={page(1)} />
+            </ClipPath>
             <LinearGradient id={`cv${uid}`} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={shade(cover, 0.15)} />
               <Stop offset="1" stopColor={shade(cover, -0.35)} />
@@ -88,6 +94,7 @@ export function OpenBook({ book, width, palette }: { book: Book; width: number; 
           ))}
           <Path d={page(-1)} fill={`url(#pg${uid})`} />
           <Path d={page(1)} fill={`url(#pg${uid})`} />
+          <Texture name="paper" x={0} y={0} width={W} height={H} clip={`url(#pp${uid})`} opacity={0.3} />
           <Path d={`M${mid} ${5 + sag} L${mid} ${H - 5 - sag * 0.4}`} stroke="#8f7c58" strokeOpacity={0.6} strokeWidth={0.8} />
           {lines(-1, 7)}
           {lines(1, 11)}

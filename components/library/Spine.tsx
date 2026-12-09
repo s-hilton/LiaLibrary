@@ -1,10 +1,12 @@
 import { useId } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, G, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { hashString, isDark, shade, type Palette, type SpineStyleId } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import type { Book } from '@/lib/types';
+
+import { TEXTURES } from './materials';
 
 /** Deterministic per-book look so a book's spine never changes between visits. */
 export function spineMetrics(book: Pick<Book, 'id' | 'title'>, palette: Palette, shelfHeight: number) {
@@ -54,6 +56,7 @@ export function Spine({ book, palette, spineStyle, shelfHeight, onPress }: Props
           transform: [{ translateY: pressed ? -6 : 0 }],
         },
       ]}>
+      <Image pointerEvents="none" source={spineStyle === 'leather' ? TEXTURES.plaster : TEXTURES.cloth} resizeMode="repeat" style={[StyleSheet.absoluteFill, { opacity: spineStyle === 'leather' ? 0.4 : 0.2 }]} />
       <SpineArt uid={uid} width={width} height={height} color={color} band={band} spineStyle={spineStyle} seed={seed} />
       {/* Rotated title: lay out a horizontal box as wide as the spine is tall, then turn it. */}
       <View

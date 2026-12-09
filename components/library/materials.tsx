@@ -2,7 +2,8 @@
 // and soft shadows. Put the result of `woodDefs`/`lightDefs` inside an <Svg>'s <Defs>, then fill
 // shapes with the ids they return.
 import type { ReactNode } from 'react';
-import { Ellipse, G, LinearGradient, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Image, StyleSheet, View } from 'react-native';
+import { Ellipse, G, Image as SvgImage, LinearGradient, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { shade } from '@/lib/design';
 
@@ -132,4 +133,42 @@ export function edgeLines(x: number, y: number, w: number, h: number) {
     <Rect key="hi" x={x} y={y} width={w} height={Math.min(1.2, h / 3)} fill="#fff3d6" opacity={0.35} />,
     <Rect key="lo" x={x} y={y + h - Math.min(1.5, h / 3)} width={w} height={Math.min(1.5, h / 3)} fill="#000" opacity={0.35} />,
   ];
+}
+
+/**
+ * Photographic material textures (made by scripts/make_textures.py). Each is colourless light and
+ * shade, so it gives any coloured shape underneath the look of the material.
+ */
+export const TEXTURES = {
+  wood: require('../../assets/textures/wood.png'),
+  woodAcross: require('../../assets/textures/wood-across.png'),
+  plaster: require('../../assets/textures/plaster.png'),
+  weave: require('../../assets/textures/weave.png'),
+  paper: require('../../assets/textures/paper.png'),
+  cloth: require('../../assets/textures/cloth.png'),
+  grain: require('../../assets/textures/grain.png'),
+};
+export type TextureName = keyof typeof TEXTURES;
+
+/** A texture stretched (keeping its proportions) over a box in an Svg, optionally clipped to a shape. */
+export function Texture({ name, x, y, width, height, clip, opacity = 1 }: { name: TextureName; x: number; y: number; width: number; height: number; clip?: string; opacity?: number }) {
+  return <SvgImage href={TEXTURES[name]} x={x} y={y} width={width} height={height} preserveAspectRatio="xMidYMid slice" clipPath={clip} opacity={opacity} />;
+}
+
+/** A texture repeated at its own size, for fine materials like a weave. Put it in <Defs> and fill with url(#id). */
+export function texturePattern(id: string, name: TextureName, size: number) {
+  return (
+    <Pattern key={id} id={id} patternUnits="userSpaceOnUse" width={size} height={size}>
+      <SvgImage href={TEXTURES[name]} x={0} y={0} width={size} height={size} />
+    </Pattern>
+  );
+}
+
+/** Fine film grain over a whole screen: the texture that makes a picture read as a photograph. */
+export function FilmGrain({ opacity = 0.07 }: { opacity?: number }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+      <Image source={TEXTURES.grain} resizeMode="repeat" style={StyleSheet.absoluteFill} />
+    </View>
+  );
 }

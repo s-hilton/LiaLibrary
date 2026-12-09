@@ -14,6 +14,7 @@ import { WallBackdrop } from './Backdrop';
 import { Bookcase, bookcaseFills, shelvesThatFit } from './Bookcase';
 import { BookScroll } from './BookScroll';
 import { Depth } from './Depth';
+import { FilmGrain } from './materials';
 import { KnickknackArt } from './Knickknack';
 import { TopBar } from './TopBar';
 
@@ -196,6 +197,8 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
         )}
       </ScrollView>
       </Depth>
+
+      <FilmGrain />
 
       {/* The scroll lists exactly the books on this bookcase. */}
       {!decorating && area.width > 0 && <BookScroll books={onShelf} title={label} design={design} width={area.width} height={area.height} />}

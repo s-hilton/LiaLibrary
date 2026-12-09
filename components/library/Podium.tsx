@@ -1,9 +1,10 @@
 import { useId } from 'react';
-import Svg, { Circle, Defs, G, Path } from 'react-native-svg';
+import type { ReactNode } from 'react';
+import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
 
 import { shade, WOODS, type Design } from '@/lib/design';
 
-import { ContactShadow, lightDefs, woodDefs } from './materials';
+import { ContactShadow, lightDefs, Texture, woodDefs } from './materials';
 
 /** Height of the podium drawing for a given top-surface width. */
 export const podiumHeight = (design: Design, width: number) => (design.podium.style === 'stand' ? width * 0.72 : width * 0.95);
@@ -24,14 +25,25 @@ export function PodiumArt({ design, width }: { design: Design; width: number }) 
   const cx = w / 2;
   const edge = shade(wood.dark, -0.25);
 
-  /** A piece of wood: grain, then light across it (`down` for tops and rails, `round` for turned parts). */
-  const piece = (d: string, k: string, { along = 'v', lit = 'across', stroke = true }: { along?: 'v' | 'h'; lit?: 'across' | 'down' | 'round'; stroke?: boolean } = {}) => (
-    <G key={k}>
-      <Path d={d} fill={along === 'h' ? mat.grainH : mat.grain} />
-      <Path d={d} fill={light[lit]} />
-      {stroke && <Path d={d} fill="none" stroke={edge} strokeWidth={1} strokeOpacity={0.8} />}
-    </G>
-  );
+  // Each piece is clipped to its own outline so the wood's texture stays inside it.
+  const clips: ReactNode[] = [];
+  /** A piece of wood: its colour, the wood's texture along the grain, then light across it (`down` for tops and rails, `round` for turned parts). */
+  const piece = (d: string, k: string, { along = 'v', lit = 'across', stroke = true }: { along?: 'v' | 'h'; lit?: 'across' | 'down' | 'round'; stroke?: boolean } = {}) => {
+    const clipId = `pc${k.replace(/[^a-zA-Z0-9]/g, '')}${uid}`;
+    clips.push(
+      <ClipPath key={clipId} id={clipId}>
+        <Path d={d} />
+      </ClipPath>
+    );
+    return (
+      <G key={k}>
+        <Path d={d} fill={wood.base} />
+        <Texture name={along === 'h' ? 'woodAcross' : 'wood'} x={0} y={0} width={w} height={h} clip={`url(#${clipId})`} opacity={0.7} />
+        <Path d={d} fill={light[lit]} />
+        {stroke && <Path d={d} fill="none" stroke={edge} strokeWidth={1} strokeOpacity={0.8} />}
+      </G>
+    );
+  };
   /** A thin bright line where a moulding's top edge catches the light. */
   const catchLight = (x1: number, x2: number, y: number, k: string) => <Path key={k} d={`M${x1} ${y} H${x2}`} stroke="#fff4d8" strokeOpacity={0.45} strokeWidth={1} />;
 
@@ -65,6 +77,7 @@ export function PodiumArt({ design, width }: { design: Design; width: number }) 
         {piece(rect(w * 0.1, h * 0.06, w * 0.8, h * 0.04), 'rail', { along: 'h', lit: 'down' })}
         {piece(rect(w * 0.03, 0, w * 0.94, h * 0.06, 5), 'top', { along: 'h', lit: 'down' })}
         {catchLight(w * 0.05, w * 0.95, 1, 'tl')}
+        <Defs>{clips}</Defs>
       </Svg>
     );
   }
@@ -85,6 +98,7 @@ export function PodiumArt({ design, width }: { design: Design; width: number }) 
         <Circle cx={cx - 0.8} cy={h * 0.13 - 0.8} r={0.9} fill="#fff6d0" />
         {piece(rect(0, 0, w, h * 0.08, 3), 'top', { along: 'h', lit: 'down' })}
         {catchLight(2, w - 2, 1, 'tl')}
+        <Defs>{clips}</Defs>
       </Svg>
     );
   }
@@ -111,6 +125,7 @@ export function PodiumArt({ design, width }: { design: Design; width: number }) 
       {piece(`M0 ${h * 0.03} L${w} ${h * 0.03} L${w * 0.94} ${h * 0.17} L${w * 0.06} ${h * 0.17} Z`, 'slope', { along: 'h', lit: 'down' })}
       {piece(rect(w * 0.02, h * 0.01, w * 0.96, h * 0.025, 2), 'ledge', { along: 'h', lit: 'down' })}
       {catchLight(w * 0.03, w * 0.97, h * 0.01 + 0.8, 'tl')}
+      <Defs>{clips}</Defs>
     </Svg>
   );
 }

@@ -1,10 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
 
-import { woodDefs } from './materials';
+import { Texture, texturePattern } from './materials';
 
 /** Seeded pseudo-random numbers so stars and stones stay put between renders. */
 function rng(seed: number) {
@@ -521,12 +521,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
     }
   }
 
-  const pr = rng(23);
-  const plaster = Array.from({ length: 60 }, (_, i) => (
-    <Ellipse key={i} cx={pr() * 140} cy={pr() * 140} rx={10 + pr() * 30} ry={8 + pr() * 22} fill={pr() < 0.5 ? '#000' : '#fff'} opacity={0.008 + pr() * 0.014} />
-  ));
   const spill = SPILL[design.backdrop] ?? '#ffe6b0';
-  const floorMat = woodDefs(id('floorw'), { base: p.floor, dark: shade(p.floor, -0.4), light: shade(p.floor, 0.25) }, 9);
 
   return (
     <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -579,11 +574,11 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
           <Stop offset="0" stopColor="#ffe6a8" stopOpacity={0.45} />
           <Stop offset="1" stopColor="#ffe6a8" stopOpacity={0} />
         </RadialGradient>
-        {/* plaster: soft mottling that repeats unnoticed */}
-        <Pattern id={id('plaster')} patternUnits="userSpaceOnUse" width={140} height={140}>
-          {plaster}
-        </Pattern>
-        {floorMat.defs}
+        {/* the floor darkens into the distance */}
+        <LinearGradient id={id('floorShade')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.5} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
+        </LinearGradient>
         <RadialGradient id={id('spill')} cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor={spill} stopOpacity={0.32} />
           <Stop offset="0.5" stopColor={spill} stopOpacity={0.12} />
@@ -610,11 +605,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
           <Stop offset="0" stopColor="#fff3d6" stopOpacity={0.16} />
           <Stop offset="1" stopColor="#000" stopOpacity={0.25} />
         </RadialGradient>
-        <Pattern id={id('weave')} patternUnits="userSpaceOnUse" width={4} height={4}>
-          <Rect x={0} y={0} width={2} height={2} fill="#000" opacity={0.12} />
-          <Rect x={2} y={2} width={2} height={2} fill="#000" opacity={0.12} />
-          <Rect x={2} y={0} width={2} height={2} fill="#fff" opacity={0.05} />
-        </Pattern>
+        {texturePattern(id('weave'), 'weave', 56)}
         <RadialGradient id={id('vignette')} cx="50%" cy="55%" r="75%">
           <Stop offset="0.55" stopColor="#000" stopOpacity={0} />
           <Stop offset="1" stopColor="#000" stopOpacity={0.45} />
@@ -622,7 +613,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       </Defs>
 
       <Rect x={0} y={0} width={W} height={floorY} fill={`url(#${id('wall')})`} />
-      <Rect x={0} y={0} width={W} height={floorY} fill={`url(#${id('plaster')})`} />
+      <Texture name="plaster" x={0} y={0} width={W} height={floorY} opacity={0.45} />
       {/* light from the window or fire spilling onto the wall around it */}
       <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />
       {feature}
@@ -638,7 +629,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
 
       {/* wainscoting: raised panels under a chair rail, and a skirting board */}
       <Rect x={0} y={wainTop} width={W} height={floorY - wainTop} fill={shade(p.wallTrim, -0.15)} />
-      <Rect x={0} y={wainTop} width={W} height={floorY - wainTop} fill={`url(#${id('plaster')})`} opacity={0.5} />
+      <Texture name="wood" x={0} y={wainTop} width={W} height={floorY - wainTop} opacity={0.25} />
       {Array.from({ length: Math.ceil(W / 90) }, (_, i) => {
         const x = i * 90 + 10;
         const y = wainTop + 16;
@@ -660,8 +651,9 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       <Rect x={0} y={floorY - 12} width={W} height={1.5} fill={shade(p.wallTrim, 0.2)} />
 
       {/* floor: grained boards, darker into the distance, with light reflected near the podium */}
-      <Rect x={0} y={floorY} width={W} height={H - floorY} fill={floorMat.grainH} />
-      <Rect x={0} y={floorY} width={W} height={H - floorY} fill={`url(#${id('floor')})`} opacity={0.75} />
+      <Rect x={0} y={floorY} width={W} height={H - floorY} fill={p.floor} />
+      <Texture name="woodAcross" x={0} y={floorY} width={W} height={H - floorY} opacity={0.4} />
+      <Rect x={0} y={floorY} width={W} height={H - floorY} fill={`url(#${id('floorShade')})`} />
       {boards}
       <Ellipse cx={cx} cy={floorY + (H - floorY) * 0.25} rx={W * 0.45} ry={(H - floorY) * 0.35} fill={`url(#${id('sheen')})`} />
       <Rect x={0} y={floorY} width={W} height={6} fill={`url(#${id('railShade')})`} />
@@ -704,7 +696,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
               return <Circle key={i} cx={rcx + Math.cos(a) * rx * 0.62} cy={rcy + Math.sin(a) * ry * 0.66} r={2.2} fill={shade(p.accent, 0.3)} opacity={0.7} />;
             })}
             {/* the weave, and the room's light across it */}
-            <Ellipse cx={rcx} cy={rcy} rx={rx} ry={ry} fill={`url(#${id('weave')})`} />
+            <Ellipse cx={rcx} cy={rcy} rx={rx} ry={ry} fill={`url(#${id('weave')})`} opacity={0.3} />
             <Ellipse cx={rcx} cy={rcy} rx={rx} ry={ry} fill={`url(#${id('rugLight')})`} />
           </G>
         );
@@ -760,10 +752,6 @@ function Sconces({ x, x2, y, tall }: { x: number; x2: number; y: number; tall?: 
 export function WallBackdrop({ design, width: W, height: H }: { design: Design; width: number; height: number }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const p = PALETTES[design.palette];
-  const pr = rng(23);
-  const plaster = Array.from({ length: 60 }, (_, i) => (
-    <Ellipse key={i} cx={pr() * 140} cy={pr() * 140} rx={10 + pr() * 30} ry={8 + pr() * 22} fill={pr() < 0.5 ? '#000' : '#fff'} opacity={0.008 + pr() * 0.014} />
-  ));
   return (
     <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
@@ -772,16 +760,13 @@ export function WallBackdrop({ design, width: W, height: H }: { design: Design; 
           <Stop offset="0.5" stopColor={p.wall} />
           <Stop offset="1" stopColor={shade(p.wall, -0.12)} />
         </LinearGradient>
-        <Pattern id={`wp${uid}`} patternUnits="userSpaceOnUse" width={140} height={140}>
-          {plaster}
-        </Pattern>
         <RadialGradient id={`wv${uid}`} cx="50%" cy="45%" r="75%">
           <Stop offset="0.5" stopColor="#000" stopOpacity={0} />
           <Stop offset="1" stopColor="#000" stopOpacity={0.4} />
         </RadialGradient>
       </Defs>
       <Rect x={0} y={0} width={W} height={H} fill={`url(#ww${uid})`} />
-      <Rect x={0} y={0} width={W} height={H} fill={`url(#wp${uid})`} />
+      <Texture name="plaster" x={0} y={0} width={W} height={H} opacity={0.45} />
       <Rect x={0} y={0} width={W} height={H} fill={`url(#wv${uid})`} />
     </Svg>
   );

@@ -6,7 +6,7 @@ import { bookcaseLook, PALETTES, shade, type BookcaseStyleId, type Design, type 
 import type { Book, ShelfKey } from '@/lib/types';
 
 import { KnickknackArt, KNICKKNACK_HEIGHT, KNICKKNACK_WIDTH } from './Knickknack';
-import { lightDefs, woodDefs } from './materials';
+import { lightDefs, Texture, woodDefs } from './materials';
 import { Spine, spineMetrics } from './Spine';
 
 const BOARD = 10;
@@ -404,7 +404,8 @@ function Board({ wood, floating, width }: { wood: Wood; floating: boolean; width
             <Stop offset="1" stopColor="#000" stopOpacity={0} />
           </LinearGradient>
         </Defs>
-        <Rect x={0} y={0} width={width} height={BOARD} rx={r} fill={mat.grainH} />
+        <Rect x={0} y={0} width={width} height={BOARD} rx={r} fill={wood.base} />
+        <Texture name="woodAcross" x={0} y={-40} width={width} height={BOARD + 80} opacity={0.6} />
         <Rect x={0} y={0} width={width} height={BOARD} rx={r} fill={light.down} />
         <Rect x={0} y={0.5} width={width} height={1} fill={wood.light} opacity={0.9} />
         <Rect x={0} y={BOARD - 1.5} width={width} height={1.5} fill={wood.dark} opacity={0.8} />
@@ -802,6 +803,11 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
           <Stop offset="0" stopColor={shade(capColor, 0.25)} />
           <Stop offset="1" stopColor={shade(capColor, -0.2)} />
         </LinearGradient>
+        <ClipPath id={id('boards')}>
+          {rows.map((row, r) => (
+            <Rect key={r} x={row.x - 1} y={row.y + rowH} width={row.w + 2} height={BOARD} rx={style === 'floating' ? 2 : 0} />
+          ))}
+        </ClipPath>
         <ClipPath id={id('outer')}>
           <Path d={outer || 'M0 0'} />
         </ClipPath>
@@ -814,13 +820,14 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
       {style !== 'floating' && (
         <>
           {/* carcass: grained wood, lit from the upper left */}
-          <Path d={outer} fill={woodFill} />
+          <Path d={outer} fill={wood.base} />
+          <Texture name="wood" x={fx - 10} y={0} width={fw + 20} height={height} clip={`url(#${id('outer')})`} opacity={0.6} />
           <Path d={outer} fill={light.across} />
           <Path d={outer} fill={light.down} opacity={0.6} />
           <Path d={outer} fill="none" stroke={shade(wood.dark, -0.2)} strokeWidth={1.5} />
           {/* back panel: planks with a little grain, in shadow at the sides and under each board */}
           <Path d={inner} fill={`url(#${id('back')})`} />
-          <Path d={inner} fill={woodFill} opacity={0.14} />
+          <Texture name="wood" x={ix} y={0} width={iw} height={height} clip={`url(#${id('clip')})`} opacity={0.3} />
           <G clipPath={`url(#${id('clip')})`}>
             {Array.from({ length: Math.ceil(fw / plank) }, (_, i) => (
               <G key={i}>
@@ -860,13 +867,15 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
         if (slidingBoards) return null;
         return (
           <G key={r}>
-            <Rect x={row.x - 1} y={y} width={row.w + 2} height={BOARD} fill={boardFill} />
+            <Rect x={row.x - 1} y={y} width={row.w + 2} height={BOARD} fill={wood.base} />
             <Rect x={row.x - 1} y={y} width={row.w + 2} height={BOARD} fill={light.down} />
             <Line x1={row.x} y1={y + 0.5} x2={row.x + row.w} y2={y + 0.5} stroke={wood.light} strokeOpacity={0.9} />
             <Rect x={row.x} y={y + BOARD} width={row.w} height={5} fill={`url(#${id('drop')})`} />
           </G>
         );
       })}
+
+      {!slidingBoards && <Texture name="woodAcross" x={fx - 10} y={0} width={fw + 20} height={height} clip={`url(#${id('boards')})`} opacity={0.6} />}
 
       {trim}
 
