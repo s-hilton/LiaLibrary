@@ -6,6 +6,7 @@ import { bookcaseLook, PALETTES, shade, type BookcaseStyleId, type Design, type 
 import type { Book, ShelfKey } from '@/lib/types';
 
 import { KnickknackArt, KNICKKNACK_HEIGHT, KNICKKNACK_WIDTH } from './Knickknack';
+import { lightDefs, woodDefs } from './materials';
 import { Spine, spineMetrics } from './Spine';
 
 const BOARD = 10;
@@ -366,7 +367,7 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
         const panel = (f: number, left: number) => (
           <View key={`f${f}`} style={[styles.panel, { left, width: box.w, height: rowHeight + BOARD }]}>
             <View style={[styles.panelBooks, { height: rowHeight, paddingHorizontal: PAD }]}>{renderItems(fills[f]?.[r] ?? [])}</View>
-            <Board wood={look.wood} floating={look.style === 'floating'} />
+            <Board wood={look.wood} floating={look.style === 'floating'} width={box.w} />
           </View>
         );
         return (
@@ -387,10 +388,28 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
 }
 
 /** A shelf board that travels with its books when the shelves slide. */
-function Board({ wood, floating }: { wood: Wood; floating: boolean }) {
+function Board({ wood, floating, width }: { wood: Wood; floating: boolean; width: number }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const mat = woodDefs(`b${uid}`, wood, width);
+  const light = lightDefs(`bl${uid}`);
+  const r = floating ? 2 : 0;
   return (
-    <View style={[styles.board, { backgroundColor: wood.base, borderTopColor: wood.light, borderBottomColor: wood.dark, borderRadius: floating ? 2 : 0 }]}>
-      <View style={[styles.boardShade, { backgroundColor: wood.dark }]} />
+    <View style={styles.board}>
+      <Svg width={width} height={BOARD + 6}>
+        <Defs>
+          {mat.defs}
+          {light.defs}
+          <LinearGradient id={`bs${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000" stopOpacity={0.45} />
+            <Stop offset="1" stopColor="#000" stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={width} height={BOARD} rx={r} fill={mat.grainH} />
+        <Rect x={0} y={0} width={width} height={BOARD} rx={r} fill={light.down} />
+        <Rect x={0} y={0.5} width={width} height={1} fill={wood.light} opacity={0.9} />
+        <Rect x={0} y={BOARD - 1.5} width={width} height={1.5} fill={wood.dark} opacity={0.8} />
+        <Rect x={floating ? 4 : 0} y={BOARD} width={floating ? width - 8 : width} height={6} fill={`url(#bs${uid})`} />
+      </Svg>
     </View>
   );
 }
@@ -403,8 +422,10 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
   const cx = fx + fw / 2;
   const ix = fx + post;
   const iw = fw - post * 2;
-  const woodFill = `url(#${id('wood')})`;
-  const boardFill = `url(#${id('board')})`;
+  const woodMat = woodDefs(id('m'), wood, fw * 3 + rows.length);
+  const light = lightDefs(id('l'));
+  const woodFill = woodMat.grain;
+  const boardFill = woodMat.grainH;
 
   // Outer silhouette and the opening (back panel) for each shape.
   let outer = geo.outline?.outer ?? '';
@@ -746,22 +767,26 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
     }
   }
 
-  const grainLines = style === 'floating' ? [] : Array.from({ length: Math.ceil(fw / 7) }, (_, i) => fx + 3 + i * 7);
   const plank = Math.max(28, Math.min(46, iw / 6));
 
   return (
     <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
-        <LinearGradient id={id('wood')} x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor={wood.light} />
-          <Stop offset="0.25" stopColor={wood.base} />
-          <Stop offset="0.8" stopColor={wood.base} />
-          <Stop offset="1" stopColor={wood.dark} />
+        {woodMat.defs}
+        {light.defs}
+        {/* shadow falling down the back panel from the board above, and in from the sides */}
+        <LinearGradient id={id('drop')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.55} />
+          <Stop offset="0.35" stopColor="#000" stopOpacity={0.22} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
         </LinearGradient>
-        <LinearGradient id={id('board')} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={wood.light} />
-          <Stop offset="0.35" stopColor={wood.base} />
-          <Stop offset="1" stopColor={wood.dark} />
+        <LinearGradient id={id('sideL')} x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.5} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id={id('sideR')} x1="1" y1="0" x2="0" y2="0">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.35} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
         </LinearGradient>
         <LinearGradient id={id('back')} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={shade(back, -0.35)} />
@@ -788,23 +813,26 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
       {under}
       {style !== 'floating' && (
         <>
-          {/* carcass + grain */}
-          <Path d={outer} fill={woodFill} stroke={wood.dark} strokeWidth={1.5} />
-          <G opacity={0.16} clipPath={`url(#${id('outer')})`}>
-            {grainLines.map((x, i) => (
-              <Path key={i} d={`M${x} 0 Q ${x + (i % 3) - 1} ${height * 0.3} ${x + ((i * 7) % 5) - 2} ${height * 0.55} T ${x} ${height}`} stroke={wood.dark} strokeWidth={1} fill="none" />
-            ))}
-          </G>
-          {/* back panel with plank seams */}
+          {/* carcass: grained wood, lit from the upper left */}
+          <Path d={outer} fill={woodFill} />
+          <Path d={outer} fill={light.across} />
+          <Path d={outer} fill={light.down} opacity={0.6} />
+          <Path d={outer} fill="none" stroke={shade(wood.dark, -0.2)} strokeWidth={1.5} />
+          {/* back panel: planks with a little grain, in shadow at the sides and under each board */}
           <Path d={inner} fill={`url(#${id('back')})`} />
+          <Path d={inner} fill={woodFill} opacity={0.14} />
           <G clipPath={`url(#${id('clip')})`}>
             {Array.from({ length: Math.ceil(fw / plank) }, (_, i) => (
-              <Line key={i} x1={fx + post + (i + 1) * plank} y1={0} x2={fx + post + (i + 1) * plank} y2={height} stroke="#000" strokeOpacity={0.18} strokeWidth={1} />
+              <G key={i}>
+                <Line x1={fx + post + (i + 1) * plank} y1={0} x2={fx + post + (i + 1) * plank} y2={height} stroke="#000" strokeOpacity={0.3} strokeWidth={1} />
+                <Line x1={fx + post + (i + 1) * plank + 1} y1={0} x2={fx + post + (i + 1) * plank + 1} y2={height} stroke="#fff" strokeOpacity={0.06} strokeWidth={1} />
+              </G>
             ))}
-            {/* shadow cast by each board above */}
             {rows.map((row, r) => (
-              <Rect key={r} x={row.x} y={row.y} width={row.w} height={10} fill="#000" opacity={0.25} />
+              <Rect key={r} x={row.x} y={row.y} width={row.w} height={Math.min(34, rowH * 0.3)} fill={`url(#${id('drop')})`} />
             ))}
+            <Rect x={ix} y={0} width={16} height={height} fill={`url(#${id('sideL')})`} />
+            <Rect x={ix + iw - 12} y={0} width={12} height={height} fill={`url(#${id('sideR')})`} />
           </G>
         </>
       )}
@@ -816,7 +844,12 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
           return (
             <G key={r}>
               <Rect x={row.x + 4} y={y + BOARD} width={row.w - 8} height={8} fill="#000" opacity={0.18} rx={4} />
-              {!slidingBoards && <Rect x={row.x} y={y} width={row.w} height={BOARD} rx={2} fill={boardFill} />}
+              {!slidingBoards && (
+                <>
+                  <Rect x={row.x} y={y} width={row.w} height={BOARD} rx={2} fill={boardFill} />
+                  <Rect x={row.x} y={y} width={row.w} height={BOARD} rx={2} fill={light.down} />
+                </>
+              )}
               {[0.15, 0.85].map((f) => (
                 <Path key={f} d={`M${row.x + row.w * f - 3} ${y + BOARD} h6 v10 l-6 6 Z`} fill={wood.dark} />
               ))}
@@ -828,7 +861,9 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
         return (
           <G key={r}>
             <Rect x={row.x - 1} y={y} width={row.w + 2} height={BOARD} fill={boardFill} />
-            <Line x1={row.x} y1={y + 1} x2={row.x + row.w} y2={y + 1} stroke={wood.light} strokeOpacity={0.8} />
+            <Rect x={row.x - 1} y={y} width={row.w + 2} height={BOARD} fill={light.down} />
+            <Line x1={row.x} y1={y + 0.5} x2={row.x + row.w} y2={y + 0.5} stroke={wood.light} strokeOpacity={0.9} />
+            <Rect x={row.x} y={y + BOARD} width={row.w} height={5} fill={`url(#${id('drop')})`} />
           </G>
         );
       })}
@@ -838,7 +873,8 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
       {/* plinth with feet */}
       {!NO_PLINTH.includes(style) && (
         <G>
-          <Rect x={fx - 4} y={height - 22} width={fw + 8} height={12} rx={2} fill={woodFill} stroke={wood.dark} strokeWidth={1} />
+          <Rect x={fx - 4} y={height - 22} width={fw + 8} height={12} rx={2} fill={boardFill} />
+          <Rect x={fx - 4} y={height - 22} width={fw + 8} height={12} rx={2} fill={light.down} stroke={wood.dark} strokeWidth={1} />
           <Rect x={fx - 6} y={height - 12} width={22} height={12} rx={2} fill={wood.dark} />
           <Rect x={fx + fw - 16} y={height - 12} width={22} height={12} rx={2} fill={wood.dark} />
         </G>
@@ -902,7 +938,6 @@ const styles = StyleSheet.create({
   clip: { position: 'absolute', overflow: 'hidden' },
   panel: { position: 'absolute', top: 0 },
   panelBooks: { flexDirection: 'row', alignItems: 'flex-end', overflow: 'hidden' },
-  board: { height: BOARD, borderTopWidth: 1, borderBottomWidth: 2 },
-  boardShade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, opacity: 0.25 },
+  board: { height: BOARD, overflow: 'visible', zIndex: 1 },
   knickSelected: { backgroundColor: 'rgba(255,215,120,0.35)', borderColor: '#ffd778' },
 });

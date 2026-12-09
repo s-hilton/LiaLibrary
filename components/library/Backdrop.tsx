@@ -1,8 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
+
+import { woodDefs } from './materials';
 
 /** Seeded pseudo-random numbers so stars and stones stay put between renders. */
 function rng(seed: number) {
@@ -24,6 +26,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
 
   let feature: ReactNode = null;
   let decoClip = '';
+  let glass = ''; // the window's glass, for reflections and the shadow of its recess
   switch (design.backdrop) {
     case 'hearth': {
       const w = Math.min(W * 0.78, 440);
@@ -36,7 +39,16 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
         for (let col = 0; col < Math.ceil(w / 34) + 1; col++) {
           const sx = x + col * 34 - (row % 2) * 17;
           if (sx > x + w - 8 || sx + 30 < x) continue;
-          stones.push(<Rect key={`${row}-${col}`} x={Math.max(x, sx)} y={y + row * 22} width={Math.min(30, x + w - Math.max(x, sx))} height={19} rx={4} fill={shade('#8b8178', (r() - 0.5) * 0.25)} />);
+          const sw = Math.min(30, x + w - Math.max(x, sx));
+          const sy = y + row * 22;
+          stones.push(
+            <G key={`${row}-${col}`}>
+              <Rect x={Math.max(x, sx)} y={sy} width={sw} height={19} rx={4} fill={shade('#8b8178', (r() - 0.5) * 0.3)} />
+              <Rect x={Math.max(x, sx) + 2} y={sy + 0.6} width={sw - 4} height={2} rx={1} fill="#fff" opacity={0.2} />
+              <Rect x={Math.max(x, sx) + 1} y={sy + 15} width={sw - 2} height={4} rx={2} fill="#000" opacity={0.22} />
+              <Circle cx={Math.max(x, sx) + r() * sw} cy={sy + 4 + r() * 11} r={0.8 + r() * 1.4} fill="#000" opacity={0.15} />
+            </G>
+          );
         }
       const ow = w * 0.52;
       const oh = h * 0.62;
@@ -72,6 +84,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       const y = featureTop;
       const h = featureBottom - y;
       const arch = `M${x} ${y + h} L${x} ${y + w / 2} A ${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} L${x + w} ${y + h} Z`;
+      glass = arch;
       const r = rng(starry ? 3 : 11);
       const stars = Array.from({ length: starry ? 46 : 18 }, (_, i) => (
         <Circle key={i} cx={x + r() * w} cy={y + r() * h * 0.75} r={r() * (starry ? 1.8 : 1.2) + 0.4} fill="#fffbe8" opacity={0.5 + r() * 0.5} />
@@ -101,7 +114,17 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
                 ? `M${x - 30} ${y - 8} Q ${x + w * 0.12} ${y + h * 0.4} ${x - 6} ${y + h} L${x - 40} ${y + h} Q ${x - 46} ${y + h * 0.5} ${x - 30} ${y - 8} Z`
                 : `M${x + w + 30} ${y - 8} Q ${x + w - w * 0.12} ${y + h * 0.4} ${x + w + 6} ${y + h} L${x + w + 40} ${y + h} Q ${x + w + 46} ${y + h * 0.5} ${x + w + 30} ${y - 8} Z`}
               fill={p.accent}
-              opacity={0.92}
+              opacity={0.95}
+            />
+          ))}
+          {/* the curtains' folds catching the light */}
+          {[-1, 1].map((side) => (
+            <Path
+              key={`f${side}`}
+              d={side < 0
+                ? `M${x - 30} ${y - 8} Q ${x + w * 0.12} ${y + h * 0.4} ${x - 6} ${y + h} L${x - 40} ${y + h} Q ${x - 46} ${y + h * 0.5} ${x - 30} ${y - 8} Z`
+                : `M${x + w + 30} ${y - 8} Q ${x + w - w * 0.12} ${y + h * 0.4} ${x + w + 6} ${y + h} L${x + w + 40} ${y + h} Q ${x + w + 46} ${y + h * 0.5} ${x + w + 30} ${y - 8} Z`}
+              fill={`url(#${id('folds')})`}
             />
           ))}
           <Rect x={x - 48} y={y - 14} width={w + 96} height={8} rx={4} fill={wood.dark} />
@@ -118,6 +141,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
     case 'forest': {
       const rr = Math.min(fw * 0.5, (featureBottom - featureTop) * 0.5);
       const cy = featureTop + rr + 6;
+      glass = circlePath(cx, cy, rr);
       const r = rng(5);
       feature = (
         <G>
@@ -160,6 +184,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
     case 'rose_window': {
       const rr = Math.min(fw * 0.42, (featureBottom - featureTop) * 0.34);
       const cy = featureTop + rr + 30;
+      glass = circlePath(cx, cy, rr);
       const jewels = ['#d0143e', '#2258d0', '#7c26b4', '#e6b02c', '#109870', '#e0502a', '#2258d0', '#b8268c'];
       const petals = Array.from({ length: 12 }, (_, i) => {
         const a0 = (i / 12) * Math.PI * 2;
@@ -197,6 +222,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       const x = cx - w / 2;
       const y = featureTop + 20;
       const h = Math.min(featureBottom - y - 10, w * 0.6);
+      glass = `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
       feature = (
         <G>
           <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('day')})`} />
@@ -221,6 +247,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       const x = cx - w / 2;
       const y = featureTop + 10;
       const h = Math.min(featureBottom - y - 8, w * 0.72);
+      glass = `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
       const sea = y + h * 0.56;
       const sand = y + h * 0.84;
       const lx = x + w * 0.8;
@@ -274,6 +301,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
     case 'harvest_moon': {
       const rr = Math.min(fw * 0.46, (featureBottom - featureTop) * 0.46);
       const cy = featureTop + rr + 14;
+      glass = circlePath(cx, cy, rr);
       const r = rng(13);
       feature = (
         <G>
@@ -417,6 +445,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
     case 'blossom': {
       const rr = Math.min(fw * 0.5, (featureBottom - featureTop) * 0.48);
       const cy = featureTop + rr + 10;
+      glass = circlePath(cx, cy, rr);
       const r = rng(21);
       const bloom = (bx: number, by: number, s: number, k: string) => (
         <G key={k}>
@@ -466,11 +495,38 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
     }
   }
 
-  // Floorboards converge towards a vanishing point above the podium.
-  const boards = Array.from({ length: 15 }, (_, i) => {
-    const bx = -W * 0.4 + (i / 14) * W * 1.8;
-    return <Line key={i} x1={cx + (bx - cx) * 0.35} y1={floorY} x2={bx} y2={H} stroke={shade(p.floor, -0.25)} strokeWidth={1.2} />;
-  });
+  // Floorboards converge towards a vanishing point above the podium, with staggered end joints.
+  const boardCount = 15;
+  const seam = (i: number, t: number) => {
+    const bx = -W * 0.4 + (i / (boardCount - 1)) * W * 1.8;
+    const top = cx + (bx - cx) * 0.35;
+    return top + (bx - top) * t;
+  };
+  const fr = rng(17);
+  const boards: ReactNode[] = [];
+  for (let i = 0; i < boardCount; i++) {
+    const x0 = seam(i, 0);
+    const x1 = seam(i, 1);
+    boards.push(<Line key={`s${i}`} x1={x0} y1={floorY} x2={x1} y2={H} stroke={shade(p.floor, -0.45)} strokeOpacity={0.8} strokeWidth={1.2} />);
+    boards.push(<Line key={`h${i}`} x1={x0 + 1} y1={floorY} x2={x1 + 1.6} y2={H} stroke={shade(p.floor, 0.25)} strokeOpacity={0.25} strokeWidth={0.8} />);
+    if (i < boardCount - 1) {
+      // each board is a little lighter or darker than its neighbours
+      boards.push(<Path key={`t${i}`} d={`M${x0} ${floorY} L${seam(i + 1, 0)} ${floorY} L${seam(i + 1, 1)} ${H} L${x1} ${H} Z`} fill={fr() < 0.5 ? '#000' : '#fff'} opacity={0.03 + fr() * 0.05} />);
+      for (const t of [0.15 + fr() * 0.3, 0.55 + fr() * 0.35]) {
+        // joints sit further apart nearer the viewer
+        const tt = t * t;
+        const y = floorY + (H - floorY) * tt;
+        boards.push(<Line key={`j${i}${t}`} x1={seam(i, tt)} y1={y} x2={seam(i + 1, tt)} y2={y} stroke={shade(p.floor, -0.45)} strokeOpacity={0.7} strokeWidth={1} />);
+      }
+    }
+  }
+
+  const pr = rng(23);
+  const plaster = Array.from({ length: 60 }, (_, i) => (
+    <Ellipse key={i} cx={pr() * 140} cy={pr() * 140} rx={10 + pr() * 30} ry={8 + pr() * 22} fill={pr() < 0.5 ? '#000' : '#fff'} opacity={0.008 + pr() * 0.014} />
+  ));
+  const spill = SPILL[design.backdrop] ?? '#ffe6b0';
+  const floorMat = woodDefs(id('floorw'), { base: p.floor, dark: shade(p.floor, -0.4), light: shade(p.floor, 0.25) }, 9);
 
   return (
     <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -504,6 +560,14 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
           <Stop offset="0" stopColor="#fde4ec" />
           <Stop offset="1" stopColor="#cfe8f6" />
         </LinearGradient>
+        <LinearGradient id={id('folds')} x1="0" y1="0" x2="1" y2="0">
+          {[0, 0.12, 0.22, 0.36, 0.48, 0.6, 0.72, 0.86, 1].map((o, i) => (
+            <Stop key={o} offset={o} stopColor={i % 2 ? '#fff6e0' : '#000'} stopOpacity={i % 2 ? 0.22 : 0.3} />
+          ))}
+        </LinearGradient>
+        <ClipPath id={id('glass')}>
+          <Path d={glass || 'M0 0'} />
+        </ClipPath>
         <ClipPath id={id('deco')}>
           <Path d={decoClip || 'M0 0'} />
         </ClipPath>
@@ -515,6 +579,42 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
           <Stop offset="0" stopColor="#ffe6a8" stopOpacity={0.45} />
           <Stop offset="1" stopColor="#ffe6a8" stopOpacity={0} />
         </RadialGradient>
+        {/* plaster: soft mottling that repeats unnoticed */}
+        <Pattern id={id('plaster')} patternUnits="userSpaceOnUse" width={140} height={140}>
+          {plaster}
+        </Pattern>
+        {floorMat.defs}
+        <RadialGradient id={id('spill')} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={spill} stopOpacity={0.32} />
+          <Stop offset="0.5" stopColor={spill} stopOpacity={0.12} />
+          <Stop offset="1" stopColor={spill} stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id={id('sheen')} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor="#fff3d6" stopOpacity={0.22} />
+          <Stop offset="1" stopColor="#fff3d6" stopOpacity={0} />
+        </RadialGradient>
+        <LinearGradient id={id('railShade')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#000" stopOpacity={0.4} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id={id('rail')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={shade(p.wallTrim, 0.3)} />
+          <Stop offset="0.45" stopColor={shade(p.wallTrim, 0.05)} />
+          <Stop offset="1" stopColor={shade(p.wallTrim, -0.35)} />
+        </LinearGradient>
+        <RadialGradient id={id('rugShadow')} cx="50%" cy="50%" r="50%">
+          <Stop offset="0.8" stopColor="#000" stopOpacity={0.45} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0} />
+        </RadialGradient>
+        <RadialGradient id={id('rugLight')} cx="45%" cy="30%" r="70%">
+          <Stop offset="0" stopColor="#fff3d6" stopOpacity={0.16} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0.25} />
+        </RadialGradient>
+        <Pattern id={id('weave')} patternUnits="userSpaceOnUse" width={4} height={4}>
+          <Rect x={0} y={0} width={2} height={2} fill="#000" opacity={0.12} />
+          <Rect x={2} y={2} width={2} height={2} fill="#000" opacity={0.12} />
+          <Rect x={2} y={0} width={2} height={2} fill="#fff" opacity={0.05} />
+        </Pattern>
         <RadialGradient id={id('vignette')} cx="50%" cy="55%" r="75%">
           <Stop offset="0.55" stopColor="#000" stopOpacity={0} />
           <Stop offset="1" stopColor="#000" stopOpacity={0.45} />
@@ -522,21 +622,93 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       </Defs>
 
       <Rect x={0} y={0} width={W} height={floorY} fill={`url(#${id('wall')})`} />
+      <Rect x={0} y={0} width={W} height={floorY} fill={`url(#${id('plaster')})`} />
+      {/* light from the window or fire spilling onto the wall around it */}
+      <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />
       {feature}
+      {glass !== '' && (
+        <G clipPath={`url(#${id('glass')})`}>
+          {/* reflections across the glass, and the shadow just inside the window recess */}
+          <Path d={`M${cx - fw * 0.75} ${featureBottom} L${cx - fw * 0.45} ${featureBottom} L${cx + fw * 0.25} ${featureTop} L${cx - fw * 0.05} ${featureTop} Z`} fill="#ffffff" opacity={0.09} />
+          <Path d={`M${cx - fw * 0.3} ${featureBottom} L${cx - fw * 0.22} ${featureBottom} L${cx + fw * 0.48} ${featureTop} L${cx + fw * 0.4} ${featureTop} Z`} fill="#ffffff" opacity={0.07} />
+          <Path d={glass} fill="none" stroke="#000" strokeOpacity={0.35} strokeWidth={10} />
+          <Path d={glass} fill="none" stroke="#000" strokeOpacity={0.25} strokeWidth={4} />
+        </G>
+      )}
 
-      {/* wainscoting */}
+      {/* wainscoting: raised panels under a chair rail, and a skirting board */}
       <Rect x={0} y={wainTop} width={W} height={floorY - wainTop} fill={shade(p.wallTrim, -0.15)} />
-      <Rect x={0} y={wainTop} width={W} height={6} fill={shade(p.wallTrim, 0.1)} />
-      {Array.from({ length: Math.ceil(W / 90) }, (_, i) => (
-        <Rect key={i} x={i * 90 + 10} y={wainTop + 16} width={70} height={floorY - wainTop - 28} rx={3} fill="none" stroke={shade(p.wallTrim, -0.35)} strokeWidth={2} />
-      ))}
+      <Rect x={0} y={wainTop} width={W} height={floorY - wainTop} fill={`url(#${id('plaster')})`} opacity={0.5} />
+      {Array.from({ length: Math.ceil(W / 90) }, (_, i) => {
+        const x = i * 90 + 10;
+        const y = wainTop + 16;
+        const ph = floorY - wainTop - 32;
+        return (
+          <G key={i}>
+            <Rect x={x} y={y} width={70} height={ph} rx={2} fill={shade(p.wallTrim, -0.08)} />
+            {/* bevels: lit along the top and left, shaded along the bottom and right */}
+            <Path d={`M${x} ${y + ph} V${y} H${x + 70}`} stroke={shade(p.wallTrim, 0.25)} strokeWidth={2} fill="none" />
+            <Path d={`M${x + 70} ${y} V${y + ph} H${x}`} stroke={shade(p.wallTrim, -0.45)} strokeWidth={2} fill="none" />
+            <Rect x={x + 6} y={y + 6} width={58} height={ph - 12} rx={1} fill="none" stroke={shade(p.wallTrim, -0.3)} strokeOpacity={0.6} strokeWidth={1} />
+          </G>
+        );
+      })}
+      <Rect x={0} y={wainTop + 8} width={W} height={10} fill={`url(#${id('railShade')})`} />
+      <Rect x={0} y={wainTop} width={W} height={8} fill={`url(#${id('rail')})`} />
+      <Rect x={0} y={wainTop} width={W} height={1} fill="#fff" opacity={0.25} />
+      <Rect x={0} y={floorY - 12} width={W} height={12} fill={shade(p.wallTrim, -0.3)} />
+      <Rect x={0} y={floorY - 12} width={W} height={1.5} fill={shade(p.wallTrim, 0.2)} />
 
-      {/* floor, boards, rug */}
-      <Rect x={0} y={floorY} width={W} height={H - floorY} fill={`url(#${id('floor')})`} />
+      {/* floor: grained boards, darker into the distance, with light reflected near the podium */}
+      <Rect x={0} y={floorY} width={W} height={H - floorY} fill={floorMat.grainH} />
+      <Rect x={0} y={floorY} width={W} height={H - floorY} fill={`url(#${id('floor')})`} opacity={0.75} />
       {boards}
-      <Rect x={0} y={floorY} width={W} height={5} fill={shade(p.floor, -0.45)} />
-      <Ellipse cx={cx} cy={floorY + (H - floorY) * 0.42} rx={Math.min(W * 0.42, 300)} ry={(H - floorY) * 0.3} fill={shade(p.accent, -0.25)} />
-      <Ellipse cx={cx} cy={floorY + (H - floorY) * 0.42} rx={Math.min(W * 0.42, 300) - 10} ry={(H - floorY) * 0.3 - 6} fill="none" stroke={shade(p.accent, 0.3)} strokeWidth={3} strokeDasharray="10 6" />
+      <Ellipse cx={cx} cy={floorY + (H - floorY) * 0.25} rx={W * 0.45} ry={(H - floorY) * 0.35} fill={`url(#${id('sheen')})`} />
+      <Rect x={0} y={floorY} width={W} height={6} fill={`url(#${id('railShade')})`} />
+
+      {/* a woven oval rug: border, field, medallion and fringe, with a soft shadow at its edge */}
+      {(() => {
+        const rcx = cx;
+        const rcy = floorY + (H - floorY) * 0.42;
+        const rx = Math.min(W * 0.42, 300);
+        const ry = (H - floorY) * 0.3;
+        const base = shade(p.accent, -0.3);
+        return (
+          <G>
+            <Ellipse cx={rcx} cy={rcy + 3} rx={rx + 8} ry={ry + 6} fill={`url(#${id('rugShadow')})`} />
+            {[-1, 1].map((side) =>
+              Array.from({ length: 9 }, (_, i) => {
+                const yy = rcy - ry * 0.32 + i * ((ry * 0.64) / 8);
+                const xx = rcx + side * rx * Math.sqrt(Math.max(0, 1 - ((yy - rcy) / ry) ** 2));
+                return <Line key={`${side}${i}`} x1={xx} y1={yy} x2={xx + side * 7} y2={yy + 1} stroke="#efe4cc" strokeOpacity={0.75} strokeWidth={1.2} />;
+              })
+            )}
+            <Ellipse cx={rcx} cy={rcy} rx={rx} ry={ry} fill={base} />
+            <Ellipse cx={rcx} cy={rcy} rx={rx - 6} ry={ry - 4} fill="none" stroke={shade(p.accent, 0.35)} strokeWidth={2} />
+            <Ellipse cx={rcx} cy={rcy} rx={rx - 14} ry={ry - 9} fill={shade(p.accent, -0.12)} />
+            <Ellipse cx={rcx} cy={rcy} rx={rx - 14} ry={ry - 9} fill="none" stroke={shade(p.accent, -0.45)} strokeWidth={3} strokeDasharray="2 5" />
+            <Ellipse cx={rcx} cy={rcy} rx={rx - 22} ry={ry - 14} fill="none" stroke={shade(p.accent, 0.3)} strokeWidth={1.2} strokeOpacity={0.7} />
+            {/* medallion */}
+            <Ellipse cx={rcx} cy={rcy} rx={rx * 0.34} ry={ry * 0.42} fill={shade(p.accent, -0.38)} />
+            <Ellipse cx={rcx} cy={rcy} rx={rx * 0.24} ry={ry * 0.3} fill={shade(p.accent, 0.15)} />
+            {/* rosette of petals in the centre */}
+            {Array.from({ length: 8 }, (_, i) => {
+              const a = (i / 8) * Math.PI * 2;
+              const px = rcx + Math.cos(a) * rx * 0.13;
+              const py = rcy + Math.sin(a) * ry * 0.16;
+              return <Ellipse key={i} cx={px} cy={py} rx={rx * 0.07} ry={ry * 0.05} fill={shade(p.accent, -0.3)} opacity={0.8} transform={`rotate(${(a * 180) / Math.PI} ${px} ${py})`} />;
+            })}
+            <Circle cx={rcx} cy={rcy} r={Math.min(rx * 0.04, ry * 0.07)} fill={shade(p.accent, 0.45)} />
+            {Array.from({ length: 12 }, (_, i) => {
+              const a = (i / 12) * Math.PI * 2;
+              return <Circle key={i} cx={rcx + Math.cos(a) * rx * 0.62} cy={rcy + Math.sin(a) * ry * 0.66} r={2.2} fill={shade(p.accent, 0.3)} opacity={0.7} />;
+            })}
+            {/* the weave, and the room's light across it */}
+            <Ellipse cx={rcx} cy={rcy} rx={rx} ry={ry} fill={`url(#${id('weave')})`} />
+            <Ellipse cx={rcx} cy={rcy} rx={rx} ry={ry} fill={`url(#${id('rugLight')})`} />
+          </G>
+        );
+      })()}
 
       {/* light pooling on the podium, darker corners */}
       <Ellipse cx={cx} cy={floorY - H * 0.12} rx={W * 0.45} ry={H * 0.32} fill={`url(#${id('glow')})`} />
@@ -544,6 +716,25 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
     </Svg>
   );
 }
+
+function circlePath(x: number, y: number, r: number) {
+  return `M${x - r} ${y} A ${r} ${r} 0 1 0 ${x + r} ${y} A ${r} ${r} 0 1 0 ${x - r} ${y} Z`;
+}
+
+/** The colour of the light a backdrop's window, fire or lamps throw onto the wall. */
+const SPILL: Partial<Record<Design['backdrop'], string>> = {
+  hearth: '#ffb35c',
+  arched_window: '#9fb8ff',
+  starry: '#a98cff',
+  forest: '#ffb07a',
+  rose_window: '#ff9ec4',
+  gallery: '#fff2d0',
+  seaside: '#d6f2ff',
+  harvest_moon: '#ffb45a',
+  chandelier: '#ffe2a0',
+  blossom: '#ffe0ec',
+  sunburst: '#ffe08a',
+};
 
 function Sconces({ x, x2, y, tall }: { x: number; x2: number; y: number; tall?: boolean }) {
   return (
@@ -562,6 +753,37 @@ function Sconces({ x, x2, y, tall }: { x: number; x2: number; y: number; tall?: 
         </G>
       ))}
     </G>
+  );
+}
+
+/** A plain wall of the room's colours: plaster texture, lighter toward the middle, darker corners. */
+export function WallBackdrop({ design, width: W, height: H }: { design: Design; width: number; height: number }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const p = PALETTES[design.palette];
+  const pr = rng(23);
+  const plaster = Array.from({ length: 60 }, (_, i) => (
+    <Ellipse key={i} cx={pr() * 140} cy={pr() * 140} rx={10 + pr() * 30} ry={8 + pr() * 22} fill={pr() < 0.5 ? '#000' : '#fff'} opacity={0.008 + pr() * 0.014} />
+  ));
+  return (
+    <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <LinearGradient id={`ww${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={shade(p.wall, -0.18)} />
+          <Stop offset="0.5" stopColor={p.wall} />
+          <Stop offset="1" stopColor={shade(p.wall, -0.12)} />
+        </LinearGradient>
+        <Pattern id={`wp${uid}`} patternUnits="userSpaceOnUse" width={140} height={140}>
+          {plaster}
+        </Pattern>
+        <RadialGradient id={`wv${uid}`} cx="50%" cy="45%" r="75%">
+          <Stop offset="0.5" stopColor="#000" stopOpacity={0} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0.4} />
+        </RadialGradient>
+      </Defs>
+      <Rect x={0} y={0} width={W} height={H} fill={`url(#ww${uid})`} />
+      <Rect x={0} y={0} width={W} height={H} fill={`url(#wp${uid})`} />
+      <Rect x={0} y={0} width={W} height={H} fill={`url(#wv${uid})`} />
+    </Svg>
   );
 }
 
