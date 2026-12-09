@@ -9,8 +9,10 @@ import { useLibrary } from '@/lib/library';
 import { shelfBooks, shelfLabel } from '@/lib/queries';
 import type { ShelfKey } from '@/lib/types';
 
+import { Atmosphere, Glow } from './Atmosphere';
 import { Bookcase, bookcaseFills, shelvesThatFit } from './Bookcase';
 import { BookScroll } from './BookScroll';
+import { Depth } from './Depth';
 import { KnickknackArt } from './Knickknack';
 import { TopBar } from './TopBar';
 
@@ -130,8 +132,16 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.wall }}>
+      {/* The wall behind the bookcase: breathing light and drifting air. */}
+      {area.width > 0 && (
+        <Depth fill depth={12} scale={1.08} arriveZoom={0.05}>
+          <Glow x={area.width / 2} y={area.height * 0.45} r={Math.max(area.width, area.height) * 0.55} color="#ffe2a8" strength={0.14} />
+          <Atmosphere backdrop={design.backdrop} width={area.width} height={area.height + 120} floorY={area.height + 120} wall />
+        </Depth>
+      )}
       <TopBar />
       <View style={{ flex: 1 }} onLayout={(e) => setArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
+      <Depth depth={-4} arriveZoom={0.04} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.titleRow}>
           <View style={[styles.plaque, { backgroundColor: shade(palette.wallTrim, -0.1), borderColor: '#d8aa36' }]}>
@@ -183,6 +193,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           </Text>
         )}
       </ScrollView>
+      </Depth>
 
       {/* The scroll lists exactly the books on this bookcase. */}
       {!decorating && area.width > 0 && <BookScroll books={onShelf} title={label} design={design} width={area.width} height={area.height} />}

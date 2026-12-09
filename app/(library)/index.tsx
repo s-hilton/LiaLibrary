@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Atmosphere, Glow, hearthFire } from '@/components/library/Atmosphere';
 import { Backdrop } from '@/components/library/Backdrop';
+import { Depth } from '@/components/library/Depth';
 import { PodiumStage } from '@/components/library/PodiumStage';
 import { TopBar } from '@/components/library/TopBar';
 import { notify } from '@/lib/confirm';
@@ -23,33 +25,54 @@ export default function RoomScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.wall }} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
-      {size.width > 0 && <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} />}
+      {/* The far wall: slides against the reader's look, and is where you walk in from the door. */}
+      {size.width > 0 && (
+        <Depth fill depth={16} scale={1.1} enterZoom={0.3} arriveZoom={0.06}>
+          <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} />
+          {design.backdrop === 'hearth' ? (
+            <Glow {...hearthFire(size.width, size.height, floorY)} color="#ff9a3c" strength={0.6} flicker />
+          ) : (
+            <Glow x={size.width / 2} y={floorY - size.height * 0.14} r={Math.max(size.width, size.height) * 0.42} color="#ffe2a8" strength={0.16} />
+          )}
+          <Atmosphere backdrop={design.backdrop} width={size.width} height={size.height} floorY={floorY} />
+        </Depth>
+      )}
       <TopBar showHome={false} />
 
-      <View style={[styles.plaque, { borderColor: '#d8aa36', backgroundColor: shade(p.wallTrim, -0.25) + 'e6' }]}>
-        <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>{library?.name}</Text>
-        <Text style={[styles.username, { color: p.ink }]}>@{library?.username}</Text>
-      </View>
+      {/* The podium and its books, a little nearer than the wall. */}
+      <Depth depth={-5} enterZoom={0.14} arriveZoom={0.03} style={{ flex: 1 }}>
+        <View style={[styles.plaque, { borderColor: '#d8aa36', backgroundColor: shade(p.wallTrim, -0.25) + 'e6' }]}>
+          <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>{library?.name}</Text>
+          <Text style={[styles.username, { color: p.ink }]}>@{library?.username}</Text>
+        </View>
 
-      {currentBook && (
-        <Pressable onPress={() => router.push({ pathname: '/book/[id]', params: { id: currentBook.id } })} style={styles.caption}>
-          <Text style={styles.title} numberOfLines={1}>{currentBook.title}</Text>
-          {!!currentBook.author && <Text style={styles.author} numberOfLines={1}>{currentBook.author}</Text>}
-        </Pressable>
+        {currentBook && (
+          <Pressable onPress={() => router.push({ pathname: '/book/[id]', params: { id: currentBook.id } })} style={styles.caption}>
+            <Text style={styles.title} numberOfLines={1}>{currentBook.title}</Text>
+            {!!currentBook.author && <Text style={styles.author} numberOfLines={1}>{currentBook.author}</Text>}
+          </Pressable>
+        )}
+
+        <View style={[styles.stage, { paddingBottom: below }]}>
+          <PodiumStage
+            design={design}
+            palette={p}
+            reading={readingBooks}
+            settled={currentBook}
+            podiumWidth={podiumW}
+            onSettle={(b) => settleBook(b.id).catch((e) => notify('Couldn’t move the book', (e as Error).message))}
+            onSettledPress={(b) => router.push({ pathname: '/progress', params: { id: b.id } })}
+            onEmptyPress={() => router.navigate('/tbr')}
+          />
+        </View>
+      </Depth>
+
+      {/* A few soft motes right in front of the reader. */}
+      {size.width > 0 && (
+        <Depth fill depth={-20} enterZoom={0.5}>
+          <Atmosphere backdrop={design.backdrop} width={size.width} height={size.height} floorY={floorY} near />
+        </Depth>
       )}
-
-      <View style={[styles.stage, { paddingBottom: below }]}>
-        <PodiumStage
-          design={design}
-          palette={p}
-          reading={readingBooks}
-          settled={currentBook}
-          podiumWidth={podiumW}
-          onSettle={(b) => settleBook(b.id).catch((e) => notify('Couldn’t move the book', (e as Error).message))}
-          onSettledPress={(b) => router.push({ pathname: '/progress', params: { id: b.id } })}
-          onEmptyPress={() => router.navigate('/tbr')}
-        />
-      </View>
     </View>
   );
 }

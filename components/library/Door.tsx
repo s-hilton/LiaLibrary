@@ -53,7 +53,7 @@ function Leaf({ design, w, h, side }: { design: Design; w: number; h: number; si
 }
 
 /** Full-screen closed door that swings open, then the view moves through the doorway. */
-export function DoorIntro({ design, onDone }: { design: Design; onDone: () => void }) {
+export function DoorIntro({ design, onDone, onThrough }: { design: Design; onDone: () => void; onThrough?: () => void }) {
   const { width, height } = useWindowDimensions();
   const [swing] = useState(() => new Animated.Value(0));
   const [through] = useState(() => new Animated.Value(0));
@@ -64,14 +64,21 @@ export function DoorIntro({ design, onDone }: { design: Design; onDone: () => vo
   const leafW = double ? doorW / 2 : doorW;
 
   useEffect(() => {
-    const anim = Animated.sequence([
+    const open = Animated.sequence([
       Animated.delay(450),
       Animated.timing(swing, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.cubic), useNativeDriver: native }),
-      Animated.timing(through, { toValue: 1, duration: 650, easing: Easing.in(Easing.quad), useNativeDriver: native }),
     ]);
-    anim.start(({ finished }) => finished && onDone());
-    return () => anim.stop();
-  }, [swing, through, onDone]);
+    const walk = Animated.timing(through, { toValue: 1, duration: 650, easing: Easing.in(Easing.quad), useNativeDriver: native });
+    open.start(({ finished }) => {
+      if (!finished) return;
+      onThrough?.(); // the room starts coming toward the reader as they pass the door
+      walk.start(({ finished: done }) => done && onDone());
+    });
+    return () => {
+      open.stop();
+      walk.stop();
+    };
+  }, [swing, through, onDone, onThrough]);
 
   const leftRot = swing.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-108deg'] });
   const rightRot = swing.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '108deg'] });
