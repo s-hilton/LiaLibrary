@@ -306,13 +306,10 @@ function Frame({ geo, wood, back, rowH, accent }: { geo: Geometry; wood: Wood; b
       const g = top - 14;
       outer = `M${fx} ${bodyBottom} L${fx} ${14 + g * 0.72} Q ${fx + fw * 0.08} ${14 + g * 0.2} ${cx} 14 Q ${fx + fw * 0.92} ${14 + g * 0.2} ${fx + fw} ${14 + g * 0.72} L${fx + fw} ${bodyBottom} Z`;
       inner = `M${ix} ${bodyBottom - 6} L${ix} ${14 + g * 0.78} Q ${ix + iw * 0.1} ${14 + g * 0.32} ${cx} ${14 + post * 1.4} Q ${ix + iw * 0.9} ${14 + g * 0.32} ${ix + iw} ${14 + g * 0.78} L${ix + iw} ${bodyBottom - 6} Z`;
-      // finial, side pinnacles and a trefoil window in the arch
+      // finial, side pinnacles
       trim.push(<Path key="f" d={`M${cx} 0 L${cx + 5} 16 L${cx - 5} 16 Z`} fill={wood.light} />);
       trim.push(<Circle key="fb" cx={cx} cy={16} r={4} fill={wood.base} stroke={wood.dark} />);
       for (const x of [fx + post / 2, fx + fw - post / 2]) trim.push(<Path key={`p${x}`} d={`M${x} ${14 + g * 0.5} L${x + 7} ${14 + g * 0.72} L${x - 7} ${14 + g * 0.72} Z`} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
-      const ty = 14 + g * 0.55;
-      const tr = Math.min(12, iw * 0.06);
-      for (const [dx, dy] of [[0, -tr], [-tr, tr * 0.6], [tr, tr * 0.6]]) trim.push(<Circle key={`t${dx}${dy}`} cx={cx + dx} cy={ty + dy} r={tr} fill={shade(back, -0.3)} stroke={wood.base} strokeWidth={3} />);
       break;
     }
     case 'tower': {
@@ -483,10 +480,6 @@ function Frame({ geo, wood, back, rowH, accent }: { geo: Geometry; wood: Wood; b
           trim.push(<Circle key={`cr${k}${side}`} cx={cx + side * (fw / 2 + 8) * f} cy={13 + (c + 2 - 13) * f - 5} r={3} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
         }
       trim.push(<Path key="fin" d={`M${cx} 0 L${cx + 5} 10 L${cx} 14 L${cx - 5} 10 Z`} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
-      // quatrefoil in the gable
-      const qy = c - (c - 18) * 0.42;
-      const qr = Math.min(9, (c - 18) * 0.16);
-      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) trim.push(<Circle key={`q${dx}${dy}`} cx={cx + dx * qr} cy={qy + dy * qr} r={qr} fill={shade(back, -0.3)} stroke={wood.base} strokeWidth={2.5} />);
       trim.push(<Rect key="cb" x={fx - 6} y={c} width={fw + 12} height={9} rx={1} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
       trim.push(<Rect key="cb2" x={fx} y={c + 9} width={fw} height={top - c - 9} fill={woodFill} />);
       // pinnacle posts up both sides
@@ -537,13 +530,6 @@ function Frame({ geo, wood, back, rowH, accent }: { geo: Geometry; wood: Wood; b
       inner = arch(ix, iw, ap);
       trim.push(<Path key="m" d={arch(ix + 5, iw - 10, ap + 7)} fill="none" stroke={wood.light} strokeOpacity={0.45} strokeWidth={2} />);
       trim.push(<Rect key="c" x={fx - 6} y={0} width={fw + 12} height={12} rx={2} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
-      // carved trefoils in the spandrels
-      for (const side of [-1, 1]) {
-        const sx = cx + side * iw * 0.36;
-        const sy = ap + h * 0.32;
-        const tr = Math.min(7, iw * 0.03);
-        for (const [dx, dy] of [[0, -tr], [-tr, tr * 0.6], [tr, tr * 0.6]]) trim.push(<Circle key={`t${side}${dx}${dy}`} cx={sx + dx} cy={sy + dy} r={tr} fill={shade(back, -0.3)} stroke={wood.light} strokeOpacity={0.6} strokeWidth={1.5} />);
-      }
       // corner finials and a fleur on top
       for (const x of [fx, fx + fw]) {
         trim.push(<Circle key={`fb${x}`} cx={x} cy={4} r={5} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
@@ -563,10 +549,6 @@ function Frame({ geo, wood, back, rowH, accent }: { geo: Geometry; wood: Wood; b
       trim.push(<Path key="crl" d={`M${l + 14} ${c - 3} C ${l + fw * 0.12} ${c - 8} ${cx - fw * 0.26} ${c - 42} ${cx - fw * 0.12} ${c - 47}`} fill="none" stroke={wood.light} strokeWidth={2} strokeOpacity={0.6} />);
       trim.push(<Path key="crr" d={`M${r - 14} ${c - 3} C ${r - fw * 0.12} ${c - 8} ${cx + fw * 0.26} ${c - 42} ${cx + fw * 0.12} ${c - 47}`} fill="none" stroke={wood.light} strokeWidth={2} strokeOpacity={0.6} />);
       for (const x of [l, r]) trim.push(<Circle key={`v${x}`} cx={x} cy={c - 5} r={5} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
-      // carved quatrefoil boss
-      const qy = c - 30;
-      for (const [dx, dy] of [[0, -5], [5, 0], [0, 5], [-5, 0]]) trim.push(<Circle key={`q${dx}${dy}`} cx={cx + dx} cy={qy + dy} r={5} fill={wood.light} stroke={wood.dark} strokeWidth={0.8} />);
-      trim.push(<Circle key="qc" cx={cx} cy={qy} r={2.5} fill={wood.dark} />);
       trim.push(<Rect key="c1" x={fx - 8} y={c} width={fw + 16} height={10} rx={2} fill={wood.light} stroke={wood.dark} strokeWidth={1} />);
       // corner finials and brackets under the cornice
       for (const x of [fx, fx + fw]) {
