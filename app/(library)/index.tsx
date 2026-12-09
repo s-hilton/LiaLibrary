@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Atmosphere, Glow, hearthFire } from '@/components/library/Atmosphere';
 import { Backdrop } from '@/components/library/Backdrop';
 import { Depth } from '@/components/library/Depth';
+import { FilmGrain } from '@/components/library/materials';
 import { PodiumStage } from '@/components/library/PodiumStage';
 import { TopBar } from '@/components/library/TopBar';
 import { notify } from '@/lib/confirm';
@@ -73,6 +74,7 @@ export default function RoomScreen() {
           <Atmosphere backdrop={design.backdrop} width={size.width} height={size.height} floorY={floorY} near />
         </Depth>
       )}
+      <FilmGrain />
     </View>
   );
 }

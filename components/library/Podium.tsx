@@ -1,34 +1,56 @@
 import { useId } from 'react';
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import type { ReactNode } from 'react';
+import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
 
-import { WOODS, type Design } from '@/lib/design';
+import { shade, WOODS, type Design } from '@/lib/design';
+
+import { ContactShadow, lightDefs, Texture, woodDefs } from './materials';
 
 /** Height of the podium drawing for a given top-surface width. */
 export const podiumHeight = (design: Design, width: number) => (design.podium.style === 'stand' ? width * 0.72 : width * 0.95);
 
+const rect = (x: number, y: number, w: number, h: number, r = 0) => {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  return `M${x + rr} ${y} H${x + w - rr} Q${x + w} ${y} ${x + w} ${y + rr} V${y + h - rr} Q${x + w} ${y + h} ${x + w - rr} ${y + h} H${x + rr} Q${x} ${y + h} ${x} ${y + h - rr} V${y + rr} Q${x} ${y} ${x + rr} ${y} Z`;
+};
+
 /** The furniture under the current book. `width` is the top surface. */
 export function PodiumArt({ design, width }: { design: Design; width: number }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const id = (n: string) => `${n}${uid}`;
   const wood = WOODS[design.podium.wood];
+  const mat = woodDefs(`pw${uid}`, wood, 7);
+  const light = lightDefs(`pl${uid}`);
   const w = width;
   const h = podiumHeight(design, width);
   const cx = w / 2;
-  const fill = `url(#${id('w')})`;
-  const top = `url(#${id('t')})`;
+  const edge = shade(wood.dark, -0.25);
+
+  // Each piece is clipped to its own outline so the wood's texture stays inside it.
+  const clips: ReactNode[] = [];
+  /** A piece of wood: its colour, the wood's texture along the grain, then light across it (`down` for tops and rails, `round` for turned parts). */
+  const piece = (d: string, k: string, { along = 'v', lit = 'across', stroke = true }: { along?: 'v' | 'h'; lit?: 'across' | 'down' | 'round'; stroke?: boolean } = {}) => {
+    const clipId = `pc${k.replace(/[^a-zA-Z0-9]/g, '')}${uid}`;
+    clips.push(
+      <ClipPath key={clipId} id={clipId}>
+        <Path d={d} />
+      </ClipPath>
+    );
+    return (
+      <G key={k}>
+        <Path d={d} fill={wood.base} />
+        <Texture name={along === 'h' ? 'woodAcross' : 'wood'} x={0} y={0} width={w} height={h} clip={`url(#${clipId})`} opacity={0.7} />
+        <Path d={d} fill={light[lit]} />
+        {stroke && <Path d={d} fill="none" stroke={edge} strokeWidth={1} strokeOpacity={0.8} />}
+      </G>
+    );
+  };
+  /** A thin bright line where a moulding's top edge catches the light. */
+  const catchLight = (x1: number, x2: number, y: number, k: string) => <Path key={k} d={`M${x1} ${y} H${x2}`} stroke="#fff4d8" strokeOpacity={0.45} strokeWidth={1} />;
 
   const defs = (
     <Defs>
-      <LinearGradient id={id('w')} x1="0" y1="0" x2="1" y2="0">
-        <Stop offset="0" stopColor={wood.light} />
-        <Stop offset="0.3" stopColor={wood.base} />
-        <Stop offset="0.75" stopColor={wood.base} />
-        <Stop offset="1" stopColor={wood.dark} />
-      </LinearGradient>
-      <LinearGradient id={id('t')} x1="0" y1="0" x2="0" y2="1">
-        <Stop offset="0" stopColor={wood.light} />
-        <Stop offset="1" stopColor={wood.dark} />
-      </LinearGradient>
+      {mat.defs}
+      {light.defs}
     </Defs>
   );
 
@@ -36,18 +58,26 @@ export function PodiumArt({ design, width }: { design: Design; width: number }) 
     return (
       <Svg width={w} height={h}>
         {defs}
-        <Ellipse cx={cx} cy={h - 4} rx={w * 0.42} ry={6} fill="#000" opacity={0.3} />
-        <Rect x={w * 0.03} y={0} width={w * 0.94} height={h * 0.06} rx={5} fill={top} stroke={wood.dark} />
-        <Rect x={w * 0.1} y={h * 0.06} width={w * 0.8} height={h * 0.04} fill={wood.dark} />
-        <Path d={`M${w * 0.14} ${h * 0.1} Q ${cx} ${h * 0.2} ${w * 0.86} ${h * 0.1} Z`} fill={wood.base} />
+        <ContactShadow soft={light.soft} cx={cx} cy={h - 3} rx={w * 0.4} ry={5} />
+        {/* base */}
+        {piece(rect(w * 0.12, h * 0.86, w * 0.76, h * 0.1, 4), 'base', { along: 'h', lit: 'down' })}
+        {catchLight(w * 0.13, w * 0.87, h * 0.86 + 1, 'bl')}
+        {piece(rect(w * 0.22, h * 0.8, w * 0.56, h * 0.06, 2), 'plinth', { along: 'h', lit: 'down' })}
         {/* fluted column */}
-        <Path d={`M${cx - w * 0.15} ${h * 0.14} L${cx + w * 0.15} ${h * 0.14} L${cx + w * 0.11} ${h * 0.8} L${cx - w * 0.11} ${h * 0.8} Z`} fill={fill} />
+        {piece(`M${cx - w * 0.15} ${h * 0.14} L${cx + w * 0.15} ${h * 0.14} L${cx + w * 0.11} ${h * 0.8} L${cx - w * 0.11} ${h * 0.8} Z`, 'col', { lit: 'round' })}
         {[-0.08, -0.03, 0.02, 0.07].map((f) => (
-          <Path key={f} d={`M${cx + w * f} ${h * 0.17} L${cx + w * f * 0.75} ${h * 0.77}`} stroke={wood.dark} strokeOpacity={0.45} strokeWidth={2} />
+          <G key={f}>
+            <Path d={`M${cx + w * f} ${h * 0.17} L${cx + w * f * 0.75} ${h * 0.77}`} stroke="#000" strokeOpacity={0.35} strokeWidth={2.2} strokeLinecap="round" />
+            <Path d={`M${cx + w * f + 1.4} ${h * 0.17} L${cx + w * f * 0.75 + 1.2} ${h * 0.77}`} stroke="#fff4d8" strokeOpacity={0.18} strokeWidth={1} />
+          </G>
         ))}
-        <Rect x={cx - w * 0.17} y={h * 0.13} width={w * 0.34} height={h * 0.035} rx={2} fill={wood.light} opacity={0.7} />
-        <Rect x={w * 0.22} y={h * 0.8} width={w * 0.56} height={h * 0.06} rx={2} fill={wood.dark} />
-        <Rect x={w * 0.12} y={h * 0.86} width={w * 0.76} height={h * 0.1} rx={4} fill={top} stroke={wood.dark} />
+        {/* capital and top */}
+        {piece(`M${w * 0.14} ${h * 0.1} Q ${cx} ${h * 0.2} ${w * 0.86} ${h * 0.1} Z`, 'apron', { along: 'h', lit: 'down' })}
+        {piece(rect(cx - w * 0.17, h * 0.13, w * 0.34, h * 0.035, 2), 'cap', { along: 'h', lit: 'down' })}
+        {piece(rect(w * 0.1, h * 0.06, w * 0.8, h * 0.04), 'rail', { along: 'h', lit: 'down' })}
+        {piece(rect(w * 0.03, 0, w * 0.94, h * 0.06, 5), 'top', { along: 'h', lit: 'down' })}
+        {catchLight(w * 0.05, w * 0.95, 1, 'tl')}
+        <Defs>{clips}</Defs>
       </Svg>
     );
   }
@@ -56,15 +86,19 @@ export function PodiumArt({ design, width }: { design: Design; width: number }) 
     return (
       <Svg width={w} height={h}>
         {defs}
-        <Ellipse cx={cx} cy={h - 3} rx={w * 0.44} ry={5} fill="#000" opacity={0.3} />
-        <Rect x={0} y={0} width={w} height={h * 0.08} rx={3} fill={top} stroke={wood.dark} />
-        <Rect x={w * 0.04} y={h * 0.08} width={w * 0.92} height={h * 0.12} fill={fill} />
-        <Rect x={w * 0.42} y={h * 0.1} width={w * 0.16} height={h * 0.06} rx={2} fill={wood.dark} />
-        <Circle cx={cx} cy={h * 0.13} r={2.5} fill="#d8aa36" />
-        {[0.1, 0.9].map((f) => (
-          <Path key={f} d={`M${w * f - 6} ${h * 0.2} Q ${w * f + (f < 0.5 ? -10 : 10)} ${h * 0.6} ${w * f + (f < 0.5 ? -4 : 4)} ${h} L${w * f + (f < 0.5 ? 6 : -6)} ${h} Q ${w * f} ${h * 0.6} ${w * f + 6} ${h * 0.2} Z`} fill={fill} />
-        ))}
-        <Rect x={w * 0.1} y={h * 0.62} width={w * 0.8} height={5} rx={2} fill={wood.dark} />
+        <ContactShadow soft={light.soft} cx={cx} cy={h - 2} rx={w * 0.44} ry={4} />
+        {[0.1, 0.9].map((f) =>
+          piece(`M${w * f - 6} ${h * 0.2} Q ${w * f + (f < 0.5 ? -10 : 10)} ${h * 0.6} ${w * f + (f < 0.5 ? -4 : 4)} ${h} L${w * f + (f < 0.5 ? 6 : -6)} ${h} Q ${w * f} ${h * 0.6} ${w * f + 6} ${h * 0.2} Z`, `leg${f}`, { lit: 'round' })
+        )}
+        {piece(rect(w * 0.1, h * 0.62, w * 0.8, 5, 2), 'stretcher', { along: 'h', lit: 'down' })}
+        {piece(rect(w * 0.04, h * 0.08, w * 0.92, h * 0.12), 'apron', { along: 'h' })}
+        {/* drawer */}
+        {piece(rect(w * 0.42, h * 0.1, w * 0.16, h * 0.06, 2), 'drawer', { along: 'h', lit: 'down' })}
+        <Circle cx={cx} cy={h * 0.13} r={2.6} fill="#c9a24a" />
+        <Circle cx={cx - 0.8} cy={h * 0.13 - 0.8} r={0.9} fill="#fff6d0" />
+        {piece(rect(0, 0, w, h * 0.08, 3), 'top', { along: 'h', lit: 'down' })}
+        {catchLight(2, w - 2, 1, 'tl')}
+        <Defs>{clips}</Defs>
       </Svg>
     );
   }
@@ -73,18 +107,25 @@ export function PodiumArt({ design, width }: { design: Design; width: number }) 
   return (
     <Svg width={w} height={h}>
       {defs}
-      <Ellipse cx={cx} cy={h - 4} rx={w * 0.4} ry={6} fill="#000" opacity={0.3} />
-      <Path d={`M0 ${h * 0.03} L${w} ${h * 0.03} L${w * 0.94} ${h * 0.17} L${w * 0.06} ${h * 0.17} Z`} fill={top} stroke={wood.dark} />
-      <Rect x={w * 0.02} y={h * 0.01} width={w * 0.96} height={h * 0.025} rx={2} fill={wood.dark} />
-      <Rect x={w * 0.06} y={h * 0.17} width={w * 0.88} height={h * 0.03} fill={wood.dark} />
-      <Path d={`M${w * 0.16} ${h * 0.2} L${w * 0.84} ${h * 0.2} L${w * 0.74} ${h * 0.86} L${w * 0.26} ${h * 0.86} Z`} fill={fill} stroke={wood.dark} />
-      <Path d={`M${w * 0.25} ${h * 0.27} L${w * 0.75} ${h * 0.27} L${w * 0.68} ${h * 0.78} L${w * 0.32} ${h * 0.78} Z`} fill={wood.dark} opacity={0.35} />
-      <G opacity={0.7}>
-        <Circle cx={cx} cy={h * 0.45} r={w * 0.07} fill="none" stroke={wood.light} strokeWidth={2} />
-        <Path d={`M${cx} ${h * 0.38} L${cx} ${h * 0.52} M${cx - w * 0.07} ${h * 0.45} L${cx + w * 0.07} ${h * 0.45}`} stroke={wood.light} strokeWidth={1.5} />
+      <ContactShadow soft={light.soft} cx={cx} cy={h * 0.95} rx={w * 0.38} ry={h * 0.045} />
+      {piece(`M${cx - w * 0.36} ${h * 0.93} A ${w * 0.36} ${h * 0.05} 0 1 0 ${cx + w * 0.36} ${h * 0.93} A ${w * 0.36} ${h * 0.05} 0 1 0 ${cx - w * 0.36} ${h * 0.93} Z`, 'foot', { along: 'h', lit: 'down' })}
+      {piece(rect(w * 0.24, h * 0.86, w * 0.52, h * 0.04), 'plinth', { along: 'h', lit: 'down' })}
+      {/* body with a sunken, carved panel */}
+      {piece(`M${w * 0.16} ${h * 0.2} L${w * 0.84} ${h * 0.2} L${w * 0.74} ${h * 0.86} L${w * 0.26} ${h * 0.86} Z`, 'body')}
+      <Path d={`M${w * 0.25} ${h * 0.27} L${w * 0.75} ${h * 0.27} L${w * 0.68} ${h * 0.78} L${w * 0.32} ${h * 0.78} Z`} fill="#000" opacity={0.22} />
+      <Path d={`M${w * 0.25} ${h * 0.27} L${w * 0.75} ${h * 0.27}`} stroke="#000" strokeOpacity={0.45} strokeWidth={2} />
+      <Path d={`M${w * 0.32} ${h * 0.78} L${w * 0.68} ${h * 0.78}`} stroke="#fff4d8" strokeOpacity={0.3} strokeWidth={1.2} />
+      <G>
+        <Circle cx={cx} cy={h * 0.45} r={w * 0.07} fill="none" stroke="#000" strokeOpacity={0.35} strokeWidth={2.4} />
+        <Circle cx={cx - 0.8} cy={h * 0.45 - 0.8} r={w * 0.07} fill="none" stroke={wood.light} strokeOpacity={0.6} strokeWidth={1.4} />
+        <Path d={`M${cx} ${h * 0.38} L${cx} ${h * 0.52} M${cx - w * 0.07} ${h * 0.45} L${cx + w * 0.07} ${h * 0.45}`} stroke={wood.light} strokeOpacity={0.55} strokeWidth={1.4} />
       </G>
-      <Rect x={w * 0.24} y={h * 0.86} width={w * 0.52} height={h * 0.04} fill={wood.dark} />
-      <Ellipse cx={cx} cy={h * 0.93} rx={w * 0.36} ry={h * 0.05} fill={top} stroke={wood.dark} />
+      {piece(rect(w * 0.06, h * 0.17, w * 0.88, h * 0.03), 'rail', { along: 'h', lit: 'down' })}
+      {/* the sloping top, with its book ledge */}
+      {piece(`M0 ${h * 0.03} L${w} ${h * 0.03} L${w * 0.94} ${h * 0.17} L${w * 0.06} ${h * 0.17} Z`, 'slope', { along: 'h', lit: 'down' })}
+      {piece(rect(w * 0.02, h * 0.01, w * 0.96, h * 0.025, 2), 'ledge', { along: 'h', lit: 'down' })}
+      {catchLight(w * 0.03, w * 0.97, h * 0.01 + 0.8, 'tl')}
+      <Defs>{clips}</Defs>
     </Svg>
   );
 }
