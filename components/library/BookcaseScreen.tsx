@@ -10,6 +10,7 @@ import { shelfBooks, shelfLabel } from '@/lib/queries';
 import type { ShelfKey } from '@/lib/types';
 
 import { Bookcase, bookcaseFills, shelvesThatFit } from './Bookcase';
+import { BookScroll } from './BookScroll';
 import { KnickknackArt } from './Knickknack';
 import { TopBar } from './TopBar';
 
@@ -55,6 +56,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
   const { height: screenH } = useWindowDimensions();
+  const [area, setArea] = useState({ width: 0, height: 0 });
   const palette = PALETTES[design.palette];
   const onShelf = shelfBooks(books, shelf);
   const label = shelfLabel(shelf, library?.custom_shelf_name);
@@ -129,6 +131,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   return (
     <View style={{ flex: 1, backgroundColor: palette.wall }}>
       <TopBar />
+      <View style={{ flex: 1 }} onLayout={(e) => setArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.titleRow}>
           <View style={[styles.plaque, { backgroundColor: shade(palette.wallTrim, -0.1), borderColor: '#d8aa36' }]}>
@@ -180,6 +183,10 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           </Text>
         )}
       </ScrollView>
+
+      {/* The scroll lists exactly the books on this bookcase. */}
+      {!decorating && area.width > 0 && <BookScroll books={onShelf} title={label} design={design} width={area.width} height={area.height} />}
+      </View>
 
       {decorating && (
         <View style={[styles.tray, { backgroundColor: shade(palette.paper, -0.03), borderTopColor: palette.wallTrim }]}>
