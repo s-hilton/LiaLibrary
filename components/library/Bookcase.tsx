@@ -220,7 +220,7 @@ function Frame({ geo, wood, back, rowH }: { geo: Geometry; wood: Wood; back: str
       trim.push(<Path key="d" d={dome} fill={`url(#${id('dome')})`} stroke={wood.dark} strokeWidth={1.5} />);
       for (const f of [-0.3, 0, 0.3]) trim.push(<Path key={`r${f}`} d={`M${cx + fw * f} ${base} Q ${cx + fw * f * 0.6} ${base - dh * 0.6} ${cx} ${base - dh}`} stroke={wood.dark} strokeOpacity={0.45} fill="none" />);
       trim.push(<Line key="sp" x1={cx} y1={base - dh} x2={cx} y2={2} stroke={wood.dark} strokeWidth={2} />);
-      trim.push(<Circle key="sb" cx={cx} cy={6} r={4.5} fill="#c9a24a" />);
+      trim.push(<Circle key="sb" cx={cx} cy={6} r={4.5} fill="#d8aa36" />);
       trim.push(<Rect key="band" x={fx - 6} y={base - 4} width={fw + 12} height={8} rx={2} fill={wood.dark} />);
       break;
     }
@@ -372,7 +372,7 @@ function Drawers({ x, y, w, h, wood }: { x: number; y: number; w: number; h: num
         <G key={`${r}${c}`}>
           <Rect x={dx} y={dy} width={cw} height={rh} rx={2} fill={shade(wood.base, 0.06)} stroke={wood.dark} strokeWidth={1.5} />
           <Rect x={dx + cw / 2 - 12} y={dy + 4} width={24} height={8} rx={1} fill="#efe6cf" stroke="#b49b6a" strokeWidth={0.8} />
-          <Circle cx={dx + cw / 2} cy={dy + rh - 6} r={3} fill="#c9a24a" />
+          <Circle cx={dx + cw / 2} cy={dy + rh - 6} r={3} fill="#d8aa36" />
         </G>
       );
     }

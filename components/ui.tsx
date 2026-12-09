@@ -67,7 +67,7 @@ type ButtonProps = {
 };
 export function Button({ label, onPress, kind = 'primary', icon, disabled, busy, style }: ButtonProps) {
   const p = usePalette();
-  const bg = kind === 'primary' ? p.accent : kind === 'danger' ? '#a8322d' : kind === 'secondary' ? shade(p.paper, -0.08) : 'transparent';
+  const bg = kind === 'primary' ? p.accent : kind === 'danger' ? '#c8261f' : kind === 'secondary' ? shade(p.paper, -0.08) : 'transparent';
   const fg = kind === 'primary' || kind === 'danger' ? '#fff' : p.paperInk;
   return (
     <Pressable
@@ -184,5 +184,5 @@ const styles = StyleSheet.create({
   flames: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
   swatch: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: 'rgba(0,0,0,0.25)' },
-  error: { color: '#a8322d', marginVertical: 8 },
+  error: { color: '#c8261f', marginVertical: 8 },
 });

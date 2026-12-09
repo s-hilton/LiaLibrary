@@ -90,7 +90,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
       <TopBar />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.titleRow}>
-          <View style={[styles.plaque, { backgroundColor: shade(palette.wallTrim, -0.1), borderColor: '#c9a24a' }]}>
+          <View style={[styles.plaque, { backgroundColor: shade(palette.wallTrim, -0.1), borderColor: '#d8aa36' }]}>
             <Text style={[styles.plaqueText, { color: palette.ink }]}>{label}</Text>
             <Text style={[styles.plaqueCount, { color: palette.ink }]}>
               {onShelf.length} {onShelf.length === 1 ? 'book' : 'books'}
