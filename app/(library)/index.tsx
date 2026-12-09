@@ -26,7 +26,7 @@ export default function RoomScreen() {
       {size.width > 0 && <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} />}
       <TopBar showHome={false} />
 
-      <View style={[styles.plaque, { borderColor: '#c9a24a', backgroundColor: shade(p.wallTrim, -0.25) + 'e6' }]}>
+      <View style={[styles.plaque, { borderColor: '#d8aa36', backgroundColor: shade(p.wallTrim, -0.25) + 'e6' }]}>
         <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>{library?.name}</Text>
         <Text style={[styles.username, { color: p.ink }]}>@{library?.username}</Text>
       </View>

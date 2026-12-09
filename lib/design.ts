@@ -48,14 +48,14 @@ export type Design = {
 
 export type Wood = { name: string; base: string; dark: string; light: string };
 export const WOODS: Record<WoodId, Wood> = {
-  oak: { name: 'Oak', base: '#b5835a', dark: '#8a5f3c', light: '#d2a57c' },
-  walnut: { name: 'Walnut', base: '#5d4037', dark: '#3e2a23', light: '#7b5a4c' },
-  cherry: { name: 'Cherry', base: '#8e4a35', dark: '#663224', light: '#ad6a52' },
-  mahogany: { name: 'Mahogany', base: '#6b2b1f', dark: '#4a1c14', light: '#8c4434' },
-  ebony: { name: 'Ebony', base: '#2e2522', dark: '#1a1412', light: '#463935' },
-  birch: { name: 'Birch', base: '#dcc7a1', dark: '#b9a27a', light: '#efe0c2' },
-  maple: { name: 'Maple', base: '#c99c64', dark: '#a37844', light: '#e0bb88' },
-  whitewash: { name: 'Whitewash', base: '#e8e1d6', dark: '#c9bfb0', light: '#f7f3ec' },
+  oak: { name: 'Oak', base: '#c08550', dark: '#8f5a2c', light: '#e0a96e' },
+  walnut: { name: 'Walnut', base: '#64402a', dark: '#402616', light: '#8a5a3c' },
+  cherry: { name: 'Cherry', base: '#a04428', dark: '#702a18', light: '#c4633e' },
+  mahogany: { name: 'Mahogany', base: '#7c2616', dark: '#54180c', light: '#a43a24' },
+  ebony: { name: 'Ebony', base: '#2e211e', dark: '#181010', light: '#4c3530' },
+  birch: { name: 'Birch', base: '#e4c792', dark: '#c4a066', light: '#f6e2b8' },
+  maple: { name: 'Maple', base: '#d69a4e', dark: '#ac722e', light: '#eebc78' },
+  whitewash: { name: 'Whitewash', base: '#efe4d2', dark: '#d2bfa2', light: '#fcf6ec' },
 };
 
 export type Palette = {
@@ -72,39 +72,39 @@ export type Palette = {
 export const PALETTES: Record<PaletteId, Palette> = {
   hearth: {
     name: 'Hearth',
-    wall: '#e9d8bf', wallTrim: '#c7ab86', floor: '#7a5134', ink: '#3b2618',
-    paper: '#fbf4e8', paperInk: '#3b2618', accent: '#b5452f',
-    spines: ['#b5452f', '#d08a3c', '#6e7c4a', '#8a3b2b', '#e2b25c', '#4f6d7a', '#a8643c'],
+    wall: '#f2d2a2', wallTrim: '#d6995a', floor: '#82441f', ink: '#3a1c0c',
+    paper: '#fff4e0', paperInk: '#3a1c0c', accent: '#cc3a1e',
+    spines: ['#cc3a1e', '#ec8a24', '#6f8f2a', '#9e2616', '#f4b82e', '#24708e', '#c0582a'],
   },
   scholar: {
     name: 'Scholar',
-    wall: '#3a3128', wallTrim: '#5a4a3a', floor: '#2a1f17', ink: '#efe3cc',
-    paper: '#f3ead8', paperInk: '#2a1f17', accent: '#c19a49',
-    spines: ['#6b1f24', '#22412f', '#1f2c45', '#b08a3c', '#4a3324', '#7a6a4f', '#3c2a3f'],
+    wall: '#3e2a1f', wallTrim: '#6e4a2e', floor: '#2b190e', ink: '#f6e6c4',
+    paper: '#f7ebd0', paperInk: '#2b190e', accent: '#dca42c',
+    spines: ['#8e1824', '#155c38', '#1c3a74', '#cc9626', '#663818', '#7c2452', '#1f5e5c'],
   },
   moss: {
     name: 'Moss',
-    wall: '#cfd8c0', wallTrim: '#9aa883', floor: '#5b4a35', ink: '#26331f',
-    paper: '#f4f6ec', paperInk: '#26331f', accent: '#5f7d3a',
-    spines: ['#5f7d3a', '#a3b86c', '#2f4a2a', '#c9a64a', '#7b5a3a', '#8fb3a0', '#b86b4b'],
+    wall: '#c6deaa', wallTrim: '#86ad5a', floor: '#604222', ink: '#1c3414',
+    paper: '#f4f9e6', paperInk: '#1c3414', accent: '#4a8e22',
+    spines: ['#4a8e22', '#9cc83e', '#175e2c', '#e4b630', '#8e5826', '#3aa88a', '#d0562e'],
   },
   nocturne: {
     name: 'Nocturne',
-    wall: '#221b26', wallTrim: '#3b2d40', floor: '#151016', ink: '#eadcf0',
-    paper: '#efe6f0', paperInk: '#221b26', accent: '#a3263c',
-    spines: ['#a3263c', '#4b2a5c', '#1d1a24', '#6e2a3a', '#8c7aa1', '#2c3a4f', '#c4a7b8'],
+    wall: '#261530', wallTrim: '#4a2a5c', floor: '#140a18', ink: '#f2dcf8',
+    paper: '#f4e6f6', paperInk: '#261530', accent: '#cc1c4c',
+    spines: ['#cc1c4c', '#62288e', '#1e1432', '#901838', '#9e68d6', '#22407e', '#dc88b4'],
   },
   linen: {
     name: 'Linen',
-    wall: '#f1eee8', wallTrim: '#d8d2c6', floor: '#b8a58c', ink: '#2e2c28',
-    paper: '#ffffff', paperInk: '#2e2c28', accent: '#7c8a8f',
-    spines: ['#d9d3c7', '#9aa5a8', '#c2b29a', '#5d6466', '#e5ded0', '#a89c88', '#3f4547'],
+    wall: '#f5efe4', wallTrim: '#dfd0b8', floor: '#c4a27a', ink: '#2a2824',
+    paper: '#ffffff', paperInk: '#2a2824', accent: '#3f8494',
+    spines: ['#e6d6ba', '#7aa8b4', '#d4a676', '#355c68', '#f2e6ce', '#bc8a5a', '#2a3a40'],
   },
   confection: {
     name: 'Confection',
-    wall: '#f7e4ea', wallTrim: '#e7c3cf', floor: '#d1b49a', ink: '#4a2c3a',
-    paper: '#fff8fb', paperInk: '#4a2c3a', accent: '#d46a8c',
-    spines: ['#f2a7bd', '#b8d8e8', '#f6d68e', '#c7b5e6', '#a8dcc0', '#d46a8c', '#f3c3a1'],
+    wall: '#fcdbe8', wallTrim: '#f2acc6', floor: '#ddae88', ink: '#4c1c36',
+    paper: '#fff6fa', paperInk: '#4c1c36', accent: '#e4447c',
+    spines: ['#f888b0', '#84ccf4', '#ffd458', '#b690f4', '#74deae', '#e4447c', '#ffac74'],
   },
 };
 
@@ -127,23 +127,23 @@ export const DAGGER_STYLES: Record<DaggerStyleId, string> = {
 export const METALS: Record<MetalId, { name: string; base: string; light: string; dark: string; engrave: string }> = {
   steel: { name: 'Steel', base: '#aeb6bf', light: '#eef2f6', dark: '#5f6872', engrave: '#2f353c' },
   silver: { name: 'Silver', base: '#cfd3d8', light: '#ffffff', dark: '#8a9098', engrave: '#3a3f46' },
-  gold: { name: 'Gold', base: '#d4ad45', light: '#fbe7a1', dark: '#8a6a1c', engrave: '#4a3608' },
-  bronze: { name: 'Bronze', base: '#b4743a', light: '#e8b47a', dark: '#6b3f18', engrave: '#33190a' },
+  gold: { name: 'Gold', base: '#e2b432', light: '#ffeb9c', dark: '#946816', engrave: '#4a3608' },
+  bronze: { name: 'Bronze', base: '#c47834', light: '#f2b874', dark: '#743e14', engrave: '#33190a' },
   obsidian: { name: 'Obsidian', base: '#2c2a35', light: '#77758c', dark: '#0f0e14', engrave: '#e3c46a' },
 };
 export const GRIPS: Record<GripId, { name: string; color: string }> = {
-  leather: { name: 'Leather', color: '#6b4226' },
+  leather: { name: 'Leather', color: '#7c4420' },
   black: { name: 'Black', color: '#24211f' },
-  crimson: { name: 'Crimson', color: '#7a1f2b' },
+  crimson: { name: 'Crimson', color: '#921a2c' },
   bone: { name: 'Bone', color: '#e6dac0' },
-  emerald: { name: 'Emerald', color: '#1f5a3e' },
+  emerald: { name: 'Emerald', color: '#14724a' },
 };
 export const GEMS: Record<GemId, { name: string; color: string | null }> = {
   none: { name: 'None', color: null },
-  ruby: { name: 'Ruby', color: '#c0122f' },
-  emerald: { name: 'Emerald', color: '#18a058' },
-  sapphire: { name: 'Sapphire', color: '#1f4fc0' },
-  amethyst: { name: 'Amethyst', color: '#8b3fc0' },
+  ruby: { name: 'Ruby', color: '#e0123a' },
+  emerald: { name: 'Emerald', color: '#12bc62' },
+  sapphire: { name: 'Sapphire', color: '#2258e4' },
+  amethyst: { name: 'Amethyst', color: '#9c3ce4' },
 };
 export const BACKDROPS: Record<BackdropId, string> = {
   hearth: 'Hearth',
@@ -171,19 +171,19 @@ export const SPINE_STYLES: Record<SpineStyleId, string> = {
   leather: 'Leather',
 };
 export const HARDWARE: Record<HardwareId, { name: string; color: string }> = {
-  brass: { name: 'Brass', color: '#c9a24a' },
+  brass: { name: 'Brass', color: '#d8aa36' },
   iron: { name: 'Iron', color: '#3a3a3a' },
   silver: { name: 'Silver', color: '#c8c8cc' },
 };
 export const PAINTS: { name: string; color: string | null }[] = [
   { name: 'Natural', color: null },
-  { name: 'Sage', color: '#8a9a7b' },
-  { name: 'Navy', color: '#2c3a55' },
+  { name: 'Sage', color: '#7c9e5e' },
+  { name: 'Navy', color: '#203872' },
   { name: 'Black', color: '#1f1c1b' },
-  { name: 'Cream', color: '#efe6d2' },
-  { name: 'Oxblood', color: '#5e1f24' },
-  { name: 'Blush', color: '#e3b7c0' },
-  { name: 'Teal', color: '#2f6b6b' },
+  { name: 'Cream', color: '#f4e4bc' },
+  { name: 'Oxblood', color: '#741824' },
+  { name: 'Blush', color: '#f2a4bc' },
+  { name: 'Teal', color: '#16807c' },
 ];
 export const KNICKKNACKS: Record<KnickknackKind, string> = {
   candle: 'Candle',
@@ -219,7 +219,7 @@ export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<D
   },
   fairytale: {
     name: 'Fairytale', blurb: 'Whitewashed shelves and sugared pastels',
-    preset: { wood: 'whitewash', palette: 'confection', bookcaseStyle: 'arched', door: { style: 'arched', wood: 'whitewash', paint: '#e3b7c0', hardware: 'brass' }, podium: { style: 'lectern', wood: 'whitewash' }, spines: { style: 'banded' }, dagger: { style: 'ornate', metal: 'gold', grip: 'bone', gem: 'sapphire' }, backdrop: 'starry' },
+    preset: { wood: 'whitewash', palette: 'confection', bookcaseStyle: 'arched', door: { style: 'arched', wood: 'whitewash', paint: '#f2a4bc', hardware: 'brass' }, podium: { style: 'lectern', wood: 'whitewash' }, spines: { style: 'banded' }, dagger: { style: 'ornate', metal: 'gold', grip: 'bone', gem: 'sapphire' }, backdrop: 'starry' },
   },
 };
 

@@ -60,7 +60,7 @@ export function PodiumArt({ design, width }: { design: Design; width: number }) 
         <Rect x={0} y={0} width={w} height={h * 0.08} rx={3} fill={top} stroke={wood.dark} />
         <Rect x={w * 0.04} y={h * 0.08} width={w * 0.92} height={h * 0.12} fill={fill} />
         <Rect x={w * 0.42} y={h * 0.1} width={w * 0.16} height={h * 0.06} rx={2} fill={wood.dark} />
-        <Circle cx={cx} cy={h * 0.13} r={2.5} fill="#c9a24a" />
+        <Circle cx={cx} cy={h * 0.13} r={2.5} fill="#d8aa36" />
         {[0.1, 0.9].map((f) => (
           <Path key={f} d={`M${w * f - 6} ${h * 0.2} Q ${w * f + (f < 0.5 ? -10 : 10)} ${h * 0.6} ${w * f + (f < 0.5 ? -4 : 4)} ${h} L${w * f + (f < 0.5 ? 6 : -6)} ${h} Q ${w * f} ${h * 0.6} ${w * f + 6} ${h * 0.2} Z`} fill={fill} />
         ))}

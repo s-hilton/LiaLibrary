@@ -126,7 +126,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
               const tx = cx - rr + (i / 6) * rr * 2 + (layer * 13) % 20 - 10;
               const th = rr * (0.7 - layer * 0.12) * (0.8 + r() * 0.4);
               const base = cy + rr * (0.9 - layer * 0.08);
-              return <Path key={`${layer}-${i}`} d={`M${tx} ${base - th} L${tx + th * 0.32} ${base} L${tx - th * 0.32} ${base} Z`} fill={shade('#2f4a2a', -0.15 * layer + 0.1)} />;
+              return <Path key={`${layer}-${i}`} d={`M${tx} ${base - th} L${tx + th * 0.32} ${base} L${tx - th * 0.32} ${base} Z`} fill={shade('#245c26', -0.15 * layer + 0.1)} />;
             })
           )}
           {Array.from({ length: 14 }, (_, i) => (
@@ -142,12 +142,12 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
             const sx = side < 0 ? 0 : W;
             return (
               <G key={side}>
-                <Path d={`M${sx} 40 Q ${sx + side * -60} ${H * 0.25} ${sx + side * -24} ${H * 0.48}`} stroke="#3d6630" strokeWidth={3} fill="none" />
+                <Path d={`M${sx} 40 Q ${sx + side * -60} ${H * 0.25} ${sx + side * -24} ${H * 0.48}`} stroke="#2e7026" strokeWidth={3} fill="none" />
                 {Array.from({ length: 8 }, (_, i) => {
                   const t = (i + 1) / 9;
                   const lx = sx + side * -(60 * Math.sin(t * Math.PI) * 0.9 + 6);
                   const ly = 40 + t * (H * 0.44);
-                  return <Ellipse key={i} cx={lx + (i % 2 ? 8 : -8)} cy={ly} rx={8} ry={4} fill={i % 2 ? '#5f8a3e' : '#4f7a3a'} rotation={i % 2 ? 30 : -30} origin={`${lx}, ${ly}`} />;
+                  return <Ellipse key={i} cx={lx + (i % 2 ? 8 : -8)} cy={ly} rx={8} ry={4} fill={i % 2 ? '#5aaa34' : '#43902a'} rotation={i % 2 ? 30 : -30} origin={`${lx}, ${ly}`} />;
                 })}
               </G>
             );
@@ -159,7 +159,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
     case 'rose_window': {
       const rr = Math.min(fw * 0.42, (featureBottom - featureTop) * 0.34);
       const cy = featureTop + rr + 30;
-      const jewels = ['#a3263c', '#2c4f9e', '#6b2a8c', '#c9a24a', '#1f7a5a', '#b5452f', '#2c4f9e', '#8c2a6e'];
+      const jewels = ['#d0143e', '#2258d0', '#7c26b4', '#e6b02c', '#109870', '#e0502a', '#2258d0', '#b8268c'];
       const petals = Array.from({ length: 12 }, (_, i) => {
         const a0 = (i / 12) * Math.PI * 2;
         const a1 = ((i + 1) / 12) * Math.PI * 2;
@@ -199,8 +199,8 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       feature = (
         <G>
           <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('day')})`} />
-          <Path d={`M${x} ${y + h * 0.72} Q ${x + w * 0.25} ${y + h * 0.55} ${x + w * 0.5} ${y + h * 0.7} T ${x + w} ${y + h * 0.62} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#b9c8b0" />
-          <Path d={`M${x} ${y + h * 0.82} Q ${x + w * 0.3} ${y + h * 0.7} ${x + w * 0.6} ${y + h * 0.84} T ${x + w} ${y + h * 0.78} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#94a88c" />
+          <Path d={`M${x} ${y + h * 0.72} Q ${x + w * 0.25} ${y + h * 0.55} ${x + w * 0.5} ${y + h * 0.7} T ${x + w} ${y + h * 0.62} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#a4d090" />
+          <Path d={`M${x} ${y + h * 0.82} Q ${x + w * 0.3} ${y + h * 0.7} ${x + w * 0.6} ${y + h * 0.84} T ${x + w} ${y + h * 0.78} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#78b066" />
           <Circle cx={x + w * 0.8} cy={y + h * 0.25} r={h * 0.08} fill="#fff7dc" opacity={0.9} />
           {[1 / 3, 2 / 3].map((f) => (
             <Rect key={f} x={x + w * f - 3} y={y} width={6} height={h} fill="#e9e6df" />
@@ -235,11 +235,11 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
           <Stop offset="1" stopColor={p.floor} />
         </LinearGradient>
         <LinearGradient id={id('sky')} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={design.backdrop === 'forest' ? '#2a3d5c' : '#1a1f3d'} />
-          <Stop offset="1" stopColor={design.backdrop === 'forest' ? '#c97b5a' : design.backdrop === 'starry' ? '#5a4a8c' : '#3b4f7a'} />
+          <Stop offset="0" stopColor={design.backdrop === 'forest' ? '#22467e' : '#1a1e52'} />
+          <Stop offset="1" stopColor={design.backdrop === 'forest' ? '#ee8656' : design.backdrop === 'starry' ? '#6c46b4' : '#3658a0'} />
         </LinearGradient>
         <LinearGradient id={id('day')} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#bcd6e8" />
+          <Stop offset="0" stopColor="#9ed2f4" />
           <Stop offset="1" stopColor="#eef3f4" />
         </LinearGradient>
         <RadialGradient id={id('fire')} cx="50%" cy="80%" r="60%">
