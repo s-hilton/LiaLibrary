@@ -12,7 +12,7 @@ export function spineMetrics(book: Pick<Book, 'id' | 'title'>, palette: Palette,
   return {
     width: 24 + (h % 14) + Math.min(10, Math.floor(book.title.length / 6)),
     height: Math.round(shelfHeight * (0.78 + ((h >>> 4) % 18) / 100)),
-    color: mute(palette.spines[(h >>> 9) % palette.spines.length]),
+    color: mute(palette.spines[(h >>> 9) % palette.spines.length], -0.12),
   };
 }
 
@@ -53,12 +53,12 @@ export function Spine({ book, palette, spineStyle, shelfHeight, onPress }: Props
         <Defs>
           {/* a rounded spine: shadowed edges, a soft highlight a third of the way across */}
           <LinearGradient id={`${gid}c`} x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={shade(color, -0.45)} />
-            <Stop offset="0.1" stopColor={shade(color, -0.12)} />
-            <Stop offset="0.32" stopColor={shade(color, leather ? 0.2 : 0.13)} />
+            <Stop offset="0" stopColor={shade(color, -0.32)} />
+            <Stop offset="0.1" stopColor={shade(color, -0.04)} />
+            <Stop offset="0.32" stopColor={shade(color, leather ? 0.24 : 0.18)} />
             <Stop offset="0.55" stopColor={color} />
-            <Stop offset="0.88" stopColor={shade(color, -0.28)} />
-            <Stop offset="1" stopColor={shade(color, -0.55)} />
+            <Stop offset="0.88" stopColor={shade(color, -0.18)} />
+            <Stop offset="1" stopColor={shade(color, -0.4)} />
           </LinearGradient>
           <LinearGradient id={`${gid}v`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor="#000" stopOpacity={0.28} />

@@ -101,8 +101,8 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
   const u = (n: string) => `url(#${id(n)})`;
   const p = PALETTES[design.palette];
   const woodRaw = WOODS[design.wood];
-  const wood = { base: mute(woodRaw.base, 0.25), dark: mute(woodRaw.dark, 0.25), light: mute(woodRaw.light, 0.25) };
-  const accent = mute(p.accent, 0.35);
+  const wood = { base: mute(woodRaw.base, 0.05), dark: mute(woodRaw.dark, 0.05), light: mute(woodRaw.light, 0.05) };
+  const accent = mute(p.accent, -0.05);
   const cx = W / 2;
   const wainTop = floorY - Math.min(100, H * 0.12);
   const top = Math.max(86, H * 0.1);
@@ -267,7 +267,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       const cy = top + rr + 26;
       const archW = rr * 2 + 70;
       const ax = cx - archW / 2;
-      const glass = ['#7a2b35', '#2e4a7d', '#5a3470', '#9c7f3e', '#2f6a55', '#8a4a30'].map((g) => mute(g, 0.3));
+      const glass = ['#7a2b35', '#2e4a7d', '#5a3470', '#9c7f3e', '#2f6a55', '#8a4a30'].map((g) => mute(g, -0.1));
       const petals = Array.from({ length: 12 }, (_, i) => {
         const a0 = (i / 12) * Math.PI * 2;
         const a1 = ((i + 1) / 12) * Math.PI * 2;
@@ -411,7 +411,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
   const rwTop = Math.min(W * 0.62, 400);
   const rwBot = Math.min(W * 0.96, 560);
   const trap = (inset: number) => `M${cx - rwTop / 2 + inset} ${ry0 + inset * 0.5} L${cx + rwTop / 2 - inset} ${ry0 + inset * 0.5} L${cx + rwBot / 2 - inset * 1.3} ${ry1 - inset * 0.6} L${cx - rwBot / 2 + inset * 1.3} ${ry1 - inset * 0.6} Z`;
-  const rug = mute(shade(p.accent, -0.25), 0.4);
+  const rug = mute(shade(p.accent, -0.15), 0.05);
 
   return (
     <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -424,18 +424,18 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
           <Path d={pane || 'M0 0'} />
         </ClipPath>
         <LinearGradient id={id('wall')} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={shade(p.wall, -0.45)} />
-          <Stop offset="0.6" stopColor={shade(p.wall, -0.1)} />
-          <Stop offset="1" stopColor={shade(p.wall, -0.2)} />
+          <Stop offset="0" stopColor={shade(p.wall, -0.22)} />
+          <Stop offset="0.6" stopColor={shade(p.wall, 0.04)} />
+          <Stop offset="1" stopColor={shade(p.wall, -0.06)} />
         </LinearGradient>
         <RadialGradient id={id('wallLight')} cx="50%" cy="45%" r="55%">
-          <Stop offset="0" stopColor={lightColor} stopOpacity={night ? 0.18 : 0.3} />
+          <Stop offset="0" stopColor={lightColor} stopOpacity={night ? 0.26 : 0.36} />
           <Stop offset="1" stopColor={lightColor} stopOpacity={0} />
         </RadialGradient>
         <LinearGradient id={id('floorShade')} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#000" stopOpacity={0.55} />
-          <Stop offset="0.3" stopColor="#000" stopOpacity={0.15} />
-          <Stop offset="1" stopColor="#000" stopOpacity={0.45} />
+          <Stop offset="0" stopColor="#000" stopOpacity={0.35} />
+          <Stop offset="0.3" stopColor="#000" stopOpacity={0.05} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0.25} />
         </LinearGradient>
         <LinearGradient id={id('sky')} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor="#070a18" />
@@ -575,18 +575,18 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
           <Stop offset="1" stopColor={shade(rug, -0.25)} />
         </RadialGradient>
         <RadialGradient id={id('podiumLight')} cx="50%" cy="50%" r="50%">
-          <Stop offset="0" stopColor="#ffe6b0" stopOpacity={0.22} />
+          <Stop offset="0" stopColor="#ffe6b0" stopOpacity={0.3} />
           <Stop offset="1" stopColor="#ffe6b0" stopOpacity={0} />
         </RadialGradient>
         <RadialGradient id={id('vignette')} cx="50%" cy="50%" r="72%">
-          <Stop offset="0.45" stopColor="#000" stopOpacity={0} />
-          <Stop offset="1" stopColor="#000" stopOpacity={0.7} />
+          <Stop offset="0.55" stopColor="#000" stopOpacity={0} />
+          <Stop offset="1" stopColor="#000" stopOpacity={0.38} />
         </RadialGradient>
       </Defs>
 
       {/* plastered wall, lit by the room's light source */}
       <Rect x={0} y={0} width={W} height={floorY} fill={u('wall')} />
-      <Rect x={0} y={0} width={W} height={floorY} fill={u('plasterTex')} opacity={0.45} />
+      <Rect x={0} y={0} width={W} height={floorY} fill={u('plasterTex')} opacity={0.3} />
       <Rect x={0} y={0} width={W} height={floorY} fill={u('wallLight')} />
       {/* picture rail */}
       <Rect x={0} y={top - 40} width={W} height={5} fill={shade(wood.base, -0.1)} />
@@ -622,7 +622,7 @@ export function Backdrop({ design, width: W, height: H, floorY }: { design: Desi
       {/* rug, with a soft shadow, border, field, medallion and woven texture */}
       <Path d={trap(-4)} fill="#000" opacity={0.35} />
       <Path d={trap(0)} fill={shade(rug, -0.3)} />
-      <Path d={trap(8)} fill={mute(shade(p.accent, 0.25), 0.5)} opacity={0.55} />
+      <Path d={trap(8)} fill={shade(p.accent, 0.25)} opacity={0.55} />
       <Path d={trap(13)} fill={u('rugField')} />
       <Ellipse cx={cx} cy={(ry0 + ry1) / 2} rx={rwTop * 0.28} ry={(ry1 - ry0) * 0.26} fill={shade(rug, -0.35)} opacity={0.5} />
       <Ellipse cx={cx} cy={(ry0 + ry1) / 2} rx={rwTop * 0.16} ry={(ry1 - ry0) * 0.14} fill={mute(shade(p.accent, 0.2), 0.5)} opacity={0.4} />

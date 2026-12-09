@@ -10,7 +10,7 @@ import type { Book } from '@/lib/types';
 export function BookCover({ book, width, palette }: { book: Pick<Book, 'id' | 'title' | 'author' | 'cover_url'>; width: number; palette: Palette }) {
   const height = width * 1.5;
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const color = mute(palette.spines[hashString(book.id + book.title) % palette.spines.length]);
+  const color = mute(palette.spines[hashString(book.id + book.title) % palette.spines.length], -0.12);
   const ink = isDark(color) ? '#f6efe2' : '#2a211b';
   const small = width < 80;
   if (book.cover_url) {

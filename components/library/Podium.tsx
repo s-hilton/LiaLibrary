@@ -12,7 +12,7 @@ export function PodiumArt({ design, width }: { design: Design; width: number }) 
   const id = (n: string) => `${n}${uid}`;
   const u = (n: string) => `url(#${id(n)})`;
   const raw = WOODS[design.podium.wood];
-  const wood = { base: mute(raw.base, 0.2), dark: mute(raw.dark, 0.2), light: mute(raw.light, 0.2) };
+  const wood = { base: mute(raw.base, 0.05), dark: mute(raw.dark, 0.05), light: mute(raw.light, 0.05) };
   const w = width;
   const h = podiumHeight(design, width);
   const cx = w / 2;

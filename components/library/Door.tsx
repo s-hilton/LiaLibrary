@@ -29,7 +29,7 @@ function Leaf({ design, w, h, side }: { design: Design; w: number; h: number; si
   const id = (n: string) => `${n}${uid}`;
   const u = (n: string) => `url(#${id(n)})`;
   const wood = WOODS[design.door.wood];
-  const base = mute(design.door.paint ?? wood.base, design.door.paint ? 0.15 : 0.2);
+  const base = mute(design.door.paint ?? wood.base, design.door.paint ? 0 : 0.05);
   const metal = HARDWARE[design.door.hardware].color;
   const top = design.door.style === 'panel' ? h * 0.08 : design.door.style === 'double' ? w * 0.45 : w * 0.62;
   const panelH = (h - top - h * 0.12) / 2;
@@ -152,10 +152,10 @@ export function DoorIntro({ design, onDone }: { design: Design; onDone: () => vo
         <Svg width={doorW + 28} height={doorH + 14} style={StyleSheet.absoluteFill}>
           <Defs>
             <LinearGradient id="doorCasing" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor={shade(mute(WOODS[design.door.wood].dark, 0.2), -0.35)} />
-              <Stop offset="0.04" stopColor={mute(WOODS[design.door.wood].base, 0.2)} />
-              <Stop offset="0.96" stopColor={shade(mute(WOODS[design.door.wood].dark, 0.2), -0.1)} />
-              <Stop offset="1" stopColor={shade(mute(WOODS[design.door.wood].dark, 0.2), -0.45)} />
+              <Stop offset="0" stopColor={shade(mute(WOODS[design.door.wood].dark, 0.05), -0.35)} />
+              <Stop offset="0.04" stopColor={mute(WOODS[design.door.wood].base, 0.05)} />
+              <Stop offset="0.96" stopColor={shade(mute(WOODS[design.door.wood].dark, 0.05), -0.1)} />
+              <Stop offset="1" stopColor={shade(mute(WOODS[design.door.wood].dark, 0.05), -0.45)} />
             </LinearGradient>
           </Defs>
           <Path d={outline(design.door.style, doorW + 28, doorH + 14)} fill="url(#doorCasing)" />

@@ -221,8 +221,8 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, p
                   <Svg pointerEvents="none" width={box.w} height={rowHeight} style={StyleSheet.absoluteFill}>
                     <Defs>
                       <LinearGradient id={`ao${r}${aoId}`} x1="0" y1="0" x2="0" y2="1">
-                        <Stop offset="0" stopColor="#000" stopOpacity={0.45} />
-                        <Stop offset="0.3" stopColor="#000" stopOpacity={0.08} />
+                        <Stop offset="0" stopColor="#000" stopOpacity={0.3} />
+                        <Stop offset="0.3" stopColor="#000" stopOpacity={0.04} />
                         <Stop offset="0.85" stopColor="#000" stopOpacity={0} />
                         <Stop offset="1" stopColor="#000" stopOpacity={0.18} />
                       </LinearGradient>
@@ -266,7 +266,7 @@ function Frame({ geo, wood: raw, back, rowH }: { geo: Geometry; wood: Wood; back
   const id = (n: string) => `${n}${uid}`;
   const u = (n: string) => `url(#${id(n)})`;
   // Real timber is less saturated than a swatch.
-  const wood = { base: mute(raw.base, 0.2), dark: mute(raw.dark, 0.2), light: mute(raw.light, 0.2) };
+  const wood = { base: mute(raw.base, 0.05), dark: mute(raw.dark, 0.05), light: mute(raw.light, 0.05) };
   const { style, width, height, frameX: fx, frameW: fw, post, top, bodyBottom, rows } = geo;
   const cx = fx + fw / 2;
   const ix = fx + post;
@@ -411,13 +411,13 @@ function Frame({ geo, wood: raw, back, rowH }: { geo: Geometry; wood: Wood; back
           <Stop offset="1" stopColor={shade(wood.dark, -0.25)} />
         </LinearGradient>
         <LinearGradient id={id('back')} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={shade(back, -0.45)} />
-          <Stop offset="0.5" stopColor={shade(back, -0.12)} />
-          <Stop offset="1" stopColor={shade(back, -0.05)} />
+          <Stop offset="0" stopColor={shade(back, -0.28)} />
+          <Stop offset="0.5" stopColor={shade(back, 0.02)} />
+          <Stop offset="1" stopColor={shade(back, 0.08)} />
         </LinearGradient>
         <LinearGradient id={id('fall')} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#000" stopOpacity={0.7} />
-          <Stop offset="0.35" stopColor="#000" stopOpacity={0.25} />
+          <Stop offset="0" stopColor="#000" stopOpacity={0.5} />
+          <Stop offset="0.35" stopColor="#000" stopOpacity={0.15} />
           <Stop offset="1" stopColor="#000" stopOpacity={0} />
         </LinearGradient>
         <LinearGradient id={id('drop')} x1="0" y1="0" x2="0" y2="1">

@@ -80,8 +80,8 @@ export const PALETTES: Record<PaletteId, Palette> = {
   scholar: {
     name: 'Scholar',
     wall: '#3a3128', wallTrim: '#5a4a3a', floor: '#2a1f17', ink: '#efe3cc',
-    paper: '#f3ead8', paperInk: '#2a1f17', accent: '#c19a49',
-    spines: ['#6b1f24', '#22412f', '#1f2c45', '#b08a3c', '#4a3324', '#7a6a4f', '#3c2a3f'],
+    paper: '#f3ead8', paperInk: '#2a1f17', accent: '#d1a54c',
+    spines: ['#9a2c33', '#2f6446', '#2d4677', '#c99a3e', '#74492f', '#a3864f', '#603d6b'],
   },
   moss: {
     name: 'Moss',
@@ -93,13 +93,13 @@ export const PALETTES: Record<PaletteId, Palette> = {
     name: 'Nocturne',
     wall: '#221b26', wallTrim: '#3b2d40', floor: '#151016', ink: '#eadcf0',
     paper: '#efe6f0', paperInk: '#221b26', accent: '#a3263c',
-    spines: ['#a3263c', '#4b2a5c', '#1d1a24', '#6e2a3a', '#8c7aa1', '#2c3a4f', '#c4a7b8'],
+    spines: ['#c22f4a', '#6c3a88', '#353150', '#962f4e', '#a68ccc', '#36547e', '#d9a9c2'],
   },
   linen: {
     name: 'Linen',
     wall: '#f1eee8', wallTrim: '#d8d2c6', floor: '#b8a58c', ink: '#2e2c28',
-    paper: '#ffffff', paperInk: '#2e2c28', accent: '#7c8a8f',
-    spines: ['#d9d3c7', '#9aa5a8', '#c2b29a', '#5d6466', '#e5ded0', '#a89c88', '#3f4547'],
+    paper: '#ffffff', paperInk: '#2e2c28', accent: '#6f93a0',
+    spines: ['#e2d6c2', '#8fb0bd', '#d4b48a', '#5f7f88', '#ece2cf', '#c08c6a', '#4b5d66'],
   },
   confection: {
     name: 'Confection',
@@ -272,7 +272,7 @@ export function shade(hex: string, amount: number) {
 
 /**
  * Pull a colour towards a warm grey: real cloth and leather are never fully saturated.
- * amount 0 = unchanged, 1 = all grey.
+ * amount 0 = unchanged, 1 = all grey; a negative amount makes the colour richer instead.
  */
 export function mute(hex: string, amount = 0.18) {
   const n = parseInt(hex.slice(1), 16);
