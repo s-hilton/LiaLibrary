@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { PALETTES } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { LibraryProvider, useLibrary } from '@/lib/library';
+import { MotionProvider, useMotion } from '@/lib/motion';
 import { supabase } from '@/lib/supabase';
 
 export { ErrorBoundary } from 'expo-router';
@@ -33,7 +34,9 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <LibraryProvider>
-        <RootNavigator />
+        <MotionProvider>
+          <RootNavigator />
+        </MotionProvider>
       </LibraryProvider>
     </AuthProvider>
   );
@@ -45,6 +48,7 @@ function RootNavigator() {
   // The door swings open once per launch (and right after finishing setup).
   const [doorOpened, setDoorOpened] = useState(false);
   const onDoorDone = useCallback(() => setDoorOpened(true), []);
+  const { enter } = useMotion();
   const palette = PALETTES[design.palette];
 
   if (authLoading || (session && isLoading && !library)) {
@@ -94,7 +98,7 @@ function RootNavigator() {
           <Stack.Screen name="customize/bookcase" options={{ title: 'Bookcase' }} />
         </Stack.Protected>
       </Stack>
-      {session && library && !doorOpened && <DoorIntro design={design} onDone={onDoorDone} />}
+      {session && library && !doorOpened && <DoorIntro design={design} onDone={onDoorDone} onThrough={enter} />}
     </ThemeProvider>
   );
 }
