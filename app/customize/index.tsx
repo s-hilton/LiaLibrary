@@ -107,7 +107,7 @@ export default function CustomizeScreen() {
       </Section>
 
       <Section title="Bookcase shape (all bookcases)">
-        <BookcaseStylePicker value={design.bookcaseStyle} onChange={(v) => change((d) => ({ ...d, bookcaseStyle: v }))} />
+        <BookcaseStylePicker design={design} value={design.bookcaseStyle} onChange={(v) => change((d) => ({ ...d, bookcaseStyle: v }))} />
       </Section>
 
       <Section title="Each bookcase">

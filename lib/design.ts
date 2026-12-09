@@ -2,19 +2,26 @@
 // the effective style of each piece (room-wide defaults + per-bookcase overrides).
 import type { ShelfKey } from './types';
 
-export type WoodId = 'oak' | 'walnut' | 'cherry' | 'mahogany' | 'ebony' | 'birch' | 'maple' | 'whitewash';
-export type PaletteId = 'hearth' | 'scholar' | 'moss' | 'nocturne' | 'linen' | 'confection';
-export type BookcaseStyleId = 'classic' | 'arched' | 'gothic' | 'tower' | 'round' | 'stepped' | 'apothecary' | 'floating';
+export type WoodId = 'oak' | 'walnut' | 'cherry' | 'mahogany' | 'ebony' | 'birch' | 'maple' | 'whitewash' | 'rosewood' | 'driftwood';
+export type PaletteId =
+  | 'hearth' | 'scholar' | 'moss' | 'nocturne' | 'linen' | 'confection'
+  | 'tide' | 'cauldron' | 'regency' | 'blossom' | 'celestial' | 'harvest' | 'velvet' | 'meadow' | 'lagoon' | 'deco';
+export type BookcaseStyleId =
+  | 'classic' | 'arched' | 'gothic' | 'tower' | 'round' | 'stepped' | 'apothecary' | 'floating'
+  | 'cathedral' | 'coffin' | 'keyhole' | 'sweetheart' | 'ogee' | 'rococo' | 'tree' | 'mushroom' | 'castle' | 'cottage'
+  | 'revival' | 'cloister' | 'lancet' | 'victorian';
 export type DoorStyleId = 'panel' | 'arched' | 'double' | 'gothic';
 export type PodiumStyleId = 'lectern' | 'pedestal' | 'stand';
 export type SpineStyleId = 'plain' | 'banded' | 'gilded' | 'leather';
 export type HardwareId = 'brass' | 'iron' | 'silver';
-export type VibeId = 'cozy_cottage' | 'dark_academia' | 'enchanted_forest' | 'gothic_romance' | 'modern_minimal' | 'fairytale';
+export type VibeId =
+  | 'cozy_cottage' | 'dark_academia' | 'enchanted_forest' | 'gothic_romance' | 'modern_minimal' | 'fairytale'
+  | 'seaside' | 'hedge_witch' | 'regency' | 'cherry_blossom' | 'celestial' | 'autumn_harvest' | 'vampire' | 'fae_garden' | 'mermaid' | 'art_deco';
 export type DaggerStyleId = 'classic' | 'ornate' | 'kris' | 'stiletto';
 export type MetalId = 'steel' | 'silver' | 'gold' | 'bronze' | 'obsidian';
 export type GripId = 'leather' | 'black' | 'crimson' | 'bone' | 'emerald';
 export type GemId = 'none' | 'ruby' | 'emerald' | 'sapphire' | 'amethyst';
-export type BackdropId = 'hearth' | 'arched_window' | 'forest' | 'rose_window' | 'gallery' | 'starry';
+export type BackdropId = 'hearth' | 'arched_window' | 'forest' | 'rose_window' | 'gallery' | 'starry' | 'seaside' | 'harvest_moon' | 'chandelier' | 'blossom' | 'sunburst';
 export type KnickknackKind = 'candle' | 'plant' | 'bookend' | 'lantern' | 'teacup' | 'crystal' | 'skull' | 'hourglass';
 
 export type BookcaseDesign = {
@@ -56,6 +63,8 @@ export const WOODS: Record<WoodId, Wood> = {
   birch: { name: 'Birch', base: '#e4c792', dark: '#c4a066', light: '#f6e2b8' },
   maple: { name: 'Maple', base: '#d69a4e', dark: '#ac722e', light: '#eebc78' },
   whitewash: { name: 'Whitewash', base: '#efe4d2', dark: '#d2bfa2', light: '#fcf6ec' },
+  rosewood: { name: 'Rosewood', base: '#8e3a36', dark: '#602220', light: '#b85c52' },
+  driftwood: { name: 'Driftwood', base: '#bcae98', dark: '#8e806c', light: '#dcd2c0' },
 };
 
 export type Palette = {
@@ -106,6 +115,66 @@ export const PALETTES: Record<PaletteId, Palette> = {
     paper: '#fff6fa', paperInk: '#4c1c36', accent: '#e4447c',
     spines: ['#f888b0', '#84ccf4', '#ffd458', '#b690f4', '#74deae', '#e4447c', '#ffac74'],
   },
+  tide: {
+    name: 'Tide',
+    wall: '#cde8ee', wallTrim: '#7ab6c8', floor: '#b8926c', ink: '#103a4a',
+    paper: '#f6fbfc', paperInk: '#103a4a', accent: '#e0603e',
+    spines: ['#1f6f8b', '#e0603e', '#f2c14e', '#22a094', '#0f3d5e', '#f08a6c', '#86c6d8'],
+  },
+  cauldron: {
+    name: 'Cauldron',
+    wall: '#2c2038', wallTrim: '#4a3654', floor: '#1e1610', ink: '#f0e0c0',
+    paper: '#f2e8d6', paperInk: '#2c2038', accent: '#de8226',
+    spines: ['#5e2872', '#3c6e2c', '#de8226', '#7c1c3a', '#2a4a60', '#b8a034', '#8c4826'],
+  },
+  regency: {
+    name: 'Regency',
+    wall: '#1c4a3a', wallTrim: '#2c6a54', floor: '#3a2416', ink: '#f8e8c4',
+    paper: '#fcf4e2', paperInk: '#1c2a22', accent: '#dcaa2c',
+    spines: ['#821a2c', '#1a4a90', '#dcaa2c', '#0c5c44', '#5c2872', '#ecdab0', '#b44a26'],
+  },
+  blossom: {
+    name: 'Blossom',
+    wall: '#f9d8e2', wallTrim: '#e8a0b6', floor: '#a8725a', ink: '#4a1c34',
+    paper: '#fff7f9', paperInk: '#4a1c34', accent: '#c82c6a',
+    spines: ['#f48cb0', '#c82c6a', '#76b064', '#f8d4e0', '#904488', '#ecb044', '#4e8a78'],
+  },
+  celestial: {
+    name: 'Celestial',
+    wall: '#161e4c', wallTrim: '#283472', floor: '#0e1230', ink: '#f4e6c0',
+    paper: '#f2f0fc', paperInk: '#161e4c', accent: '#e6b434',
+    spines: ['#2a3a90', '#e6b434', '#8a66da', '#1a1a3c', '#cab8f4', '#3878cc', '#b4286c'],
+  },
+  harvest: {
+    name: 'Harvest',
+    wall: '#f2c47e', wallTrim: '#c8762e', floor: '#6c3a18', ink: '#3a1806',
+    paper: '#fff2d8', paperInk: '#3a1806', accent: '#cc4416',
+    spines: ['#dc6418', '#8c1a24', '#e6aa26', '#3a5c22', '#ac4e18', '#5c2812', '#cc8a34'],
+  },
+  velvet: {
+    name: 'Velvet',
+    wall: '#4c0c18', wallTrim: '#721424', floor: '#140808', ink: '#f8dcc8',
+    paper: '#f9ece4', paperInk: '#2a0810', accent: '#d8a628',
+    spines: ['#a00c26', '#1a0e12', '#d8a628', '#4c082c', '#721424', '#2a2a34', '#c8344a'],
+  },
+  meadow: {
+    name: 'Meadow',
+    wall: '#e6dcf6', wallTrim: '#b8a2e4', floor: '#8c6a46', ink: '#2c2248',
+    paper: '#fbf9ff', paperInk: '#2c2248', accent: '#7a50cc',
+    spines: ['#b496ec', '#84d8ae', '#f8dc70', '#f4a2c8', '#7a50cc', '#64aedc', '#a4d86a'],
+  },
+  lagoon: {
+    name: 'Lagoon',
+    wall: '#0e5a66', wallTrim: '#1a7c86', floor: '#083a42', ink: '#e4fcf6',
+    paper: '#eefbfa', paperInk: '#083a42', accent: '#e464a8',
+    spines: ['#20b2a8', '#8c46cc', '#e464a8', '#f2d274', '#0e3a6c', '#74dad0', '#c8a4f4'],
+  },
+  deco: {
+    name: 'Deco',
+    wall: '#15171c', wallTrim: '#2c2e34', floor: '#0a0a0c', ink: '#f2dc9c',
+    paper: '#f8f2e2', paperInk: '#15171c', accent: '#d8aa36',
+    spines: ['#0c5c44', '#d8aa36', '#1c1c1e', '#821a2c', '#ece2c6', '#1a3a6e', '#5c4a36'],
+  },
 };
 
 export const BOOKCASE_STYLES: Record<BookcaseStyleId, string> = {
@@ -117,7 +186,29 @@ export const BOOKCASE_STYLES: Record<BookcaseStyleId, string> = {
   stepped: 'Tiered',
   apothecary: 'Apothecary',
   floating: 'Floating shelves',
+  cathedral: 'Cathedral',
+  coffin: 'Coffin',
+  keyhole: 'Keyhole',
+  sweetheart: 'Sweetheart',
+  ogee: 'Onion arch',
+  rococo: 'Rococo scroll',
+  tree: 'Hollow tree',
+  mushroom: 'Toadstool',
+  castle: 'Castle',
+  cottage: 'Cottage',
+  revival: 'Gothic Revival',
+  cloister: 'Cloister',
+  lancet: 'Lancet',
+  victorian: 'Victorian crest',
 };
+/** Shapes grouped by mood, for the shape picker. */
+export const BOOKCASE_GROUPS: { name: string; styles: BookcaseStyleId[] }[] = [
+  { name: 'Gothic', styles: ['gothic', 'revival', 'lancet', 'cloister', 'victorian', 'cathedral', 'coffin', 'keyhole'] },
+  { name: 'Romantic', styles: ['sweetheart', 'ogee', 'rococo', 'arched'] },
+  { name: 'Enchanted', styles: ['tree', 'mushroom', 'tower', 'round'] },
+  { name: 'Fairytale & cozy', styles: ['castle', 'cottage', 'apothecary'] },
+  { name: 'Timeless', styles: ['classic', 'stepped', 'floating'] },
+];
 export const DAGGER_STYLES: Record<DaggerStyleId, string> = {
   classic: 'Classic',
   ornate: 'Ornate',
@@ -152,6 +243,11 @@ export const BACKDROPS: Record<BackdropId, string> = {
   rose_window: 'Rose window',
   gallery: 'Gallery window',
   starry: 'Starry tower',
+  seaside: 'Seaside window',
+  harvest_moon: 'Harvest moon',
+  chandelier: 'Chandelier hall',
+  blossom: 'Blossom window',
+  sunburst: 'Gilded sunburst',
 };
 export const DOOR_STYLES: Record<DoorStyleId, string> = {
   panel: 'Panelled',
@@ -184,6 +280,12 @@ export const PAINTS: { name: string; color: string | null }[] = [
   { name: 'Oxblood', color: '#741824' },
   { name: 'Blush', color: '#f2a4bc' },
   { name: 'Teal', color: '#16807c' },
+  { name: 'Plum', color: '#5e2472' },
+  { name: 'Mustard', color: '#d8a22a' },
+  { name: 'Forest', color: '#1f5a34' },
+  { name: 'Coral', color: '#e8705a' },
+  { name: 'Lilac', color: '#b49aea' },
+  { name: 'Gold', color: '#d4a83a' },
 ];
 export const KNICKKNACKS: Record<KnickknackKind, string> = {
   candle: 'Candle',
@@ -220,6 +322,45 @@ export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<D
   fairytale: {
     name: 'Fairytale', blurb: 'Whitewashed shelves and sugared pastels',
     preset: { wood: 'whitewash', palette: 'confection', bookcaseStyle: 'arched', door: { style: 'arched', wood: 'whitewash', paint: '#f2a4bc', hardware: 'brass' }, podium: { style: 'lectern', wood: 'whitewash' }, spines: { style: 'banded' }, dagger: { style: 'ornate', metal: 'gold', grip: 'bone', gem: 'sapphire' }, backdrop: 'starry' },
+  },  seaside: {
+    name: 'Seaside Cottage', blurb: 'Driftwood, sea glass and coral',
+    preset: { wood: 'driftwood', palette: 'tide', bookcaseStyle: 'cottage', door: { style: 'panel', wood: 'driftwood', paint: '#16807c', hardware: 'silver' }, podium: { style: 'stand', wood: 'driftwood' }, spines: { style: 'banded' }, dagger: { style: 'stiletto', metal: 'silver', grip: 'bone', gem: 'sapphire' }, backdrop: 'seaside' },
+  },
+  hedge_witch: {
+    name: 'Hedge Witch', blurb: 'Drying herbs, amber candles, a harvest moon',
+    preset: { wood: 'walnut', palette: 'cauldron', bookcaseStyle: 'mushroom', door: { style: 'arched', wood: 'walnut', paint: null, hardware: 'iron' }, podium: { style: 'lectern', wood: 'walnut' }, spines: { style: 'leather' }, dagger: { style: 'kris', metal: 'bronze', grip: 'leather', gem: 'amethyst' }, backdrop: 'harvest_moon' },
+  },
+  regency: {
+    name: 'Regency Ballroom', blurb: 'Emerald damask, gilt and candlelight',
+    preset: { wood: 'mahogany', palette: 'regency', bookcaseStyle: 'rococo', door: { style: 'double', wood: 'mahogany', paint: null, hardware: 'brass' }, podium: { style: 'pedestal', wood: 'mahogany' }, spines: { style: 'gilded' }, dagger: { style: 'ornate', metal: 'gold', grip: 'emerald', gem: 'emerald' }, backdrop: 'chandelier' },
+  },
+  cherry_blossom: {
+    name: 'Cherry Blossom', blurb: 'Rosewood, petals and paper lanterns',
+    preset: { wood: 'rosewood', palette: 'blossom', bookcaseStyle: 'ogee', door: { style: 'arched', wood: 'rosewood', paint: null, hardware: 'brass' }, podium: { style: 'stand', wood: 'rosewood' }, spines: { style: 'plain' }, dagger: { style: 'stiletto', metal: 'gold', grip: 'crimson', gem: 'ruby' }, backdrop: 'blossom' },
+  },
+  celestial: {
+    name: 'Celestial', blurb: 'Midnight blue, gold stars and moonlight',
+    preset: { wood: 'ebony', palette: 'celestial', bookcaseStyle: 'keyhole', door: { style: 'arched', wood: 'ebony', paint: '#203872', hardware: 'brass' }, podium: { style: 'pedestal', wood: 'ebony' }, spines: { style: 'gilded' }, dagger: { style: 'ornate', metal: 'gold', grip: 'black', gem: 'sapphire' }, backdrop: 'starry' },
+  },
+  autumn_harvest: {
+    name: 'Autumn Harvest', blurb: 'Pumpkin, mustard and a crackling fire',
+    preset: { wood: 'maple', palette: 'harvest', bookcaseStyle: 'cottage', door: { style: 'panel', wood: 'maple', paint: null, hardware: 'iron' }, podium: { style: 'lectern', wood: 'maple' }, spines: { style: 'leather' }, dagger: { style: 'classic', metal: 'bronze', grip: 'leather', gem: 'none' }, backdrop: 'hearth' },
+  },
+  vampire: {
+    name: "Vampire's Parlor", blurb: 'Blood-red velvet, ebony and gold',
+    preset: { wood: 'ebony', palette: 'velvet', bookcaseStyle: 'coffin', door: { style: 'gothic', wood: 'ebony', paint: null, hardware: 'brass' }, podium: { style: 'pedestal', wood: 'ebony' }, spines: { style: 'gilded' }, dagger: { style: 'ornate', metal: 'gold', grip: 'crimson', gem: 'ruby' }, backdrop: 'chandelier' },
+  },
+  fae_garden: {
+    name: 'Fae Garden', blurb: 'Lilac, mint and a hollow tree',
+    preset: { wood: 'birch', palette: 'meadow', bookcaseStyle: 'tree', door: { style: 'arched', wood: 'birch', paint: '#b49aea', hardware: 'silver' }, podium: { style: 'stand', wood: 'birch' }, spines: { style: 'banded' }, dagger: { style: 'kris', metal: 'silver', grip: 'emerald', gem: 'amethyst' }, backdrop: 'forest' },
+  },
+  mermaid: {
+    name: 'Mermaid Lagoon', blurb: 'Deep teal, pearl and pink shells',
+    preset: { wood: 'whitewash', palette: 'lagoon', bookcaseStyle: 'sweetheart', door: { style: 'arched', wood: 'whitewash', paint: '#16807c', hardware: 'silver' }, podium: { style: 'stand', wood: 'whitewash' }, spines: { style: 'banded' }, dagger: { style: 'kris', metal: 'silver', grip: 'bone', gem: 'amethyst' }, backdrop: 'seaside' },
+  },
+  art_deco: {
+    name: 'Art Deco', blurb: 'Black lacquer, gold and emerald',
+    preset: { wood: 'ebony', palette: 'deco', bookcaseStyle: 'stepped', door: { style: 'double', wood: 'ebony', paint: null, hardware: 'brass' }, podium: { style: 'pedestal', wood: 'ebony' }, spines: { style: 'gilded' }, dagger: { style: 'stiletto', metal: 'gold', grip: 'black', gem: 'emerald' }, backdrop: 'sunburst' },
   },
 };
 

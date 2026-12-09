@@ -42,7 +42,7 @@ export default function BookcaseCustomizeScreen() {
       {!own.matchRoom && (
         <>
           <Section title="Shape & design">
-            <BookcaseStylePicker value={own.style} onChange={(v) => set({ style: v })} />
+            <BookcaseStylePicker design={design} wood={own.wood} value={own.style} onChange={(v) => set({ style: v })} />
           </Section>
           <Section title="Wood">
             <WoodPicker value={own.wood} onChange={(v) => set({ wood: v, paint: null })} />
