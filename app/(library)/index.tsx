@@ -84,7 +84,9 @@ export default function RoomScreen() {
       zoom={zoom}
       selected={selected}
       onSelect={setSelected}
-      onMove={(id, x, y) => save((d) => ({ ...d, roomItems: d.roomItems.map((it) => (it.id === id ? { ...it, x, y } : it)) }))}
+      onMove={(moves) =>
+        save((d) => ({ ...d, roomItems: d.roomItems.map((it) => { const m = moves.find((mv) => mv.id === it.id); return m ? { ...it, x: m.x, y: m.y } : it; }) }))
+      }
     />
   );
   const placed = <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, left: roomLeft, width: roomW }}>{items}</View>;
@@ -205,7 +207,7 @@ export default function RoomScreen() {
 
       {decorating ? (
         <View style={styles.trayWrap} onLayout={(e) => setTrayH(e.nativeEvent.layout.height)}>
-          <RoomDecorTray design={design} selected={selected} onSelect={setSelected} updateDesign={save} floorFraction={floorOnScreen} visibleRange={visibleRange} onDone={() => { setDecorating(false); setSelected(null); }} />
+          <RoomDecorTray design={design} selected={selected} onSelect={setSelected} updateDesign={save} floorFraction={floorOnScreen} visibleRange={visibleRange} roomSize={{ width: roomW, height: size.height }} onDone={() => { setDecorating(false); setSelected(null); }} />
         </View>
       ) : (
         <Pressable onPress={() => setDecorating(true)} style={[styles.decorate, { borderColor: p.ink, backgroundColor: shade(p.wallTrim, -0.25) + 'cc' }]} accessibilityRole="button" accessibilityLabel="Decorate the room">
