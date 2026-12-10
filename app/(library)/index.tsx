@@ -10,6 +10,7 @@ import { FilmGrain } from '@/components/library/materials';
 import { RoomDecorTray, RoomItemsLayer } from '@/components/library/RoomDecor';
 import { RoomLife } from '@/components/library/RoomLife';
 import { PodiumStage } from '@/components/library/PodiumStage';
+import { backdropFloorY, floorOnScreen as wallLineOnScreen, WALL_SCALE } from '@/components/library/roomFrame';
 import { TopBar } from '@/components/library/TopBar';
 import { notify } from '@/lib/confirm';
 import { PALETTES, shade } from '@/lib/design';
@@ -34,8 +35,8 @@ export default function RoomScreen() {
   // While decorating, the room shrinks a little so all of it shows above the tray.
   const zoom = decorating && trayH && size.height ? Math.max(0.5, (size.height - trayH - 8) / size.height) : 1;
   const featureShown = !design.roomHide.feature;
-  // The backdrop is drawn 10% larger than the screen, so its floor line on screen is a little lower.
-  const floorOnScreen = size.height ? (size.height / 2 + (floorY0(size.height) - size.height / 2) * 1.1) / size.height : 0.75;
+  // The backdrop is drawn a little larger than the screen, so its floor line on screen is a little lower.
+  const floorOnScreen = size.height ? wallLineOnScreen(size.height) / size.height : 0.75;
   const save = (change: Parameters<typeof updateDesign>[0]) => updateDesign(change).catch((e) => notify('Couldn’t save the room', (e as Error).message));
   const items = (
     <RoomItemsLayer
@@ -50,7 +51,7 @@ export default function RoomScreen() {
     />
   );
   const p = PALETTES[design.palette];
-  const floorY = floorY0(size.height);
+  const floorY = backdropFloorY(size.height);
   const below = size.height * 0.16; // podium base stands on the rug
   // Fit the podium (with an open book on it) under the plaque, caption and floating books.
   const fitsHeight = (size.height - below - 175 - 130 - 45) / 1.62;
@@ -61,7 +62,7 @@ export default function RoomScreen() {
       <View style={{ position: 'absolute', left: 0, top: 0, width: size.width, height: size.height, transformOrigin: '50% 0%', transform: [{ scale: zoom }] }}>
       {/* The far wall: where you walk in from the door. */}
       {size.width > 0 && (
-        <Depth fill scale={1.1} enterZoom={0.3} arriveZoom={0.06}>
+        <Depth fill scale={WALL_SCALE} enterZoom={0.3}>
           <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} live />
           <RoomLife design={design} width={size.width} height={size.height} floorY={floorY} />
           {design.backdrop === 'hearth' && featureShown ? (
@@ -74,13 +75,13 @@ export default function RoomScreen() {
       )}
       {/* Paintings, furniture and the rest, in front of the wall and behind the podium. */}
       {!decorating && size.width > 0 && (
-        <Depth fill enterZoom={0.2} arriveZoom={0.04}>
+        <Depth fill enterZoom={0.2}>
           {items}
         </Depth>
       )}
       {/* The podium's shadow on the floor, so it stands in the room rather than floating over it. */}
       {size.width > 0 && (
-        <Depth fill enterZoom={0.14} arriveZoom={0.03}>
+        <Depth fill enterZoom={0.14}>
           <Svg width={size.width} height={size.height} style={StyleSheet.absoluteFill} pointerEvents="none">
             <Defs>
               <RadialGradient id="podiumShadow" cx="50%" cy="50%" r="50%">
@@ -96,7 +97,7 @@ export default function RoomScreen() {
       <TopBar showHome={false} />
 
       {/* The podium and its books, a little nearer than the wall. */}
-      <Depth enterZoom={0.14} arriveZoom={0.03} style={{ flex: 1 }}>
+      <Depth enterZoom={0.14} style={{ flex: 1 }}>
         <View style={[styles.plaque, { borderColor: '#d8aa36', backgroundColor: shade(p.wallTrim, -0.25) + 'e6' }]}>
           <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>{library?.name}</Text>
           <Text style={[styles.username, { color: p.ink }]}>@{library?.username}</Text>
@@ -146,11 +147,6 @@ export default function RoomScreen() {
       )}
     </View>
   );
-}
-
-/** Where the wall meets the floor behind the podium. */
-function floorY0(height: number) {
-  return height * 0.72;
 }
 
 const textShadow = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } };
