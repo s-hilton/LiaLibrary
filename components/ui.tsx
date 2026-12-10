@@ -139,26 +139,42 @@ export function Flames({ value, onChange, size = 20 }: { value: number | null; o
   );
 }
 
-/** 1–5 stars. Tap a star to rate; tap the same star again to clear. */
+/** Star icon for a rating at position n (1–5): full, half or empty. */
+const starIcon = (value: number | null, n: number) => (value == null || value < n - 0.5 ? 'star-outline' : value < n ? 'star-half-full' : 'star');
+
+/**
+ * Half-star rating, ½ to 5. Tap the left half of a star for a half, the right half for a whole
+ * star; tap your current rating again to clear it.
+ */
 export function Stars({ value, onChange, size = 20 }: { value: number | null; onChange?: (v: number | null) => void; size?: number }) {
   const p = usePalette();
   const lit = '#e0a526';
+  const label = value ? `Rated ${formatRating(value)} of 5 stars` : 'Not rated';
   return (
-    <View style={styles.flames} accessibilityLabel={value ? `Rated ${value} of 5 stars` : 'Not rated'}>
+    <View style={styles.flames} accessibilityLabel={onChange ? undefined : label}>
       {[1, 2, 3, 4, 5].map((n) => {
-        const on = value != null && n <= value;
-        const icon = <Icon name={on ? 'star' : 'star-outline'} size={size} color={on ? lit : shade(p.paper, -0.22)} />;
-        return onChange ? (
-          <Pressable key={n} hitSlop={4} onPress={() => onChange(value === n ? null : n)} accessibilityLabel={`${n} ${n === 1 ? 'star' : 'stars'}`}>
+        const name = starIcon(value, n);
+        const icon = <Icon name={name} size={size} color={name === 'star-outline' ? shade(p.paper, -0.22) : lit} />;
+        if (!onChange) return <View key={n}>{icon}</View>;
+        const pick = (v: number) => onChange(value === v ? null : v);
+        return (
+          <View key={n}>
             {icon}
-          </Pressable>
-        ) : (
-          <View key={n}>{icon}</View>
+            <Pressable style={[styles.half, { left: 0 }]} hitSlop={{ top: 6, bottom: 6, left: n === 1 ? 6 : 0 }} onPress={() => pick(n - 0.5)} accessibilityRole="button" accessibilityLabel={`${formatRating(n - 0.5)} stars`} />
+            <Pressable style={[styles.half, { right: 0 }]} hitSlop={{ top: 6, bottom: 6, right: n === 5 ? 6 : 0 }} onPress={() => pick(n)} accessibilityRole="button" accessibilityLabel={`${n} ${n === 1 ? 'star' : 'stars'}`} />
+          </View>
         );
       })}
+      {onChange && value != null && <Text style={{ color: p.paperInk, marginLeft: 8, fontSize: 14, fontWeight: '700' }}>{formatRating(value)}</Text>}
     </View>
   );
 }
+
+/** 4.5 → "4½", 3 → "3", 0.5 → "½". */
+export const formatRating = (v: number) => {
+  const whole = Math.floor(v);
+  return v - whole >= 0.5 ? `${whole || ''}½` : String(whole);
+};
 
 export function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   const p = usePalette();
@@ -189,6 +205,7 @@ export function ErrorText({ children }: PropsWithChildren) {
 export const entries = <K extends string>(rec: Record<K, string>) => (Object.keys(rec) as K[]).map((id) => ({ id, label: rec[id] }));
 
 const styles = StyleSheet.create({
+  half: { position: 'absolute', top: 0, bottom: 0, width: '50%' },
   page: { padding: 16, alignItems: 'center' },
   sheet: { width: '100%', maxWidth: 720, borderRadius: 14, padding: 18 },
   heading: { fontFamily: serif, fontSize: 26, fontWeight: '700' },

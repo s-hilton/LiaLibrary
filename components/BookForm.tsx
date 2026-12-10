@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Chip, ChipRow, ErrorText, Field, Flames, Section, Stars, Toggle } from '@/components/ui';
+import { Body, Button, Chip, ChipRow, ErrorText, Field, Flames, Section, Stars, Toggle } from '@/components/ui';
 import { GENRES } from '@/lib/discover';
 import { today, useLibrary } from '@/lib/library';
 import { isValidDate, shelfLabel, STATUS_LABEL } from '@/lib/queries';
@@ -104,7 +104,8 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
       </Section>
 
       <Section title="Your rating">
-        <Stars value={value.rating} onChange={(v) => set('rating', v)} size={28} />
+        <Stars value={value.rating} onChange={(v) => set('rating', v)} size={30} />
+        <Body muted style={{ fontSize: 12, marginTop: 4 }}>Tap the left half of a star for a half star.</Body>
       </Section>
 
       <Section title="Spice">

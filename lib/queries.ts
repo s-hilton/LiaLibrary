@@ -77,8 +77,8 @@ export const finishedThisYear = (books: Book[], year = new Date().getFullYear())
 
 export type Tally = { label: string; count: number };
 
-/** Count books into labelled groups, most first; `none` collects books with no value. */
-function tally(books: Book[], keys: (b: Book) => string[], none: string): Tally[] {
+/** Count books into labelled groups, most first; `none` collects books with no value and goes last. */
+export function tally(books: Book[], keys: (b: Book) => string[], none: string): Tally[] {
   const counts = new Map<string, number>();
   for (const b of books) {
     const ks = keys(b);
@@ -92,20 +92,34 @@ function tally(books: Book[], keys: (b: Book) => string[], none: string): Tally[
 /** Books finished in `year` (by finish date). */
 export const finishedIn = (books: Book[], year: number) => finishedBooks(books).filter((b) => b.finished_on?.startsWith(String(year)));
 
-/** The In Depth stats for a set of books: genres, tags, star ratings and spice. */
+export const RATING_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+export const LENGTHS = [
+  { label: 'Under 300 pages', test: (n: number) => n < 300 },
+  { label: '300–499 pages', test: (n: number) => n >= 300 && n < 500 },
+  { label: '500+ pages', test: (n: number) => n >= 500 },
+];
+
+/** The In Depth stats for a set of books. */
 export function bookBreakdown(books: Book[], tagNames: Map<string, string>) {
   const rated = books.filter((b) => b.rating != null);
-  const level = (key: 'rating' | 'spice', from: number) =>
-    [5, 4, 3, 2, 1, 0].filter((n) => n >= from).map((n) => ({ level: n, count: books.filter((b) => b[key] === n).length }));
+  const paged = books.filter((b) => b.total_pages != null);
+  const pages = paged.reduce((sum, b) => sum + (b.total_pages ?? 0), 0);
   return {
     total: books.length,
+    pages,
+    averagePages: paged.length ? Math.round(pages / paged.length) : null,
+    averageRating: rated.length ? rated.reduce((sum, b) => sum + (b.rating ?? 0), 0) / rated.length : null,
     genres: tally(books, (b) => (b.genre ? [b.genre] : []), 'No genre'),
     tags: tally(books, (b) => b.tagIds.map((t) => tagNames.get(t)).filter((n): n is string => !!n), 'No tags'),
-    ratings: level('rating', 1),
+    ratings: RATING_STEPS.map((step) => ({ step, count: rated.filter((b) => b.rating === step).length })),
     unrated: books.length - rated.length,
-    averageRating: rated.length ? rated.reduce((sum, b) => sum + (b.rating ?? 0), 0) / rated.length : null,
-    spice: level('spice', 0),
+    lengths: [
+      ...LENGTHS.map((l) => ({ label: l.label, count: paged.filter((b) => l.test(b.total_pages ?? 0)).length })),
+      { label: 'No page count', count: books.length - paged.length },
+    ],
+    spice: [0, 1, 2, 3, 4, 5].map((level) => ({ level, count: books.filter((b) => b.spice === level).length })),
     noSpice: books.filter((b) => b.spice == null).length,
+    byMonth: Array.from({ length: 12 }, (_, m) => books.filter((b) => Number(b.finished_on?.slice(5, 7)) === m + 1).length),
   };
 }
 

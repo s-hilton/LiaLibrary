@@ -44,6 +44,7 @@ type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
 const toBook = ({ book_tags, ...row }: BookRow): Book => ({
   ...row,
   progress_percent: row.progress_percent == null ? null : Number(row.progress_percent),
+  rating: row.rating == null ? null : Number(row.rating), // numeric columns arrive as strings
   tagIds: (book_tags ?? []).map((t) => t.tag_id),
 });
 
