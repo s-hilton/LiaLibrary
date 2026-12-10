@@ -48,6 +48,54 @@ export async function searchBooks(subjects: string[], text: string, signal?: Abo
   }));
 }
 
+export type FoundBook = DiscoverResult & {
+  /** One of the app's genres, when Open Library files the book under it. */
+  genre: string | null;
+};
+
+/** The app's genre for a list of Open Library subjects ("Fantasy fiction" → "Fantasy"), or null. */
+export function genreFromSubjects(subjects: string[]): string | null {
+  const words = subjects.map((s) => s.trim().toLowerCase());
+  const has = (re: RegExp) => words.some((w) => re.test(w));
+  if (has(/\bromantasy\b|romantic fantasy/)) return 'Romantasy';
+  if (has(/\b(young adult|juvenile fiction|ya)\b/)) return 'Young adult';
+  if (has(/science fiction|\bsci-?fi\b/)) return 'Science fiction';
+  if (has(/historical fiction/)) return 'Historical fiction';
+  if (has(/\bparanormal\b|vampires|werewolves/)) return 'Paranormal';
+  if (has(/\bfantasy\b/)) return 'Fantasy';
+  if (has(/\bromance\b|love stories/)) return 'Romance';
+  if (has(/\bthriller|suspense\b/)) return 'Thriller';
+  if (has(/\bmystery|detective\b/)) return 'Mystery';
+  if (has(/\bhorror\b/)) return 'Horror';
+  return null;
+}
+
+/** Finds books by title, author or ISBN, best matches first, for adding one to your library. */
+export async function findBooks(text: string, signal?: AbortSignal): Promise<FoundBook[]> {
+  const q = text.trim();
+  if (!q) return [];
+  const isbn = q.replace(/[-\s]/g, '');
+  const params = new URLSearchParams({
+    q: /^(\d{9}[\dxX]|\d{13})$/.test(isbn) ? `isbn:${isbn}` : q,
+    limit: '20',
+    fields: 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject',
+  });
+  const res = await fetch(`https://openlibrary.org/search.json?${params}`, { signal });
+  if (!res.ok) throw new Error(`Search failed (${res.status})`);
+  const json = (await res.json()) as {
+    docs: { key: string; title: string; author_name?: string[]; first_publish_year?: number; number_of_pages_median?: number; cover_i?: number; subject?: string[] }[];
+  };
+  return json.docs.map((d) => ({
+    key: d.key,
+    title: d.title,
+    author: d.author_name?.join(', ') ?? '',
+    year: d.first_publish_year ?? null,
+    pages: d.number_of_pages_median ?? null,
+    coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null,
+    genre: genreFromSubjects(d.subject ?? []),
+  }));
+}
+
 const COVER_TIMEOUT_MS = 8000;
 
 /**
