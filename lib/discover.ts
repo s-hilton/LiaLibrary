@@ -72,3 +72,22 @@ export async function findCover(title: string, author?: string | null): Promise<
     clearTimeout(timer);
   }
 }
+
+/**
+ * Looks up covers for many books, a few at a time so Open Library isn't flooded, calling `onCover` as each is found.
+ * Never throws: a book with no cover found keeps its drawn one.
+ */
+export async function findCovers(
+  books: { id: string; title: string; author: string }[],
+  onCover: (id: string, coverUrl: string) => Promise<unknown>,
+  parallel = 3
+) {
+  const queue = [...books];
+  const worker = async () => {
+    for (let b = queue.shift(); b; b = queue.shift()) {
+      const url = await findCover(b.title, b.author);
+      if (url) await onCover(b.id, url).catch(() => {});
+    }
+  };
+  await Promise.all(Array.from({ length: parallel }, worker));
+}

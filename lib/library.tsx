@@ -32,6 +32,11 @@ type LibraryState = {
   startReading: (id: string) => Promise<void>;
   setStatus: (id: string, status: Exclude<BookStatus, 'reading'>, finishedOn?: string | null) => Promise<void>;
   createTag: (name: string) => Promise<Tag>;
+  /**
+   * Adds many books at once (an import), each with tags named in `tagNames`; tags that don't exist yet are created.
+   * Saves in batches and reports how many are saved so far. If a batch fails, the books before it stay saved.
+   */
+  importBooks: (items: { input: BookInput; tagNames: string[] }[], onProgress?: (saved: number) => void) => Promise<Book[]>;
   deleteTag: (id: string) => Promise<void>;
 };
 
@@ -229,6 +234,45 @@ export function LibraryProvider({ children }: PropsWithChildren) {
       fail(error);
       setTags((all) => [...all, data as Tag].sort((a, b) => a.name.localeCompare(b.name)));
       return data as Tag;
+    },
+
+    async importBooks(items, onProgress) {
+      // Tags first, matched to your existing ones whatever their capitals.
+      const tagId = new Map(tags.map((t) => [t.name.toLowerCase(), t.id]));
+      const newNames = [...new Map(items.flatMap((i) => i.tagNames).map((n) => [n.trim().toLowerCase(), n.trim()])).entries()]
+        .filter(([key]) => key && !tagId.has(key))
+        .map(([, name]) => name);
+      if (newNames.length) {
+        const { data, error } = await supabase.from('tags').insert(newNames.map((name) => ({ name }))).select('id,name');
+        fail(error);
+        const created = data as Tag[];
+        created.forEach((t) => tagId.set(t.name.toLowerCase(), t.id));
+        setTags((all) => [...all, ...created].sort((a, b) => a.name.localeCompare(b.name)));
+      }
+
+      const saved: Book[] = [];
+      const BATCH = 100;
+      try {
+        for (let i = 0; i < items.length; i += BATCH) {
+          const batch = items.slice(i, i + BATCH);
+          const { data, error } = await supabase.from('books').insert(batch.map((b) => b.input)).select(BOOK_COLUMNS);
+          fail(error);
+          // Rows come back in the order they were sent.
+          const added = (data as BookRow[]).map(toBook).map((book, j) => ({
+            ...book,
+            tagIds: [...new Set(batch[j].tagNames.map((n) => tagId.get(n.trim().toLowerCase())).filter((t): t is string => !!t))],
+          }));
+          const links = added.flatMap((b) => b.tagIds.map((tag_id) => ({ book_id: b.id, tag_id })));
+          if (links.length) fail((await supabase.from('book_tags').insert(links)).error);
+          saved.push(...added);
+          setBooks((all) => [...all, ...added]);
+          onProgress?.(saved.length);
+        }
+      } catch (e) {
+        if (!saved.length) throw e;
+        throw new Error(`Saved ${saved.length} of ${items.length} books, then: ${(e as Error).message} Import the same file again to add the rest.`);
+      }
+      return saved;
     },
 
     async deleteTag(id) {

@@ -35,6 +35,7 @@ export default function NewBookScreen() {
   return (
     <Page>
       <Heading sub="Add it by hand. To search for books, use Discover (the star).">New book</Heading>
+      <Button label="Import from Goodreads" icon="import" kind="secondary" onPress={() => router.push('/import')} style={{ marginBottom: 16 }} />
       <BookForm value={value} onChange={setValue} />
       <ErrorText>{error}</ErrorText>
       <Button label="Add to library" icon="book-plus" onPress={save} busy={busy} style={{ marginTop: 16 }} />
