@@ -4,6 +4,8 @@
 #   2. Settings -> Secrets and variables -> Actions -> New repository secret, twice:
 #        EXPO_PUBLIC_SUPABASE_URL              (your Supabase project URL)
 #        EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY  (the publishable key, never the secret key)
+#      and optionally EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY (a Google Books API key, so cover lookups
+#        get their own allowance instead of the shared one that is often used up)
 name: Deploy to GitHub Pages
 
 on:
@@ -26,6 +28,7 @@ jobs:
     env:
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY }}
       EXPO_BASE_URL: /${{ github.event.repository.name }}
     steps:
       - uses: actions/checkout@v4

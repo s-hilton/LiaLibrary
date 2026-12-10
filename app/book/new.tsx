@@ -108,7 +108,7 @@ export default function NewBookScreen() {
 
   return (
     <Page>
-      <Heading sub="Search Open Library, then tap your book. Its cover, pages and genre come with it.">Find your book</Heading>
+      <Heading sub="Search Open Library and Google Books, then tap your book. Its cover, pages and genre come with it.">Find your book</Heading>
       <Field
         label="Title, author or ISBN"
         value={query}
