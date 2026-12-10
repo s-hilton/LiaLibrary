@@ -34,7 +34,7 @@ export function Spine({ book, palette, spineStyle, shelfHeight, onPress }: Props
   const ink = isDark(color) ? '#f6efe2' : '#2a211b';
   const gold = '#d8b45a';
   // Gold lettering only where it reads; light spines get dark ink instead.
-  const lettering = spineStyle === 'gilded' && isDark(color) ? gold : spineStyle === 'plain' && height > 70 ? '#2a211b' : ink;
+  const lettering = spineStyle === 'gilded' && isDark(color) ? gold : ink;
   const band = spineStyle === 'gilded' ? gold : shade(color, isDark(color) ? 0.3 : -0.3);
 
   return (
@@ -121,13 +121,6 @@ function SpineArt({ uid, width: w, height: h, color, band, spineStyle, seed }: {
       {scuffs.map((sc, i) => (
         <Rect key={i} x={sc.x} y={sc.y} width={sc.w} height={sc.h} rx={0.5} fill={i % 3 ? '#fff' : '#000'} opacity={sc.o} />
       ))}
-      {spineStyle === 'plain' && h > 70 && (
-        <G>
-          <Rect x={w * 0.18 + 0.8} y={h * 0.22 + 1} width={w * 0.6} height={h * 0.5} rx={1} fill="#000" opacity={0.25} />
-          <Rect x={w * 0.18} y={h * 0.22} width={w * 0.6} height={h * 0.5} rx={1} fill={shade(color, isDark(color) ? 0.75 : 0.55)} />
-          <Rect x={w * 0.18} y={h * 0.22} width={w * 0.6} height={h * 0.5} rx={1} fill="none" stroke={shade(color, -0.2)} strokeWidth={0.6} opacity={0.6} />
-        </G>
-      )}
       {/* headband peeking out at the top */}
       <Rect x={1} y={0} width={w - 2} height={2.5} fill={shade(color, 0.5)} opacity={0.55} />
       {bandTops.map((y) => (
