@@ -1,6 +1,6 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
 import { bookcaseLook, KNICKKNACKS, PALETTES, shade, type Knickknack, type KnickknackKind } from '@/lib/design';
@@ -13,7 +13,7 @@ import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
 import { Atmosphere } from './Atmosphere';
 import { Backdrop } from './Backdrop';
-import { Bookcase, bookcaseFills, shelvesThatFit } from './Bookcase';
+import { Bookcase, bookcaseFills, fitBookcase } from './Bookcase';
 import { BookScroll } from './BookScroll';
 import { Depth } from './Depth';
 import { FilmGrain } from './materials';
@@ -32,7 +32,6 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 
 const ROW_HEIGHT = 120;
 const FLOOR = 90; // floor showing in front of the bookcase
-const CHROME = 250 + FLOOR - 40; // top bar, plaque, floor and bottom tabs: the bookcase gets the rest of the screen
 const GUTTER = 26; // room beside the bookcase for the arrows
 
 function Arrow({ dir, disabled, onPress, bg, color }: { dir: -1 | 1; disabled: boolean; onPress: () => void; bg: string; color: string }) {
@@ -62,8 +61,8 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   }
   const [selected, setSelected] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
-  const { height: screenH } = useWindowDimensions();
   const [area, setArea] = useState({ width: 0, height: 0 });
+  const [caseTop, setCaseTop] = useState(0); // where the bookcase starts, below its plaque
   const [caseBottom, setCaseBottom] = useState(0); // where the bookcase meets the floor, in the scroll content
   const [contentH, setContentH] = useState(0);
   const palette = PALETTES[design.palette];
@@ -73,8 +72,12 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
   // Each bookcase keeps a fixed number of shelves (as many as fit on screen). Books that don't
   // fit go onto the next fill: fresh empty shelves that slide in while the frame stays put.
-  const shelfCount = width ? shelvesThatFit(shelf, design, width, ROW_HEIGHT, screenH - CHROME) : 3;
-  const fills = width ? bookcaseFills(shelf, onShelf, design, width, ROW_HEIGHT, shelfCount) : [[]];
+  // The bookcase reaches from under its plaque down to the floor, filling the screen.
+  const room = area.height - caseTop - FLOOR;
+  const fit = width && caseTop && room > 0 ? fitBookcase(shelf, design, width, ROW_HEIGHT, room) : { rows: 3, rowHeight: ROW_HEIGHT };
+  const shelfCount = fit.rows;
+  const rowHeight = fit.rowHeight;
+  const fills = width ? bookcaseFills(shelf, onShelf, design, width, rowHeight, shelfCount) : [[]];
   const last = fills.length - 1;
   const [picked, setPicked] = useState<number | null>(null); // null until the bookcase is measured: show the newest fill
   const fill = Math.min(picked ?? last, last);
@@ -180,13 +183,16 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           </Pressable>
         </View>
 
-        <View style={styles.caseRow} onLayout={(e) => setCaseBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+        <View style={styles.caseRow} onLayout={(e) => {
+          setCaseTop(e.nativeEvent.layout.y);
+          setCaseBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height);
+        }}>
           <View style={styles.case} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
           <Bookcase
             shelf={shelf}
             books={onShelf}
             design={design}
-            rowHeight={ROW_HEIGHT}
+            rowHeight={rowHeight}
             rows={shelfCount}
             fill={fill}
             onBookPress={decorating ? undefined : (b) => router.push({ pathname: '/book/[id]', params: { id: b.id } })}

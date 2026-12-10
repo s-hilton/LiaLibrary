@@ -263,11 +263,23 @@ export function bookcaseFills(shelf: ShelfKey, books: Book[], design: Design, wi
 }
 
 /** How many shelves a fill can have so the whole bookcase fits in `maxHeight`. */
-export function shelvesThatFit(shelf: ShelfKey, design: Design, width: number, rowHeight: number, maxHeight: number, min = 3, max = 6) {
+/**
+ * The tallest bookcase that fits in `maxHeight`: as many shelves as fit at `rowHeight`, then each
+ * shelf made a little taller (up to `stretch` times) so the bookcase fills the space exactly.
+ */
+export function fitBookcase(shelf: ShelfKey, design: Design, width: number, rowHeight: number, maxHeight: number, min = 3, max = 8, stretch = 1.35) {
   const style = bookcaseLook(design, shelf).style;
-  let n = max;
-  while (n > min && geometry(style, width, n, rowHeight).height > maxHeight) n--;
-  return n;
+  let rows = max;
+  while (rows > min && geometry(style, width, rows, rowHeight).height > maxHeight) rows--;
+  let lo = rowHeight;
+  let hi = rowHeight * stretch;
+  if (geometry(style, width, rows, lo).height > maxHeight) return { rows, rowHeight };
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) / 2;
+    if (geometry(style, width, rows, mid).height <= maxHeight) lo = mid;
+    else hi = mid;
+  }
+  return { rows, rowHeight: Math.floor(lo) };
 }
 
 type Props = {
