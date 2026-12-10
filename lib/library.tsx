@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { useAuth } from './auth';
 import { resolveDesign, type Design } from './design';
+import { cachedCovers } from './coverCache';
 import { duplicateGroups, duplicateKey, planMerge } from './duplicates';
 import { findSpice, spiceInFlight, spicePatch } from './spice';
 import { supabase } from './supabase';
@@ -323,6 +324,17 @@ export function LibraryProvider({ children }: PropsWithChildren) {
         created.forEach((t) => tagId.set(t.name.toLowerCase(), t.id));
         setTags((all) => [...all, ...created].sort((a, b) => a.name.localeCompare(b.name)));
       }
+
+      // Covers that any library has found before come in with the books, in one request; the rest are
+      // found in the background afterwards (lib/covers.ts).
+      const wanting = items.filter((i) => !i.input.cover_url);
+      const known = await cachedCovers(wanting.map((i) => ({ title: i.input.title, author: i.input.author ?? null, source_key: i.input.source_key ?? null })));
+      const checkedAt = new Date().toISOString();
+      const coverFor = new Map(wanting.map((item, j) => [item, known[j]]));
+      items = items.map((item) => {
+        const url = coverFor.get(item);
+        return url ? { ...item, input: { ...item.input, cover_url: url, cover_checked_at: checkedAt } } : item;
+      });
 
       const saved: Book[] = [];
       const BATCH = 100;

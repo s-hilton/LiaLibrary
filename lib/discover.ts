@@ -162,25 +162,41 @@ async function openLibrarySearch(params: Record<string, string>, title: string, 
   return doc?.cover_i ? olCover(doc.cover_i) : 'none';
 }
 
-/**
- * Open Library, asked several ways: by Goodreads ID (exact, for imported books), then by title and
- * author, then a looser search whose results must match the title and author.
- */
-async function openLibraryCover(title: string, author: string, goodreadsId: string | null): Promise<CoverLookup | 'busy'> {
-  const short = shortTitle(title);
-  const attempts: [Record<string, string>, 'book' | 'author'][] = [];
-  if (goodreadsId) attempts.push([{ q: `id_goodreads:${goodreadsId}` }, 'author']);
-  attempts.push([author ? { title: short, author } : { title: short }, 'book']);
-  if (short !== title) attempts.push([author ? { title, author } : { title }, 'book']);
-  attempts.push([{ q: author ? `${short} ${author}` : short }, 'book']);
+/** Once Open Library asks us to slow down, give it a minute. */
+let openLibraryBusyUntil = 0;
+const OPEN_LIBRARY_REST_MS = 60 * 1000;
+
+/** Asks Open Library each way in turn until one finds the cover. */
+async function openLibraryTries(attempts: [Record<string, string>, 'book' | 'author'][], title: string, author: string): Promise<CoverLookup | 'busy'> {
   let failed = false;
   for (const [params, check] of attempts) {
+    if (Date.now() < openLibraryBusyUntil) return 'busy';
     const r = await openLibrarySearch(params, title, author, check);
-    if (r === 'busy') return 'busy';
+    if (r === 'busy') {
+      openLibraryBusyUntil = Date.now() + OPEN_LIBRARY_REST_MS;
+      return 'busy';
+    }
     if (r === 'failed') failed = true;
     else if (r !== 'none') return r;
   }
   return failed ? 'failed' : 'none';
+}
+
+/** Open Library by Goodreads ID: exact, for books imported from Goodreads. */
+const openLibraryById = (title: string, author: string, goodreadsId: string | null) =>
+  goodreadsId ? openLibraryTries([[{ q: `id_goodreads:${goodreadsId}` }, 'author']], title, author) : Promise.resolve<CoverLookup>('none');
+
+/** Open Library by title and author, then a looser search whose results must still match both. */
+function openLibraryByTitle(title: string, author: string) {
+  const short = shortTitle(title);
+  return openLibraryTries(
+    [
+      [author ? { title: short, author } : { title: short }, 'book'],
+      [{ q: author ? `${short} ${author}` : short }, 'book'],
+    ],
+    title,
+    author
+  );
 }
 
 /**
@@ -221,10 +237,15 @@ export async function lookUpCover(title: string, author?: string | null, goodrea
   const t = forSearch(title);
   const a = forSearch(author ?? '');
   if (!t) return 'none';
-  const ol = await openLibraryCover(t, a, goodreadsId ?? null);
-  if (typeof ol === 'object') return ol;
+  // Quickest first: the exact Goodreads match, then Google Books (fast, and strong on indie titles),
+  // then Open Library's slower title search.
+  const byId = await openLibraryById(t, a, goodreadsId ?? null);
+  if (typeof byId === 'object') return byId;
   const gb = await googleBooksCover(t, a);
   if (typeof gb === 'object') return gb;
+  const byTitle = await openLibraryByTitle(t, a);
+  if (typeof byTitle === 'object') return byTitle;
+  const ol = byId === 'busy' || byTitle === 'busy' ? 'busy' : byId === 'failed' || byTitle === 'failed' ? 'failed' : 'none';
   if (ol === 'failed' && gb === 'failed') return 'failed';
   if (ol === 'none' && gb === 'none') return 'none';
   // Without a key of its own, Google Books' shared allowance is nearly always used up, so asking
