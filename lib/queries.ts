@@ -75,6 +75,40 @@ export function finishedByYear(books: Book[]) {
 export const finishedThisYear = (books: Book[], year = new Date().getFullYear()) =>
   finishedBooks(books).filter((b) => b.finished_on?.startsWith(String(year))).length;
 
+export type Tally = { label: string; count: number };
+
+/** Count books into labelled groups, most first; `none` collects books with no value. */
+function tally(books: Book[], keys: (b: Book) => string[], none: string): Tally[] {
+  const counts = new Map<string, number>();
+  for (const b of books) {
+    const ks = keys(b);
+    for (const k of ks.length ? ks : [none]) counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => (a.label === none ? 1 : b.label === none ? -1 : b.count - a.count || a.label.localeCompare(b.label)));
+}
+
+/** Books finished in `year` (by finish date). */
+export const finishedIn = (books: Book[], year: number) => finishedBooks(books).filter((b) => b.finished_on?.startsWith(String(year)));
+
+/** The In Depth stats for a set of books: genres, tags, star ratings and spice. */
+export function bookBreakdown(books: Book[], tagNames: Map<string, string>) {
+  const rated = books.filter((b) => b.rating != null);
+  const level = (key: 'rating' | 'spice', from: number) =>
+    [5, 4, 3, 2, 1, 0].filter((n) => n >= from).map((n) => ({ level: n, count: books.filter((b) => b[key] === n).length }));
+  return {
+    total: books.length,
+    genres: tally(books, (b) => (b.genre ? [b.genre] : []), 'No genre'),
+    tags: tally(books, (b) => b.tagIds.map((t) => tagNames.get(t)).filter((n): n is string => !!n), 'No tags'),
+    ratings: level('rating', 1),
+    unrated: books.length - rated.length,
+    averageRating: rated.length ? rated.reduce((sum, b) => sum + (b.rating ?? 0), 0) / rated.length : null,
+    spice: level('spice', 0),
+    noSpice: books.filter((b) => b.spice == null).length,
+  };
+}
+
 /** Mirrors create_library() in the database so setup can preview the username. */
 export function usernameFromName(name: string) {
   let base = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');

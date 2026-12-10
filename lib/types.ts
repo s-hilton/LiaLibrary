@@ -7,6 +7,8 @@ export type Book = {
   author: string;
   status: BookStatus;
   spice: number | null;
+  genre: string | null;
+  rating: number | null; // 1–5 stars
   owned: boolean;
   finished_on: string | null; // YYYY-MM-DD
   total_pages: number | null;

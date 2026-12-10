@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { BookForm, formFromBook, formToColumns, type BookFormValues } from '@/components/BookForm';
 import { BookCover } from '@/components/library/BookOnPodium';
-import { Body, Button, ErrorText, Flames, Heading, Page, Section, usePalette } from '@/components/ui';
+import { Body, Button, ErrorText, Flames, Heading, Stars, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
 import { today, useLibrary } from '@/lib/library';
 import { progressPercent, shelfLabel, STATUS_LABEL } from '@/lib/queries';
@@ -83,7 +83,9 @@ export default function BookScreen() {
                 {onPodium ? 'Open on the podium' : reading ? 'Currently reading (floating above the podium)' : `Shelved in ${statusName}`}
                 {book.status === 'read' && book.finished_on ? ` · finished ${book.finished_on}` : ''}
               </Body>
+              {book.rating != null && <Stars value={book.rating} />}
               <Flames value={book.spice} />
+              {!!book.genre && <Body muted>{book.genre}</Body>}
               <Body muted>{book.owned ? 'You own a physical copy' : 'Not owned'}{book.total_pages ? ` · ${book.total_pages} pages` : ''}</Body>
               {reading && pct != null && <Body muted>Progress: {book.progress_page != null ? `page ${book.progress_page}` : `${Math.round(pct)}%`}</Body>}
             </View>

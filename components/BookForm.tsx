@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Chip, ChipRow, ErrorText, Field, Flames, Section, Toggle } from '@/components/ui';
+import { Button, Chip, ChipRow, ErrorText, Field, Flames, Section, Stars, Toggle } from '@/components/ui';
+import { GENRES } from '@/lib/discover';
 import { today, useLibrary } from '@/lib/library';
 import { isValidDate, shelfLabel, STATUS_LABEL } from '@/lib/queries';
 import type { Book, BookStatus } from '@/lib/types';
@@ -11,6 +12,8 @@ export type BookFormValues = {
   author: string;
   status: BookStatus;
   spice: number | null;
+  genre: string | null;
+  rating: number | null;
   owned: boolean;
   finished_on: string;
   total_pages: string;
@@ -22,6 +25,8 @@ export const formFromBook = (b?: Book): BookFormValues => ({
   author: b?.author ?? '',
   status: b?.status ?? 'tbr',
   spice: b?.spice ?? null,
+  genre: b?.genre ?? null,
+  rating: b?.rating ?? null,
   owned: b?.owned ?? false,
   finished_on: b?.finished_on ?? '',
   total_pages: b?.total_pages ? String(b.total_pages) : '',
@@ -41,6 +46,8 @@ export function formToColumns(v: BookFormValues) {
     author: v.author.trim(),
     status: v.status,
     spice: v.spice,
+    genre: v.genre,
+    rating: v.rating,
     owned: v.owned,
     finished_on: finished,
     total_pages: pages,
@@ -87,6 +94,18 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
           </ChipRow>
         </Section>
       )}
+
+      <Section title="Genre">
+        <ChipRow>
+          {GENRES.map((g) => (
+            <Chip key={g} label={g} selected={value.genre === g} onPress={() => set('genre', value.genre === g ? null : g)} />
+          ))}
+        </ChipRow>
+      </Section>
+
+      <Section title="Your rating">
+        <Stars value={value.rating} onChange={(v) => set('rating', v)} size={28} />
+      </Section>
 
       <Section title="Spice">
         <Flames value={value.spice} onChange={(v) => set('spice', v)} size={28} />

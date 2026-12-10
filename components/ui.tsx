@@ -139,6 +139,27 @@ export function Flames({ value, onChange, size = 20 }: { value: number | null; o
   );
 }
 
+/** 1–5 stars. Tap a star to rate; tap the same star again to clear. */
+export function Stars({ value, onChange, size = 20 }: { value: number | null; onChange?: (v: number | null) => void; size?: number }) {
+  const p = usePalette();
+  const lit = '#e0a526';
+  return (
+    <View style={styles.flames} accessibilityLabel={value ? `Rated ${value} of 5 stars` : 'Not rated'}>
+      {[1, 2, 3, 4, 5].map((n) => {
+        const on = value != null && n <= value;
+        const icon = <Icon name={on ? 'star' : 'star-outline'} size={size} color={on ? lit : shade(p.paper, -0.22)} />;
+        return onChange ? (
+          <Pressable key={n} hitSlop={4} onPress={() => onChange(value === n ? null : n)} accessibilityLabel={`${n} ${n === 1 ? 'star' : 'stars'}`}>
+            {icon}
+          </Pressable>
+        ) : (
+          <View key={n}>{icon}</View>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   const p = usePalette();
   return (
