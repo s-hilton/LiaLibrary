@@ -16,6 +16,8 @@ export type BookFormValues = {
   genre: string | null;
   rating: number | null;
   owned: boolean;
+  signed: boolean;
+  signed_where: string;
   finished_on: string;
   total_pages: string;
   tagIds: string[];
@@ -30,6 +32,8 @@ export const formFromBook = (b?: Book): BookFormValues => ({
   genre: b?.genre ?? null,
   rating: b?.rating ?? null,
   owned: b?.owned ?? false,
+  signed: b?.signed ?? false,
+  signed_where: b?.signed_where ?? '',
   finished_on: b?.finished_on ?? '',
   total_pages: b?.total_pages ? String(b.total_pages) : '',
   tagIds: b?.tagIds ?? [],
@@ -52,6 +56,8 @@ export function formToColumns(v: BookFormValues) {
     genre: v.genre,
     rating: v.rating,
     owned: v.owned,
+    signed: v.signed,
+    signed_where: (v.signed && v.signed_where.trim()) || null,
     finished_on: finished,
     total_pages: pages,
   };
@@ -82,7 +88,7 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
     <View>
       <Field label="Title" value={value.title} onChangeText={(t) => set('title', t)} placeholder="The Name of the Book" />
       <Field label="Author" value={value.author} onChangeText={(t) => set('author', t)} placeholder="Author name" />
-      <Field label="Edition (optional)" value={value.edition} onChangeText={(t) => set('edition', t)} maxLength={60} placeholder="e.g. Special edition, Signed, Audiobook" />
+      <Field label="Edition (optional)" value={value.edition} onChangeText={(t) => set('edition', t)} maxLength={60} placeholder="e.g. Special edition, Audiobook" />
       <Body muted style={{ fontSize: 12, marginTop: -6, marginBottom: 12 }}>The same book can only be on a bookcase once, unless the copies are different editions.</Body>
 
       {showStatus && (
@@ -143,6 +149,12 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
         )}
         <Field label="Total pages (optional)" value={value.total_pages} onChangeText={(t) => set('total_pages', t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" placeholder="384" />
         <Toggle label="I own a physical copy" value={value.owned} onChange={(v) => set('owned', v)} />
+        <Toggle label="Signed copy" value={value.signed} onChange={(v) => set('signed', v)} />
+        {value.signed && (
+          <View style={{ marginLeft: 30, marginTop: 4 }}>
+            <Field label="Where was it signed? (optional)" value={value.signed_where} onChangeText={(t) => set('signed_where', t)} maxLength={120} placeholder="e.g. Book signing at Waterstones" />
+          </View>
+        )}
       </Section>
     </View>
   );

@@ -8,7 +8,7 @@ export type Book = {
   id: string;
   title: string;
   author: string;
-  /** A particular version ("Special edition", "Signed"); copies with different editions may share a bookcase. */
+  /** A particular version ("Special edition", "Audiobook"); copies with different editions may share a bookcase. */
   edition: string | null;
   status: BookStatus;
   spice: number | null;
@@ -19,6 +19,9 @@ export type Book = {
   genre: string | null;
   rating: number | null; // 0.5–5 stars, in half-star steps
   owned: boolean;
+  signed: boolean;
+  /** Where it was signed, if you said. */
+  signed_where: string | null;
   finished_on: string | null; // YYYY-MM-DD
   total_pages: number | null;
   progress_page: number | null;

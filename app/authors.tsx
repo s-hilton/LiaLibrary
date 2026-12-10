@@ -13,21 +13,30 @@ export default function AuthorsScreen() {
   const p = usePalette();
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
+  const [signed, setSigned] = useState(false);
 
   // Only offer tags that appear on books you've finished.
   const usedTags = useMemo(() => {
     const used = new Set(finishedBooks(books).flatMap((b) => b.tagIds));
     return tags.filter((t) => used.has(t.id));
   }, [books, tags]);
-  const authors = authorsRead(books, tagIds);
+  const authors = authorsRead(books, tagIds, signed);
+  const filtered = tagIds.length > 0 || signed;
 
   const open = (names: string[]) =>
-    router.push({ pathname: '/author', params: { names: names.join('\n'), tags: tagIds.join(',') } });
+    router.push({ pathname: '/author', params: { names: names.join('\n'), tags: tagIds.join(','), signed: signed ? '1' : '' } });
   const togglePick = (a: string) => setPicked((l) => (l.includes(a) ? l.filter((x) => x !== a) : [...l, a]));
 
   return (
     <Page>
       <Heading sub="Authors you’ve finished at least one book by.">Authors I’ve Read</Heading>
+
+      <Section title="Signed copies">
+        <ChipRow>
+          <Chip label="Any" selected={!signed} onPress={() => setSigned(false)} />
+          <Chip label="Signed" icon="signature-freehand" selected={signed} onPress={() => setSigned(true)} />
+        </ChipRow>
+      </Section>
 
       {usedTags.length > 0 && (
         <Section title="Filter by tags" right={tagIds.length ? <Button label="Clear" kind="ghost" onPress={() => setTagIds([])} /> : undefined}>
@@ -42,7 +51,7 @@ export default function AuthorsScreen() {
 
       <Section title={`${authors.length} ${authors.length === 1 ? 'author' : 'authors'}`}>
         {authors.length === 0 ? (
-          <Body muted>{tagIds.length ? 'No finished book has all of these tags.' : 'Finish a book to start your author list.'}</Body>
+          <Body muted>{filtered ? `No finished book ${signed ? (tagIds.length ? 'is signed and has these tags' : 'is signed') : 'has all of these tags'}.` : 'Finish a book to start your author list.'}</Body>
         ) : (
           authors.map((a) => {
             const on = picked.includes(a.author);
@@ -54,7 +63,7 @@ export default function AuthorsScreen() {
                 <Pressable style={{ flex: 1 }} onPress={() => open([a.author])}>
                   <Text style={[styles.name, { color: p.paperInk }]}>{a.author}</Text>
                   <Text style={{ color: p.paperInk, opacity: 0.65 }}>
-                    {tagIds.length ? `${a.matching.length} matching · ${a.finished} finished` : `${a.finished} finished`}
+                    {filtered ? `${a.matching.length} ${signed && !tagIds.length ? 'signed' : 'matching'} · ${a.finished} finished` : `${a.finished} finished`}
                   </Text>
                 </Pressable>
                 <Icon name="chevron-right" size={20} color={p.paperInk} />
