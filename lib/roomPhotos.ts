@@ -55,13 +55,12 @@ const links = new Map<string, { url: string; until: number }>();
 
 /** A link to show a stored photo, or null while it's on its way (or if there is none). */
 export function useRoomPhotoUrl(path: string | undefined): string | null {
-  const cached = path ? links.get(path) : undefined;
-  const fresh = cached && cached.until > Date.now() ? cached.url : null;
-  const [url, setUrl] = useState<string | null>(fresh);
+  // The link fetched for this photo; until it arrives, one remembered from earlier (still valid for an hour at least).
+  const [loaded, setLoaded] = useState<{ path: string; url: string } | null>(null);
   useEffect(() => {
-    if (!path) return setUrl(null);
+    if (!path) return;
     const hit = links.get(path);
-    if (hit && hit.until > Date.now()) return setUrl(hit.url);
+    if (hit && hit.until > Date.now()) return;
     let gone = false;
     supabase.storage
       .from(BUCKET)
@@ -69,11 +68,12 @@ export function useRoomPhotoUrl(path: string | undefined): string | null {
       .then(({ data }) => {
         if (!data?.signedUrl) return;
         links.set(path, { url: data.signedUrl, until: Date.now() + (LINK_SECONDS - 3600) * 1000 });
-        if (!gone) setUrl(data.signedUrl);
+        if (!gone) setLoaded({ path, url: data.signedUrl });
       });
     return () => {
       gone = true;
     };
   }, [path]);
-  return path ? url : null;
+  if (!path) return null;
+  return loaded?.path === path ? loaded.url : (links.get(path)?.url ?? null);
 }

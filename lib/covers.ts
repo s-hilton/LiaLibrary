@@ -43,14 +43,23 @@ export function useCoverFinder() {
   });
 
   const userId = library?.user_id;
-  // Starts when there's something to look for; runs until done, through the library's updates.
-  const anyWaiting = books.some((b) => needsCover(b) && !tried.current.has(b.id));
+  // A run starts whenever books are waiting and none is in progress (a new book, or an import, adds to
+  // the count); it carries on through the library's updates and picks up books added meanwhile.
+  const waiting = books.filter((b) => needsCover(b)).length;
+
+  // A run belongs to one signed-in reader: signing out (or switching account) stops it.
+  useEffect(
+    () => () => {
+      running.current = null;
+    },
+    [userId]
+  );
 
   useEffect(() => {
-    if (!userId || !anyWaiting || running.current) return;
+    if (!userId || !waiting || running.current) return;
     const run = {};
     running.current = run;
-    let stopped = false;
+    const isStopped = () => running.current !== run;
     const save = (id: string, url: string | null) =>
       latest.current
         .updateBook(id, url ? { cover_url: url, cover_checked_at: new Date().toISOString() } : { cover_checked_at: new Date().toISOString() })
@@ -62,10 +71,10 @@ export function useCoverFinder() {
       fresh.forEach((b) => remembered.current.add(b.id));
       if (fresh.length) {
         const urls = await cachedCovers(fresh);
-        if (stopped) return;
+        if (isStopped()) return;
         const hits = fresh.map((b, i) => [b, urls[i]] as const).filter(([, url]) => url);
-        for (const [b, url] of hits) tried.current.add(b.id);
-        for (let i = 0; i < hits.length && !stopped; i += 10) {
+        for (const [b] of hits) tried.current.add(b.id);
+        for (let i = 0; i < hits.length && !isStopped(); i += 10) {
           await Promise.all(hits.slice(i, i + 10).map(([b, url]) => save(b.id, url)));
         }
       }
@@ -78,9 +87,9 @@ export function useCoverFinder() {
         return b;
       };
       const worker = async () => {
-        for (let book = next(); book && !stopped && failures < MAX_FAILURES; book = next()) {
+        for (let book = next(); book && !isStopped() && failures < MAX_FAILURES; book = next()) {
           const found = await lookUpCover(book.title, book.author, goodreadsIdOf(book.source_key));
-          if (stopped) return;
+          if (isStopped()) return;
           if (found === 'failed') {
             // Not marked as looked for, so it's tried again on the next visit.
             failures++;
@@ -97,9 +106,6 @@ export function useCoverFinder() {
     })().finally(() => {
       if (running.current === run) running.current = null;
     });
-    return () => {
-      stopped = true;
-      if (running.current === run) running.current = null;
-    };
-  }, [userId, anyWaiting]);
+    // No clean-up here: a save changes `waiting`, and that must not stop the run in progress.
+  }, [userId, waiting]);
 }
