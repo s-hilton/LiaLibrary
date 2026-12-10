@@ -2,14 +2,15 @@
 // that burns in the hearth, fir trees that sway in the wind, and rain or snow outside the window.
 // Everything runs off looping clocks, on the native driver where there is one, and keeps still when
 // the system Reduce Motion setting is on.
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Line, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { WOODS, type Design } from '@/lib/design';
 import { nativeDriver, useMotion } from '@/lib/motion';
 
-import { forestTrees, roomSpots, type Flame, type RoomWindow } from './Backdrop';
+import { forestTrees, roomSpots, type Flame, type RoomWindow, type Scene } from './Backdrop';
+import { SKY, sprucePath } from './windowViews';
 
 const CYCLE_MS = 24000; // every animation repeats a whole number of times per cycle, so loops are seamless
 
@@ -149,7 +150,8 @@ function SwayingTrees({ forest, glass, design, clock }: { forest: { cx: number; 
               transform: [{ skewX: t.interpolate({ inputRange: [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1], outputRange: ['0deg', `${lean}deg`, `${lean * 0.4}deg`, `${lean * 1.3}deg`, `${lean * 0.2}deg`, `${-lean * 0.5}deg`, '0deg'] }) }],
             }}>
             <Svg width={w} height={tr.h} viewBox={`0 0 ${w} ${tr.h}`}>
-              <Path d={`M${w / 2} 0 L${w} ${tr.h} L0 ${tr.h} Z`} fill={tr.color} />
+              <Path d={sprucePath(w / 2, tr.h, w * 0.875, tr.h)} fill={tr.color} />
+              <Path d={sprucePath(w / 2, tr.h, w * 0.875, tr.h, true)} fill="#000" opacity={0.22} />
             </Svg>
           </Animated.View>
         );
@@ -171,15 +173,126 @@ function rng(seed: number) {
   return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
 }
 
+/** The rounding that clips a View to a window's glass. */
+function glassShape(glass: RoomWindow) {
+  return glass.shape === 'round' ? { borderRadius: glass.w / 2 } : glass.shape === 'arch' ? { borderTopLeftRadius: glass.w / 2, borderTopRightRadius: glass.w / 2 } : null;
+}
+
+/** A four-pointed glint. */
+function Glint({ size, color = '#fffdf0' }: { size: number; color?: string }) {
+  const k = size / 2;
+  return (
+    <Svg width={size} height={size}>
+      <Path d={`M${k} 0 Q ${k} ${k} ${size} ${k} Q ${k} ${k} ${k} ${size} Q ${k} ${k} 0 ${k} Q ${k} ${k} ${k} 0 Z`} fill={color} />
+      <Circle cx={k} cy={k} r={k * 0.22} fill="#ffffff" />
+    </Svg>
+  );
+}
+
+/**
+ * The sky's live touches through a window: stars (or sun on the water) that twinkle, and a sun
+ * whose rays turn slowly and pulse, or a moon whose halo breathes.
+ */
+export function SkyLife({ scene, glass, clock }: { scene: Scene; glass: RoomWindow; clock: Animated.Value }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const spec = SKY[scene.sky];
+  const shine = spec.shine;
+  const ox = scene.x - glass.x;
+  const oy = scene.y - glass.y;
+  const pulse = local(clock, 6, 0);
+  return (
+    <View pointerEvents="none" style={[styles.clip, glassShape(glass), { left: glass.x, top: glass.y, width: glass.w, height: glass.h }]}>
+      {shine && (() => {
+        const sx = ox + scene.w * shine.fx;
+        const sy = oy + scene.h * shine.fy;
+        const sr = scene.w * shine.r;
+        const R = shine.kind === 'sun' ? Math.min(Math.max(sr * 6, scene.w * 0.26), scene.w * 0.36) : sr * 2.6;
+        const rays = shine.kind === 'sun';
+        return (
+          <>
+            <Animated.View
+              style={{
+                position: 'absolute',
+                left: sx - R,
+                top: sy - R,
+                width: R * 2,
+                height: R * 2,
+                opacity: pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: rays ? [0.55, 0.9, 0.55] : [0.5, 0.85, 0.5] }),
+                transform: [{ scale: pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.94, 1.06, 0.94] }) }],
+              }}>
+              <Svg width={R * 2} height={R * 2}>
+                <Defs>
+                  <RadialGradient id={`halo${uid}`} cx="50%" cy="50%" r="50%">
+                    <Stop offset={String(Math.min(0.9, sr / R))} stopColor={shine.color} stopOpacity={rays ? 0.7 : 0.5} />
+                    <Stop offset="1" stopColor={shine.color} stopOpacity={0} />
+                  </RadialGradient>
+                </Defs>
+                <Circle cx={R} cy={R} r={R} fill={`url(#halo${uid})`} />
+              </Svg>
+            </Animated.View>
+            {rays && (
+              <Animated.View
+                style={{
+                  position: 'absolute',
+                  left: sx - R,
+                  top: sy - R,
+                  width: R * 2,
+                  height: R * 2,
+                  opacity: 0.45,
+                  transform: [{ rotate: local(clock, 1, 0).interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }],
+                }}>
+                <Svg width={R * 2} height={R * 2}>
+                  <Defs>
+                    <RadialGradient id={`ray${uid}`} cx="50%" cy="50%" r="50%">
+                      <Stop offset={String(Math.min(0.9, sr / R))} stopColor={shine.color} stopOpacity={0.9} />
+                      <Stop offset="1" stopColor={shine.color} stopOpacity={0} />
+                    </RadialGradient>
+                  </Defs>
+                  {Array.from({ length: 12 }, (_, i) => {
+                    const a = (i / 12) * Math.PI * 2;
+                    const spread = i % 2 ? 0.05 : 0.09;
+                    const len = i % 2 ? R * 0.75 : R;
+                    return (
+                      <Path
+                        key={i}
+                        d={`M${R} ${R} L${R + Math.cos(a - spread) * len} ${R + Math.sin(a - spread) * len} L${R + Math.cos(a + spread) * len} ${R + Math.sin(a + spread) * len} Z`}
+                        fill={`url(#ray${uid})`}
+                      />
+                    );
+                  })}
+                </Svg>
+              </Animated.View>
+            )}
+          </>
+        );
+      })()}
+      {spec.twinkles.map(([fx, fy, size], i) => {
+        const g = Math.max(5, scene.w * size);
+        const t = local(clock, [9, 11, 13, 7][i % 4], (i * 0.29) % 1);
+        return (
+          <Animated.View
+            key={i}
+            style={{
+              position: 'absolute',
+              left: ox + scene.w * fx - g / 2,
+              top: oy + scene.h * fy - g / 2,
+              width: g,
+              height: g,
+              opacity: t.interpolate({ inputRange: [0, 0.15, 0.3, 1], outputRange: [0, 1, 0, 0] }),
+              transform: [{ scale: t.interpolate({ inputRange: [0, 0.15, 0.3, 1], outputRange: [0.3, 1, 0.3, 0.3] }) }, { rotate: '0deg' }],
+            }}>
+            <Glint size={g} />
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Rain or snow falling past the window, seen through the glass. */
 export function Weather({ kind, glass, clock }: { kind: 'rain' | 'snow'; glass: RoomWindow; clock: Animated.Value }) {
   const r = rng(kind === 'rain' ? 41 : 43);
-  const shape =
-    glass.shape === 'round'
-      ? { borderRadius: glass.w / 2 }
-      : glass.shape === 'arch'
-        ? { borderTopLeftRadius: glass.w / 2, borderTopRightRadius: glass.w / 2 }
-        : null;
+  const shape = glassShape(glass);
   const count = Math.round((glass.w * glass.h) / (kind === 'rain' ? 1400 : 1800));
   const drops = Array.from({ length: Math.min(70, Math.max(18, count)) }, () => ({ x: r() * (glass.w + 20) - 10, phase: r(), a: r(), b: r() }));
   return (
@@ -239,6 +352,7 @@ export function RoomLife({ design, width, height, floorY }: { design: Design; wi
   const spots = roomSpots(design.backdrop, width, height, floorY);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {spots.scene && spots.glass && design.weather === 'clear' && <SkyLife scene={spots.scene} glass={spots.glass} clock={clock} />}
       {spots.glass && design.weather !== 'clear' && <Weather kind={design.weather} glass={spots.glass} clock={clock} />}
       {spots.forest && spots.glass && <SwayingTrees forest={spots.forest} glass={spots.glass} design={design} clock={clock} />}
       {spots.fire && <Fire {...spots.fire} clock={clock} />}

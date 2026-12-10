@@ -4,12 +4,14 @@
 // lamp's glow, the plant's leaves, the cat's breathing, the weather) run off looping clocks.
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, View } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, FeGaussianBlur, Filter, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { PALETTES, shade, WOODS, type Design, type RoomItemKind } from '@/lib/design';
 
+import { drape } from './Curtain';
 import { paintingScene } from './paintings';
-import { Fire, LiveFlame, useLoop, Weather } from './RoomLife';
+import { countryside } from './windowViews';
+import { Fire, LiveFlame, SkyLife, useLoop, Weather } from './RoomLife';
 
 /** Each item's drawing box, in px at its usual size in a phone-wide room. */
 export const ROOM_ITEM_SIZE: Record<RoomItemKind, { w: number; h: number }> = {
@@ -47,12 +49,12 @@ function Framed({ kind, w, h }: { kind: 'landscape' | 'still_life' | 'seascape';
   );
 }
 
-/** The sky outside the little window, by the reader's own time of day. */
-function skyNow() {
+/** The time of day outside the little window, by the reader's own clock. */
+function timeNow(): 'day' | 'dusk' | 'night' {
   const hour = new Date().getHours();
-  if (hour >= 8 && hour < 17) return { top: '#6fb2e6', bottom: '#cfe8f6', night: false, sun: '#fff3b0' };
-  if ((hour >= 17 && hour < 20) || (hour >= 6 && hour < 8)) return { top: '#6a6aa8', bottom: '#f4a878', night: false, sun: '#ffd27a' };
-  return { top: '#0e1534', bottom: '#2b3466', night: true, sun: '#f6f0d4' };
+  if (hour >= 8 && hour < 17) return 'day';
+  if ((hour >= 17 && hour < 20) || (hour >= 6 && hour < 8)) return 'dusk';
+  return 'night';
 }
 
 /** A painting, mirror, clock, window, candle, fireplace or piece of furniture, `scale` times its usual size. */
@@ -112,43 +114,50 @@ export function RoomItemArt({ kind, design, scale = 1 }: { kind: RoomItemKind; d
       break;
     }
     case 'window': {
-      const sky = skyNow();
-      defs = (
-        <LinearGradient id={id('sky')} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={sky.top} />
-          <Stop offset="1" stopColor={sky.bottom} />
-        </LinearGradient>
-      );
       const gx = 10;
       const gy = 10;
       const gw = w - 20;
       const gh = h - 26;
+      const view = countryside(gx, gy, gw, gh, id, timeNow());
+      defs = (
+        <>
+          {view.defs}
+          <ClipPath id={id('pane')}>
+            <Rect x={gx} y={gy} width={gw} height={gh} />
+          </ClipPath>
+          <Filter id={id('soft')} x="-5%" y="-5%" width="110%" height="110%">
+            <FeGaussianBlur stdDeviation={0.45} />
+          </Filter>
+        </>
+      );
       art = (
         <G>
           <Rect x={2} y={3} width={w - 2} height={h - 3} fill="#000" opacity={0.2} />
           <Rect x={0} y={0} width={w - 2} height={h - 8} fill={wood.base} stroke={wood.dark} strokeWidth={1.2} />
-          <Rect x={gx} y={gy} width={gw} height={gh} fill={`url(#${id('sky')})`} />
-          {sky.night &&
-            [[0.2, 0.15], [0.5, 0.1], [0.78, 0.22], [0.35, 0.3], [0.65, 0.36], [0.15, 0.42]].map(([fx, fy], i) => (
-              <Circle key={i} cx={gx + gw * fx} cy={gy + gh * fy} r={0.9} fill="#fffbe8" />
-            ))}
-          <Circle cx={gx + gw * 0.72} cy={gy + gh * 0.2} r={7} fill={sky.sun} />
-          <Path d={`M${gx} ${gy + gh * 0.78} Q ${gx + gw * 0.35} ${gy + gh * 0.66} ${gx + gw * 0.6} ${gy + gh * 0.76} T ${gx + gw} ${gy + gh * 0.72} L${gx + gw} ${gy + gh} L${gx} ${gy + gh} Z`} fill={sky.night ? '#1c2a26' : '#6f9c55'} />
-          {[0.18, 0.3].map((f) => (
-            <Path key={f} d={`M${gx + gw * f} ${gy + gh * 0.58} l 7 ${gh * 0.2} l -14 0 Z`} fill={sky.night ? '#14201c' : '#3d6b30'} />
-          ))}
+          <G clipPath={`url(#${id('pane')})`}>
+            <G filter={`url(#${id('soft')})`}>{view.body}</G>
+          </G>
           <Line x1={gx + gw / 2} y1={gy} x2={gx + gw / 2} y2={gy + gh} stroke={wood.dark} strokeWidth={3.5} />
           <Line x1={gx} y1={gy + gh * 0.48} x2={gx + gw} y2={gy + gh * 0.48} stroke={wood.dark} strokeWidth={3.5} />
           <Rect x={gx} y={gy} width={gw} height={gh} fill="none" stroke="#000" strokeOpacity={0.3} strokeWidth={2} />
           <Path d={`M${gx + gw * 0.1} ${gy + gh} L${gx + gw * 0.5} ${gy} L${gx + gw * 0.62} ${gy} L${gx + gw * 0.22} ${gy + gh} Z`} fill="#fff" opacity={0.08} />
           <Rect x={-4} y={h - 14} width={w + 6} height={9} rx={1.5} fill={wood.light} stroke={wood.dark} strokeWidth={1} />
-          {/* tied-back curtains */}
-          <Path d={`M-2 0 Q ${w * 0.2} ${h * 0.3} 4 ${h * 0.55} Q -6 ${h * 0.75} -2 ${h - 14} L-10 ${h - 14} L-10 0 Z`} fill={p.accent} opacity={0.95} />
-          <Path d={`M${w} 0 Q ${w * 0.8} ${h * 0.3} ${w - 6} ${h * 0.55} Q ${w + 4} ${h * 0.75} ${w} ${h - 14} L${w + 8} ${h - 14} L${w + 8} 0 Z`} fill={p.accent} opacity={0.95} />
+          {/* tied-back curtains, drawn at twice size and halved so the fabric's detail suits the small window */}
+          <G transform="scale(0.5)">
+            {drape({ outer: -20, dir: 1, width: 20 + w * 0.56, top: 0, bottom: (h - 12) * 2, color: p.accent, id: id('cl') })}
+            {drape({ outer: w * 2 + 16, dir: -1, width: 20 + w * 0.56, top: 0, bottom: (h - 12) * 2, color: p.accent, id: id('cr') })}
+          </G>
         </G>
       );
-      if (design.weather !== 'clear')
-        live = <Weather kind={design.weather} glass={{ x: gx * scale, y: gy * scale, w: gw * scale, h: gh * scale, shape: 'rect' }} clock={clock} />;
+      {
+        const glass = { x: gx * scale, y: gy * scale, w: gw * scale, h: gh * scale, shape: 'rect' as const };
+        live =
+          design.weather !== 'clear' ? (
+            <Weather kind={design.weather} glass={glass} clock={clock} />
+          ) : (
+            <SkyLife scene={{ ...glass, sky: `country_${timeNow()}` }} glass={glass} clock={clock} />
+          );
+      }
       break;
     }
     case 'sconce':

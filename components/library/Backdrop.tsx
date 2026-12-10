@@ -1,11 +1,13 @@
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, FeGaussianBlur, Filter, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
 
 import { Texture, texturePattern } from './materials';
+import { drape } from './Curtain';
 import { paintingScene } from './paintings';
+import { blossomLake, castleNight, countryside, forestDusk, harvestNight, moonlitSnow, seasideCove, sprucePath, type SkyName } from './windowViews';
 
 /** Seeded pseudo-random numbers so stars and stones stay put between renders. */
 function rng(seed: number) {
@@ -36,6 +38,19 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
   let feature: ReactNode = null;
   let decoClip = '';
   let glass = ''; // the window's glass, for reflections and the shadow of its recess
+  // A view painted behind the glass, clipped to it so nothing spills onto the wall.
+  // A soft blur takes the hard vector edges off, so it reads more like a painting seen through glass.
+  const through = (v: { defs: ReactNode; body: ReactNode }) => (
+    <G clipPath={`url(#${id('glass')})`}>
+      <Defs>
+        {v.defs}
+        <Filter id={id('soft')} x="-5%" y="-5%" width="110%" height="110%">
+          <FeGaussianBlur stdDeviation={1.1} />
+        </Filter>
+      </Defs>
+      <G filter={`url(#${id('soft')})`}>{v.body}</G>
+    </G>
+  );
   switch (noFeature ? null : design.backdrop) {
     case 'hearth': {
       const w = Math.min(W * 0.78, 440);
@@ -98,19 +113,9 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const h = featureBottom - y;
       const arch = `M${x} ${y + h} L${x} ${y + w / 2} A ${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} L${x + w} ${y + h} Z`;
       glass = arch;
-      const r = rng(starry ? 3 : 11);
-      const stars = Array.from({ length: starry ? 46 : 18 }, (_, i) => (
-        <Circle key={i} cx={x + r() * w} cy={y + r() * h * 0.75} r={r() * (starry ? 1.8 : 1.2) + 0.4} fill="#fffbe8" opacity={0.5 + r() * 0.5} />
-      ));
       feature = (
         <G>
-          <Path d={arch} fill={`url(#${id('sky')})`} />
-          {stars}
-          <Circle cx={x + w * 0.7} cy={y + w * 0.35} r={w * 0.11} fill="#fff6d5" />
-          {starry && <Circle cx={x + w * 0.7 + w * 0.05} cy={y + w * 0.33} r={w * 0.1} fill="#2a2350" />}
-          {starry && (
-            <Path d={`M${x} ${y + h} L${x} ${y + h * 0.78} L${x + w * 0.15} ${y + h * 0.78} L${x + w * 0.15} ${y + h * 0.7} L${x + w * 0.22} ${y + h * 0.62} L${x + w * 0.29} ${y + h * 0.7} L${x + w * 0.29} ${y + h * 0.78} L${x + w * 0.62} ${y + h * 0.78} L${x + w * 0.62} ${y + h * 0.66} L${x + w * 0.7} ${y + h * 0.56} L${x + w * 0.78} ${y + h * 0.66} L${x + w * 0.78} ${y + h * 0.8} L${x + w} ${y + h * 0.8} L${x + w} ${y + h} Z`} fill="#1b1638" opacity={0.85} />
-          )}
+          {through(starry ? castleNight(x, y, w, h, id) : moonlitSnow(x, y, w, h, id))}
           {/* mullions */}
           <Line x1={cx} y1={y} x2={cx} y2={y + h} stroke={wood.dark} strokeWidth={5} />
           {[0.38, 0.62, 0.84].map((f) => (
@@ -119,28 +124,17 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
           <Path d={arch} fill="none" stroke={wood.base} strokeWidth={12} />
           <Path d={arch} fill="none" stroke={wood.light} strokeWidth={2} strokeOpacity={0.6} />
           <Rect x={x - 14} y={y + h - 4} width={w + 28} height={12} rx={2} fill={wood.base} stroke={wood.dark} />
-          {/* curtains */}
-          {[-1, 1].map((side) => (
-            <Path
-              key={side}
-              d={side < 0
-                ? `M${x - 30} ${y - 8} Q ${x + w * 0.12} ${y + h * 0.4} ${x - 6} ${y + h} L${x - 40} ${y + h} Q ${x - 46} ${y + h * 0.5} ${x - 30} ${y - 8} Z`
-                : `M${x + w + 30} ${y - 8} Q ${x + w - w * 0.12} ${y + h * 0.4} ${x + w + 6} ${y + h} L${x + w + 40} ${y + h} Q ${x + w + 46} ${y + h * 0.5} ${x + w + 30} ${y - 8} Z`}
-              fill={p.accent}
-              opacity={0.95}
-            />
-          ))}
-          {/* the curtains' folds catching the light */}
-          {[-1, 1].map((side) => (
-            <Path
-              key={`f${side}`}
-              d={side < 0
-                ? `M${x - 30} ${y - 8} Q ${x + w * 0.12} ${y + h * 0.4} ${x - 6} ${y + h} L${x - 40} ${y + h} Q ${x - 46} ${y + h * 0.5} ${x - 30} ${y - 8} Z`
-                : `M${x + w + 30} ${y - 8} Q ${x + w - w * 0.12} ${y + h * 0.4} ${x + w + 6} ${y + h} L${x + w + 40} ${y + h} Q ${x + w + 46} ${y + h * 0.5} ${x + w + 30} ${y - 8} Z`}
-              fill={`url(#${id('folds')})`}
-            />
-          ))}
+          {/* curtains, tied back */}
+          {drape({ outer: x - 44, dir: 1, width: 44 + w * 0.2, top: y - 10, bottom: y + h + 6, color: p.accent, id: id('cl') })}
+          {drape({ outer: x + w + 44, dir: -1, width: 44 + w * 0.2, top: y - 10, bottom: y + h + 6, color: p.accent, id: id('cr') })}
           <Rect x={x - 48} y={y - 14} width={w + 96} height={8} rx={4} fill={wood.dark} />
+          <Rect x={x - 48} y={y - 13} width={w + 96} height={2} rx={1} fill={wood.light} opacity={0.5} />
+          {[x - 54, x + w + 54].map((fx) => (
+            <G key={fx}>
+              <Circle cx={fx} cy={y - 10} r={7} fill={wood.dark} />
+              <Circle cx={fx - 2} cy={y - 12} r={2.5} fill={wood.light} opacity={0.6} />
+            </G>
+          ))}
           {starry &&
             Array.from({ length: 9 }, (_, i) => {
               const bx = x - 40 + ((w + 80) / 9) * i;
@@ -158,15 +152,20 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const r = rng(5);
       feature = (
         <G>
-          <Circle cx={cx} cy={cy} r={rr} fill={`url(#${id('sky')})`} />
-          {!live &&
-            forestTrees(cx, cy, rr).map((t, i) => (
-              <Path key={i} d={`M${t.x} ${t.base - t.h} L${t.x + t.h * 0.32} ${t.base} L${t.x - t.h * 0.32} ${t.base} Z`} fill={t.color} />
-            ))}
-          {!live &&
-            Array.from({ length: 14 }, (_, i) => (
-              <Circle key={i} cx={cx - rr * 0.8 + r() * rr * 1.6} cy={cy - rr * 0.2 + r() * rr * 0.9} r={1.8} fill="#f7f39a" opacity={0.85} />
-            ))}
+          {through(forestDusk(cx - rr, cy - rr, rr * 2, rr * 2, id))}
+          {!live && (
+            <G clipPath={`url(#${id('glass')})`}>
+              {forestTrees(cx, cy, rr).map((t, i) => (
+                <G key={i}>
+                  <Path d={sprucePath(t.x, t.base, t.h * 0.56, t.h)} fill={t.color} />
+                  <Path d={sprucePath(t.x, t.base, t.h * 0.56, t.h, true)} fill="#000" opacity={0.22} />
+                </G>
+              ))}
+              {Array.from({ length: 14 }, (_, i) => (
+                <Circle key={i} cx={cx - rr * 0.8 + r() * rr * 1.6} cy={cy - rr * 0.2 + r() * rr * 0.9} r={1.8} fill="#f7f39a" opacity={0.85} />
+              ))}
+            </G>
+          )}
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.dark} strokeWidth={2} />
           {[0, 45, 90, 135].map((a) => (
@@ -235,10 +234,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       glass = `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
       feature = (
         <G>
-          <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('day')})`} />
-          <Path d={`M${x} ${y + h * 0.72} Q ${x + w * 0.25} ${y + h * 0.55} ${x + w * 0.5} ${y + h * 0.7} T ${x + w} ${y + h * 0.62} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#a4d090" />
-          <Path d={`M${x} ${y + h * 0.82} Q ${x + w * 0.3} ${y + h * 0.7} ${x + w * 0.6} ${y + h * 0.84} T ${x + w} ${y + h * 0.78} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#78b066" />
-          <Circle cx={x + w * 0.8} cy={y + h * 0.25} r={h * 0.08} fill="#fff7dc" opacity={0.9} />
+          {through(countryside(x, y, w, h, id))}
           {[1 / 3, 2 / 3].map((f) => (
             <Rect key={f} x={x + w * f - 3} y={y} width={6} height={h} fill="#e9e6df" />
           ))}
@@ -258,9 +254,6 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const y = featureTop + 10;
       const h = Math.min(featureBottom - y - 8, w * 0.72);
       glass = `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
-      const sea = y + h * 0.56;
-      const sand = y + h * 0.84;
-      const lx = x + w * 0.8;
       const shutterW = w * 0.2;
       feature = (
         <G>
@@ -273,29 +266,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
               ))}
             </G>
           ))}
-          <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('day')})`} />
-          <Circle cx={x + w * 0.22} cy={y + h * 0.24} r={h * 0.09} fill="#fff3b0" />
-          <Rect x={x} y={sea} width={w} height={sand - sea} fill={`url(#${id('sea')})`} />
-          {[0.25, 0.5, 0.75].map((f) => (
-            <Path key={f} d={`M${x + w * 0.08} ${sea + (sand - sea) * f} q 10 -5 20 0 t 20 0 M${x + w * 0.55} ${sea + (sand - sea) * (f + 0.1)} q 10 -5 20 0 t 20 0`} stroke="#d8f2fa" strokeWidth={1.5} fill="none" opacity={0.8} />
-          ))}
-          <Path d={`M${x} ${sand} Q ${x + w * 0.4} ${sand - 8} ${x + w} ${sand + 2} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#f2d8a0" />
-          {/* sailboat */}
-          <Path d={`M${x + w * 0.38} ${sea - 2} l26 0 l-5 7 l-17 0 Z`} fill={shade(p.accent, -0.3)} />
-          <Path d={`M${x + w * 0.38 + 13} ${sea - 4} L${x + w * 0.38 + 13} ${sea - 34} L${x + w * 0.38 + 30} ${sea - 6} Z`} fill="#fff" />
-          <Path d={`M${x + w * 0.38 + 11} ${sea - 4} L${x + w * 0.38 + 11} ${sea - 26} L${x + w * 0.38 - 2} ${sea - 6} Z`} fill="#f4ece0" />
-          {/* lighthouse on its rock */}
-          <Ellipse cx={lx} cy={sea + 4} rx={22} ry={8} fill="#6a6a70" />
-          <Path d={`M${lx - 9} ${sea} L${lx - 6} ${sea - h * 0.36} L${lx + 6} ${sea - h * 0.36} L${lx + 9} ${sea} Z`} fill="#fbfbf6" />
-          {[0.1, 0.22].map((f) => (
-            <Rect key={f} x={lx - 8.5 + f * 4} y={sea - h * 0.36 * (f + 0.25) * 1.6} width={17 - f * 8} height={7} fill={p.accent} />
-          ))}
-          <Rect x={lx - 7} y={sea - h * 0.36 - 9} width={14} height={9} fill="#ffe27a" />
-          <Path d={`M${lx - 9} ${sea - h * 0.36 - 9} L${lx} ${sea - h * 0.36 - 18} L${lx + 9} ${sea - h * 0.36 - 9} Z`} fill={shade(p.accent, -0.25)} />
-          {/* gulls */}
-          {[[0.55, 0.18], [0.62, 0.26], [0.36, 0.3]].map(([gx, gy]) => (
-            <Path key={gx} d={`M${x + w * gx - 7} ${y + h * gy} q 4 -5 7 0 q 3 -5 7 0`} stroke="#3a4a5a" strokeWidth={1.5} fill="none" />
-          ))}
+          {through(seasideCove(x, y, w, h, id))}
           {/* frame and mullions */}
           <Line x1={cx} y1={y} x2={cx} y2={y + h} stroke="#f6f2ea" strokeWidth={6} />
           <Line x1={x} y1={y + h * 0.45} x2={x + w} y2={y + h * 0.45} stroke="#f6f2ea" strokeWidth={6} />
@@ -315,21 +286,16 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const r = rng(13);
       feature = (
         <G>
-          <Circle cx={cx} cy={cy} r={rr} fill={`url(#${id('dusk')})`} />
-          <Circle cx={cx + rr * 0.15} cy={cy - rr * 0.1} r={rr * 0.62} fill="#f8a848" opacity={0.18} />
-          <Circle cx={cx + rr * 0.15} cy={cy - rr * 0.1} r={rr * 0.42} fill="#f6b452" />
-          <Circle cx={cx + rr * 0.05} cy={cy - rr * 0.2} r={rr * 0.07} fill="#e09a3c" />
-          <Circle cx={cx + rr * 0.3} cy={cy + rr * 0.05} r={rr * 0.1} fill="#e09a3c" />
-          {/* bare branches */}
-          <Path d={`M${cx - rr} ${cy + rr * 0.5} Q ${cx - rr * 0.4} ${cy + rr * 0.3} ${cx - rr * 0.1} ${cy - rr * 0.15} M${cx - rr * 0.5} ${cy + rr * 0.36} Q ${cx - rr * 0.45} ${cy} ${cx - rr * 0.62} ${cy - rr * 0.3} M${cx - rr * 0.25} ${cy + rr * 0.12} Q ${cx - rr * 0.1} ${cy + rr * 0.05} ${cx + rr * 0.05} ${cy + rr * 0.2}`} stroke="#1a0e1c" strokeWidth={4} fill="none" strokeLinecap="round" />
-          <Path d={`M${cx - rr} ${cy + rr} L${cx - rr} ${cy + rr * 0.7} Q ${cx} ${cy + rr * 0.55} ${cx + rr} ${cy + rr * 0.75} L${cx + rr} ${cy + rr} Z`} fill="#1a0e1c" />
+          {through(harvestNight(cx - rr, cy - rr, rr * 2, rr * 2, id))}
           {/* bats */}
+          <G clipPath={`url(#${id('glass')})`}>
           {Array.from({ length: 4 }, (_, i) => {
             const bx = cx - rr * 0.5 + r() * rr * 1.2;
             const by = cy - rr * 0.6 + r() * rr * 0.4;
             const s = 0.7 + r() * 0.6;
             return <Path key={i} d={`M${bx} ${by} q ${-4 * s} ${-5 * s} ${-10 * s} ${-2 * s} q ${3 * s} ${1 * s} ${2 * s} ${4 * s} q ${4 * s} ${-2 * s} ${8 * s} ${-2 * s} q ${4 * s} 0 ${8 * s} ${2 * s} q ${-1 * s} ${-3 * s} ${2 * s} ${-4 * s} q ${-6 * s} ${-3 * s} ${-10 * s} ${2 * s} Z`} fill="#1a0e1c" />;
           })}
+          </G>
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.light} strokeWidth={1.5} strokeOpacity={0.5} />
           {/* beam with drying herbs */}
@@ -464,10 +430,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       });
       feature = (
         <G>
-          <Circle cx={cx} cy={cy} r={rr} fill={`url(#${id('blush')})`} />
-          <Path d={`M${cx - rr} ${cy + rr * 0.35} L${cx - rr * 0.4} ${cy - rr * 0.15} L${cx - rr * 0.1} ${cy + rr * 0.1} L${cx + rr * 0.3} ${cy - rr * 0.3} L${cx + rr} ${cy + rr * 0.3} L${cx + rr} ${cy + rr} L${cx - rr} ${cy + rr} Z`} fill="#b8a6d0" opacity={0.7} />
-          <Path d={`M${cx + rr * 0.3} ${cy - rr * 0.3} l -${rr * 0.1} ${rr * 0.1} l ${rr * 0.12} -${rr * 0.02} Z`} fill="#fff" opacity={0.8} />
-          <Path d={`M${cx - rr} ${cy + rr * 0.6} Q ${cx} ${cy + rr * 0.4} ${cx + rr} ${cy + rr * 0.62} L${cx + rr} ${cy + rr} L${cx - rr} ${cy + rr} Z`} fill="#8ab06e" opacity={0.85} />
+          {through(blossomLake(cx - rr, cy - rr, rr * 2, rr * 2, id))}
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.light} strokeOpacity={0.5} strokeWidth={1.5} />
           {/* branch across the wall */}
@@ -554,11 +517,6 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
         <LinearGradient id={id('blush')} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor="#fde4ec" />
           <Stop offset="1" stopColor="#cfe8f6" />
-        </LinearGradient>
-        <LinearGradient id={id('folds')} x1="0" y1="0" x2="1" y2="0">
-          {[0, 0.12, 0.22, 0.36, 0.48, 0.6, 0.72, 0.86, 1].map((o, i) => (
-            <Stop key={o} offset={o} stopColor={i % 2 ? '#fff6e0' : '#000'} stopOpacity={i % 2 ? 0.22 : 0.3} />
-          ))}
         </LinearGradient>
         <ClipPath id={id('glass')}>
           <Path d={glass || 'M0 0'} />
@@ -727,6 +685,8 @@ export function forestTrees(cx: number, cy: number, rr: number) {
 }
 
 export type Flame = { x: number; y: number; size: number };
+/** The box a window's view is painted into, and which view it is (for its sparkle and shine). */
+export type Scene = { x: number; y: number; w: number; h: number; sky: SkyName };
 export type RoomWindow = { x: number; y: number; w: number; h: number; shape: 'round' | 'arch' | 'rect' };
 
 /**
@@ -743,6 +703,7 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
   let fire: { cx: number; floorY: number; ow: number } | null = null;
   let glassArea: RoomWindow | null = null;
   let forest: { cx: number; cy: number; rr: number } | null = null;
+  let scene: Scene | null = null; // the box the window's view is painted into
   const sconces = (x: number, x2: number, y: number, tall?: boolean) => {
     for (const sx of [x, x2]) for (const dx of tall ? [-10, 0, 10] : [0]) flames.push({ x: sx + dx, y: y - 10 - (dx === 0 && tall ? 6 : 0), size: 12 });
   };
@@ -766,6 +727,7 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
       const y = featureTop;
       const h = featureBottom - y;
       glassArea = { x: x + 6, y: y + 6, w: w - 12, h: h - 10, shape: 'arch' };
+      scene = { x, y, w, h, sky: starry ? 'castle' : 'moonlit' };
       if (!starry) sconces(x - 70, x + w + 70, y + h * 0.45);
       break;
     }
@@ -774,6 +736,7 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
       const cy = featureTop + rr + 6;
       glassArea = round(cx, cy, rr);
       forest = { cx, cy, rr };
+      scene = { x: cx - rr, y: cy - rr, w: rr * 2, h: rr * 2, sky: 'forest' };
       break;
     }
     case 'rose_window': {
@@ -789,6 +752,7 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
       const y = featureTop + 20;
       const h = Math.min(featureBottom - y - 10, w * 0.6);
       glassArea = { x: cx - w / 2 + 5, y: y + 5, w: w - 10, h: h - 10, shape: 'rect' };
+      scene = { x: cx - w / 2, y, w, h, sky: 'country_day' };
       break;
     }
     case 'seaside': {
@@ -796,12 +760,14 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
       const y = featureTop + 10;
       const h = Math.min(featureBottom - y - 8, w * 0.72);
       glassArea = { x: cx - w / 2 + 5, y: y + 5, w: w - 10, h: h - 10, shape: 'rect' };
+      scene = { x: cx - w / 2, y, w, h, sky: 'seaside' };
       break;
     }
     case 'harvest_moon': {
       const rr = Math.min(fw * 0.46, (featureBottom - featureTop) * 0.46);
       const cy = featureTop + rr + 14;
       glassArea = round(cx, cy, rr);
+      scene = { x: cx - rr, y: cy - rr, w: rr * 2, h: rr * 2, sky: 'harvest' };
       sconces(cx - rr - 60, cx + rr + 60, cy + rr * 0.2, true);
       break;
     }
@@ -814,10 +780,11 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
     case 'blossom': {
       const rr = Math.min(fw * 0.5, (featureBottom - featureTop) * 0.48);
       glassArea = round(cx, featureTop + rr + 10, rr);
+      scene = { x: cx - rr, y: featureTop + 10, w: rr * 2, h: rr * 2, sky: 'blossom' };
       break;
     }
   }
-  return { flames, fire, glass: glassArea, forest };
+  return { flames, fire, glass: glassArea, forest, scene: scene as Scene | null };
 }
 
 function circlePath(x: number, y: number, r: number) {
