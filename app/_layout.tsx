@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { PALETTES } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useCoverFinder } from '@/lib/covers';
+import { useSpiceFinder } from '@/lib/spiceFinder';
 import { LibraryProvider, useLibrary } from '@/lib/library';
 import { MotionProvider, useMotion } from '@/lib/motion';
 import { supabase } from '@/lib/supabase';
@@ -51,6 +52,7 @@ function RootNavigator() {
   const onDoorDone = useCallback(() => setDoorOpened(true), []);
   const { enter } = useMotion();
   useCoverFinder(); // books without a cover get one in the background
+  useSpiceFinder(); // and books without a spice level get one
   const palette = PALETTES[design.palette];
 
   if (authLoading || (session && isLoading && !library)) {

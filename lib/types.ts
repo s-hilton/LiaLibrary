@@ -12,6 +12,10 @@ export type Book = {
   edition: string | null;
   status: BookStatus;
   spice: number | null;
+  /** Where the spice level came from: Readark, an AI estimate, or null when you set it. */
+  spice_source: 'readark' | 'ai' | null;
+  /** When spice was last looked for and none found. */
+  spice_checked_at: string | null;
   genre: string | null;
   rating: number | null; // 0.5–5 stars, in half-star steps
   owned: boolean;

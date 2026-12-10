@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from './auth';
 import { resolveDesign, type Design } from './design';
 import { duplicateGroups, duplicateKey, planMerge } from './duplicates';
+import { findSpice, spiceInFlight, spicePatch } from './spice';
 import { supabase } from './supabase';
 import type { Book, BookStatus, Library, Tag } from './types';
 
@@ -44,7 +45,7 @@ type LibraryState = {
 const Ctx = createContext<LibraryState | null>(null);
 
 const BOOK_COLUMNS =
-  'id,title,author,edition,status,spice,genre,rating,owned,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,cover_checked_at,source_key,created_at,book_tags(tag_id)';
+  'id,title,author,edition,status,spice,spice_source,spice_checked_at,genre,rating,owned,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,cover_checked_at,source_key,created_at,book_tags(tag_id)';
 
 type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
 const toBook = ({ book_tags, ...row }: BookRow): Book => ({
@@ -141,6 +142,24 @@ export function LibraryProvider({ children }: PropsWithChildren) {
     const book = toBook(data as BookRow);
     setBooks((all) => all.map((b) => (b.id === book.id ? book : b)));
   }, [setBooks]);
+
+  /** Looks up a new book's spice straight away (rather than waiting its turn in the background finder). */
+  const fillSpice = useCallback(
+    (book: Book) => {
+      if (spiceInFlight.has(book.id)) return;
+      spiceInFlight.add(book.id);
+      findSpice(book.title, book.author)
+        .then(async (found) => {
+          const patch = spicePatch(found);
+          if (!patch) return;
+          const { data } = await supabase.from('books').update(patch).eq('id', book.id).is('spice', null).select(BOOK_COLUMNS).maybeSingle();
+          if (data) setBooks((all) => all.map((b) => (b.id === book.id ? toBook(data as BookRow) : b)));
+        })
+        .catch(() => {})
+        .finally(() => spiceInFlight.delete(book.id));
+    },
+    [setBooks],
+  );
 
   /** Merges copies of one book on one bookcase into a single book (see lib/duplicates.ts). */
   const podiumId = library?.current_book_id ?? null;
@@ -246,6 +265,7 @@ export function LibraryProvider({ children }: PropsWithChildren) {
         book = { ...book, tagIds };
       }
       setBooks((all) => [...all, book]);
+      if (book.spice == null) fillSpice(book);
       return book;
     },
 

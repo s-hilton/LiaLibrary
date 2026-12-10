@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { BookForm, formFromBook, formToColumns, type BookFormValues } from '@/components/BookForm';
 import { BookCover } from '@/components/library/BookOnPodium';
@@ -8,6 +8,7 @@ import { Body, Button, ErrorText, Flames, Heading, Stars, Page, Section, usePale
 import { confirm } from '@/lib/confirm';
 import { today, useLibrary } from '@/lib/library';
 import { customShelves, progressPercent, shelfLabel } from '@/lib/queries';
+import { READARK_URL } from '@/lib/spice';
 
 export default function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,7 +45,8 @@ export default function BookScreen() {
     run('save', async () => {
       const cols = formToColumns(value);
       const { status, ...rest } = cols;
-      await lib.updateBook(book.id, rest);
+      // A spice level you change is yours now, not Readark's or an estimate.
+      await lib.updateBook(book.id, rest.spice === book.spice ? rest : { ...rest, spice_source: null });
       await lib.setBookTags(book.id, value.tagIds);
       if (status !== book.status) {
         if (status === 'reading') await lib.startReading(book.id);
@@ -84,6 +86,16 @@ export default function BookScreen() {
               </Body>
               {book.rating != null && <Stars value={book.rating} />}
               <Flames value={book.spice} />
+              {book.spice != null && book.spice_source === 'readark' && (
+                <Body muted style={{ fontSize: 13 }}>
+                  Spice from{' '}
+                  <Text style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL(READARK_URL)} accessibilityRole="link">
+                    Readark
+                  </Text>
+                </Body>
+              )}
+              {book.spice != null && book.spice_source === 'ai' && <Body muted style={{ fontSize: 13 }}>Estimated spice (from reviews online)</Body>}
+              {book.spice == null && !book.spice_checked_at && <Body muted style={{ fontSize: 13 }}>Looking up spice…</Body>}
               {!!book.genre && <Body muted>{book.genre}</Body>}
               <Body muted>{book.owned ? 'You own a physical copy' : 'Not owned'}{book.total_pages ? ` · ${book.total_pages} pages` : ''}</Body>
               {reading && pct != null && <Body muted>Progress: {book.progress_page != null ? `page ${book.progress_page}` : `${Math.round(pct)}%`}</Body>}

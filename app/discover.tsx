@@ -72,7 +72,7 @@ export default function DiscoverScreen() {
       <Section title="Spice preference">
         <Flames value={spice} onChange={setSpice} size={26} />
         <Body muted style={{ marginTop: 6, fontSize: 13 }}>
-          Public catalogs don’t rate spice, so this can’t narrow results. It’s saved on books you add, and you can adjust it once you’ve read them.
+          Public catalogs don’t rate spice, so this can’t narrow results. If you pick a level it’s saved on books you add; otherwise each book’s spice is filled in for you from Readark or estimated from reviews.
         </Body>
       </Section>
 
