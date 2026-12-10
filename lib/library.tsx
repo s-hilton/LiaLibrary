@@ -38,12 +38,13 @@ type LibraryState = {
 const Ctx = createContext<LibraryState | null>(null);
 
 const BOOK_COLUMNS =
-  'id,title,author,status,spice,owned,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,source_key,created_at,book_tags(tag_id)';
+  'id,title,author,status,spice,genre,rating,owned,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,source_key,created_at,book_tags(tag_id)';
 
 type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
 const toBook = ({ book_tags, ...row }: BookRow): Book => ({
   ...row,
   progress_percent: row.progress_percent == null ? null : Number(row.progress_percent),
+  rating: row.rating == null ? null : Number(row.rating), // numeric columns arrive as strings
   tagIds: (book_tags ?? []).map((t) => t.tag_id),
 });
 

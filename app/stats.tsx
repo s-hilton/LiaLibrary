@@ -1,9 +1,13 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { EvilEye } from '@/components/EvilEye';
+import { InDepthStats } from '@/components/InDepthStats';
 import { Dagger } from '@/components/library/Dagger';
-import { Body, Button, Page, Section, usePalette } from '@/components/ui';
+import { Body, Button, Icon, Page, Section, usePalette } from '@/components/ui';
 import { shade } from '@/lib/design';
+import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
 import { finishedByYear, finishedThisYear } from '@/lib/queries';
 
@@ -15,6 +19,7 @@ export default function StatsScreen() {
   const byYear = finishedByYear(books);
   const max = Math.max(1, ...byYear.map((y) => y.count));
   const owned = books.filter((b) => b.owned).length;
+  const [inDepth, setInDepth] = useState(false);
 
   return (
     <Page>
@@ -59,6 +64,19 @@ export default function StatsScreen() {
           <Button label="Authors I’ve Read" icon="account-multiple" kind="secondary" onPress={() => router.push('/authors')} />
         </View>
       </Section>
+
+      {/* In Depth: genres, tags, ratings and spice, opened below so the page stays short until you want them. */}
+      <Pressable
+        onPress={() => setInDepth((v) => !v)}
+        accessibilityRole="button"
+        accessibilityLabel={inDepth ? 'Hide in depth stats' : 'Show in depth stats'}
+        accessibilityState={{ expanded: inDepth }}
+        style={({ pressed }) => [styles.inDepth, { borderColor: shade(p.paper, -0.18), backgroundColor: pressed ? shade(p.paper, -0.06) : shade(p.paper, -0.03) }]}>
+        <EvilEye size={30} />
+        <Text style={[styles.inDepthText, { color: p.paperInk }]}>In Depth</Text>
+        <Icon name={inDepth ? 'chevron-up' : 'chevron-down'} size={22} color={p.paperInk} />
+      </Pressable>
+      {inDepth && <InDepthStats />}
     </Page>
   );
 }
@@ -71,4 +89,6 @@ const styles = StyleSheet.create({
   track: { flex: 1, height: 16, borderRadius: 8, overflow: 'hidden' },
   bar: { height: 16, borderRadius: 8 },
   count: { width: 32, textAlign: 'right', fontWeight: '700' },
+  inDepth: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 24, borderWidth: 1, borderRadius: 12, paddingVertical: 12 },
+  inDepthText: { fontFamily: serif, fontSize: 18, fontWeight: '700' },
 });
