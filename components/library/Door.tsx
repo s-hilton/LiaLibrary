@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Mask, Path, Rect } from 'react-native-svg';
 
 import { HARDWARE, PALETTES, shade, WOODS, type Design } from '@/lib/design';
+import { useMotion } from '@/lib/motion';
 
 const native = Platform.OS !== 'web';
 
@@ -52,9 +53,13 @@ function Leaf({ design, w, h, side }: { design: Design; w: number; h: number; si
   );
 }
 
-/** Full-screen closed door that swings open, then the view moves through the doorway. */
+/**
+ * Full-screen closed door that swings open onto your room, then the view moves through the doorway.
+ * The doorway is a hole in the wall, so the room already drawn behind it shows through.
+ */
 export function DoorIntro({ design, onDone, onThrough }: { design: Design; onDone: () => void; onThrough?: () => void }) {
   const { width, height } = useWindowDimensions();
+  const { hold } = useMotion();
   const [swing] = useState(() => new Animated.Value(0));
   const [through] = useState(() => new Animated.Value(0));
   const palette = PALETTES[design.palette];
@@ -62,8 +67,17 @@ export function DoorIntro({ design, onDone, onThrough }: { design: Design; onDon
   const doorH = Math.min(doorW * 2, height * 0.72);
   const double = design.door.style === 'double';
   const leafW = double ? doorW / 2 : doorW;
+  // The frame stands on the floor, a little below the middle of the screen.
+  const frameW = doorW + 28;
+  const frameH = doorH + 14;
+  const frameX = (width - frameW) / 2;
+  const frameY = Math.max(0, (height - frameH) / 2 + height * 0.04);
+  const doorX = (width - doorW) / 2;
+  const doorY = frameY + frameH - doorH;
+  const floorY = frameY + frameH;
 
   useEffect(() => {
+    hold(); // the room behind the door waits where the walk in starts, so it doesn't jump when you step through
     const open = Animated.sequence([
       Animated.delay(450),
       Animated.timing(swing, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.cubic), useNativeDriver: native }),
@@ -78,7 +92,7 @@ export function DoorIntro({ design, onDone, onThrough }: { design: Design; onDon
       open.stop();
       walk.stop();
     };
-  }, [swing, through, onDone, onThrough]);
+  }, [swing, through, onDone, onThrough, hold]);
 
   const leftRot = swing.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-108deg'] });
   const rightRot = swing.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '108deg'] });
@@ -90,6 +104,7 @@ export function DoorIntro({ design, onDone, onThrough }: { design: Design; onDon
       { translateX: from === 'left' ? leafW / 2 : -leafW / 2 },
     ],
   });
+  const frameWood = shade(WOODS[design.door.wood].dark, -0.1);
 
   return (
     <Animated.View
@@ -98,35 +113,46 @@ export function DoorIntro({ design, onDone, onThrough }: { design: Design; onDon
         StyleSheet.absoluteFill,
         styles.overlay,
         {
-          backgroundColor: palette.wall,
           opacity: through.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 0.85, 0] }),
           transform: [{ scale: through.interpolate({ inputRange: [0, 1], outputRange: [1, 3.2] }) }],
         },
       ]}>
-      <View style={[styles.floor, { backgroundColor: palette.floor }]} />
-      <View style={[styles.frame, { width: doorW + 28, height: doorH + 14 }]}>
-        <Svg width={doorW + 28} height={doorH + 14} style={StyleSheet.absoluteFill}>
-          <Path d={outline(design.door.style, doorW + 28, doorH + 14)} fill={shade(WOODS[design.door.wood].dark, -0.1)} />
-        </Svg>
-        <View style={{ width: doorW, height: doorH }}>
-          <Svg width={doorW} height={doorH} style={StyleSheet.absoluteFill}>
-            <Path d={outline(design.door.style, doorW, doorH)} fill="#ffe3a8" />
-          </Svg>
-          {double ? (
-            <View style={{ flexDirection: 'row' }}>
-              <Animated.View style={hinge(leftRot, 'left')}>
-                <Leaf design={design} w={leafW} h={doorH} side="left" />
-              </Animated.View>
-              <Animated.View style={hinge(rightRot, 'right')}>
-                <Leaf design={design} w={leafW} h={doorH} side="right" />
-              </Animated.View>
-            </View>
-          ) : (
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <Mask id="doorway" maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
+            <Rect x={0} y={0} width={width} height={height} fill="#fff" />
+            <G transform={`translate(${doorX} ${doorY})`}>
+              <Path d={outline(design.door.style, doorW, doorH)} fill="#000" />
+            </G>
+          </Mask>
+        </Defs>
+        <G mask="url(#doorway)">
+          <Rect x={0} y={0} width={width} height={floorY} fill={palette.wall} />
+          <Rect x={0} y={floorY} width={width} height={Math.max(0, height - floorY)} fill={palette.floor} />
+          <G transform={`translate(${frameX} ${frameY})`}>
+            <Path d={outline(design.door.style, frameW, frameH)} fill={frameWood} />
+          </G>
+        </G>
+        {/* a little shadow just inside the frame, so the room reads as beyond the doorway */}
+        <G transform={`translate(${doorX} ${doorY})`}>
+          <Path d={outline(design.door.style, doorW, doorH)} fill="none" stroke="#000" strokeOpacity={0.35} strokeWidth={6} />
+        </G>
+      </Svg>
+      <View style={{ position: 'absolute', left: doorX, top: doorY, width: doorW, height: doorH, flexDirection: 'row' }}>
+        {double ? (
+          <>
             <Animated.View style={hinge(leftRot, 'left')}>
-              <Leaf design={design} w={leafW} h={doorH} side="full" />
+              <Leaf design={design} w={leafW} h={doorH} side="left" />
             </Animated.View>
-          )}
-        </View>
+            <Animated.View style={hinge(rightRot, 'right')}>
+              <Leaf design={design} w={leafW} h={doorH} side="right" />
+            </Animated.View>
+          </>
+        ) : (
+          <Animated.View style={hinge(leftRot, 'left')}>
+            <Leaf design={design} w={leafW} h={doorH} side="full" />
+          </Animated.View>
+        )}
       </View>
     </Animated.View>
   );
@@ -147,7 +173,5 @@ export function DoorPreview({ design, width }: { design: Design; width: number }
 }
 
 const styles = StyleSheet.create({
-  overlay: { zIndex: 100, alignItems: 'center', justifyContent: 'center' },
-  floor: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '18%' },
-  frame: { alignItems: 'center', justifyContent: 'flex-end', marginTop: '6%' },
+  overlay: { zIndex: 100 },
 });

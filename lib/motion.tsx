@@ -9,6 +9,8 @@ export const nativeDriver = Platform.OS !== 'web';
 type Motion = {
   /** 0 while the door is still opening, 1 once the reader has walked into the room. */
   entrance: Animated.Value;
+  /** Hold the room where the walk in starts (while it's seen through the opening door). */
+  hold: () => void;
   /** Begin the walk into the room. */
   enter: () => void;
   /** The system's Reduce Motion setting is on: keep everything still. */
@@ -29,6 +31,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 
   const [motion] = useState<Omit<Motion, 'reduced'>>(() => ({
     entrance,
+    hold: () => entrance.setValue(0),
     enter: () => {
       entrance.setValue(0);
       // Not on the native driver: it shares a transform with the arrival zoom, which runs in JS.
