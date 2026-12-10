@@ -98,44 +98,65 @@ export async function findBooks(text: string, signal?: AbortSignal): Promise<Fou
 
 const COVER_TIMEOUT_MS = 8000;
 
-/**
- * The cover of a real edition of a book, looked up on Open Library by title (and author, when given).
- * Resolves to null when nothing has a cover, the search is slow, or the device is offline: never throws.
- */
-export async function findCover(title: string, author?: string | null): Promise<string | null> {
-  if (!title.trim()) return null;
-  const params = new URLSearchParams({ title: title.trim(), limit: '5', fields: 'cover_i' });
-  if (author?.trim()) params.set('author', author.trim());
+/** "Chosen (Nightmare Misfits Book 2)" → "Chosen"; "Maria  Warren" → "Maria Warren". */
+const forSearch = (s: string) => s.replace(/\s*[([][^()[\]]*[)\]]\s*$/, '').replace(/\s+/g, ' ').trim();
+
+/** A cover was found, there is none to find, or the lookup failed (offline, slow, or asked to wait). */
+export type CoverLookup = { url: string } | 'none' | 'failed';
+
+async function getJson<T>(url: string): Promise<T | 'failed'> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), COVER_TIMEOUT_MS);
   try {
-    const res = await fetch(`https://openlibrary.org/search.json?${params}`, { signal: abort.signal });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { docs?: { cover_i?: number }[] };
-    const id = json.docs?.find((d) => d.cover_i)?.cover_i;
-    return id ? `https://covers.openlibrary.org/b/id/${id}-M.jpg` : null;
+    const res = await fetch(url, { signal: abort.signal });
+    return res.ok ? ((await res.json()) as T) : 'failed';
   } catch {
-    return null;
+    return 'failed';
   } finally {
     clearTimeout(timer);
   }
 }
 
+async function openLibraryCover(title: string, author: string): Promise<CoverLookup> {
+  const params = new URLSearchParams({ title, limit: '5', fields: 'cover_i' });
+  if (author) params.set('author', author);
+  const json = await getJson<{ docs?: { cover_i?: number }[] }>(`https://openlibrary.org/search.json?${params}`);
+  if (json === 'failed') return 'failed';
+  const id = json.docs?.find((d) => d.cover_i)?.cover_i;
+  return id ? { url: `https://covers.openlibrary.org/b/id/${id}-M.jpg` } : 'none';
+}
+
+/** Google Books has far more indie and ebook-only titles than Open Library. No key is needed. */
+async function googleBooksCover(title: string, author: string): Promise<CoverLookup> {
+  const q = `intitle:"${title.replace(/"/g, '')}"` + (author ? ` inauthor:"${author.replace(/"/g, '')}"` : '');
+  const params = new URLSearchParams({ q, maxResults: '5', printType: 'books', fields: 'items(volumeInfo/imageLinks)' });
+  const json = await getJson<{ items?: { volumeInfo?: { imageLinks?: { thumbnail?: string; smallThumbnail?: string } } }[] }>(
+    `https://www.googleapis.com/books/v1/volumes?${params}`
+  );
+  if (json === 'failed') return 'failed';
+  const links = json.items?.find((i) => i.volumeInfo?.imageLinks)?.volumeInfo?.imageLinks;
+  const url = links?.thumbnail ?? links?.smallThumbnail;
+  // Served over http with a page-curl effect; ask for https and a flat cover.
+  return url ? { url: url.replace(/^http:/, 'https:').replace(/&edge=curl/, '') } : 'none';
+}
+
 /**
- * Looks up covers for many books, a few at a time so Open Library isn't flooded, calling `onCover` as each is found.
- * Never throws: a book with no cover found keeps its drawn one.
+ * Looks for a book's cover on Open Library, then on Google Books. 'failed' means one of them
+ * couldn't be asked (offline, slow, or too many requests), so it's worth trying again later.
  */
-export async function findCovers(
-  books: { id: string; title: string; author: string }[],
-  onCover: (id: string, coverUrl: string) => Promise<unknown>,
-  parallel = 3
-) {
-  const queue = [...books];
-  const worker = async () => {
-    for (let b = queue.shift(); b; b = queue.shift()) {
-      const url = await findCover(b.title, b.author);
-      if (url) await onCover(b.id, url).catch(() => {});
-    }
-  };
-  await Promise.all(Array.from({ length: parallel }, worker));
+export async function lookUpCover(title: string, author?: string | null): Promise<CoverLookup> {
+  const t = forSearch(title);
+  const a = forSearch(author ?? '');
+  if (!t) return 'none';
+  const ol = await openLibraryCover(t, a);
+  if (ol !== 'none' && ol !== 'failed') return ol;
+  const gb = await googleBooksCover(t, a);
+  if (gb !== 'none' && gb !== 'failed') return gb;
+  return ol === 'failed' || gb === 'failed' ? 'failed' : 'none';
+}
+
+/** The cover of a book, or null when none is found or the lookup fails. Never throws. */
+export async function findCover(title: string, author?: string | null): Promise<string | null> {
+  const r = await lookUpCover(title, author);
+  return typeof r === 'object' ? r.url : null;
 }

@@ -7,7 +7,7 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'rea
 import { BookForm, formFromBook, formToColumns, type BookFormValues } from '@/components/BookForm';
 import { Body, Button, ErrorText, Field, Heading, Icon, Page, Section, usePalette } from '@/components/ui';
 import { shade } from '@/lib/design';
-import { findBooks, findCover, type FoundBook } from '@/lib/discover';
+import { findBooks, type FoundBook } from '@/lib/discover';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
 
@@ -15,7 +15,7 @@ const norm = (s: string) => s.trim().toLowerCase();
 const SEARCH_DELAY_MS = 450;
 
 export default function NewBookScreen() {
-  const { books, addBook, startReading, updateBook } = useLibrary();
+  const { books, addBook, startReading } = useLibrary();
   const p = usePalette();
   const [query, setQuery] = useState('');
   /** The latest search that came back, with the text it was for. */
@@ -72,12 +72,7 @@ export default function NewBookScreen() {
         value.tagIds
       );
       if (cols.status === 'reading') await startReading(book.id);
-      // No cover yet: look for one in the background. The book shows its drawn cover until one turns up.
-      if (!book.cover_url) {
-        findCover(book.title, book.author)
-          .then((cover_url) => (cover_url ? updateBook(book.id, { cover_url }) : undefined))
-          .catch(() => {}); // keep the drawn cover if the save fails
-      }
+      // No cover yet: the cover finder looks for one in the background (see lib/covers.ts).
       router.replace({ pathname: '/book/[id]', params: { id: book.id } });
     } catch (e) {
       setError((e as Error).message);

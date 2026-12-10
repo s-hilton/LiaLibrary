@@ -43,7 +43,7 @@ type LibraryState = {
 const Ctx = createContext<LibraryState | null>(null);
 
 const BOOK_COLUMNS =
-  'id,title,author,status,spice,genre,rating,owned,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,source_key,created_at,book_tags(tag_id)';
+  'id,title,author,status,spice,genre,rating,owned,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,cover_checked_at,source_key,created_at,book_tags(tag_id)';
 
 type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
 const toBook = ({ book_tags, ...row }: BookRow): Book => ({
