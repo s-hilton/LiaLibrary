@@ -778,7 +778,6 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
     }
   }
 
-  const plank = Math.max(28, Math.min(46, iw / 6));
 
   return (
     <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -835,16 +834,9 @@ function Frame({ geo, wood, back, rowH, accent, slidingBoards }: { geo: Geometry
           <Path d={outer} fill={light.across} />
           <Path d={outer} fill={light.down} opacity={0.6} />
           <Path d={outer} fill="none" stroke={shade(wood.dark, -0.2)} strokeWidth={1.5} />
-          {/* back panel: planks with a little grain, in shadow at the sides and under each board */}
+          {/* back panel: a plain colour, in shadow at the sides and under each board */}
           <Path d={inner} fill={`url(#${id('back')})`} />
-          <Texture name="wood" x={ix} y={0} width={iw} height={height} clip={`url(#${id('clip')})`} opacity={0.3} />
           <G clipPath={`url(#${id('clip')})`}>
-            {Array.from({ length: Math.ceil(fw / plank) }, (_, i) => (
-              <G key={i}>
-                <Line x1={fx + post + (i + 1) * plank} y1={0} x2={fx + post + (i + 1) * plank} y2={height} stroke="#000" strokeOpacity={0.3} strokeWidth={1} />
-                <Line x1={fx + post + (i + 1) * plank + 1} y1={0} x2={fx + post + (i + 1) * plank + 1} y2={height} stroke="#fff" strokeOpacity={0.06} strokeWidth={1} />
-              </G>
-            ))}
             {rows.map((row, r) => (
               <Rect key={r} x={row.x} y={row.y} width={row.w} height={Math.min(34, rowH * 0.3)} fill={`url(#${id('drop')})`} />
             ))}

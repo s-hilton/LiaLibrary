@@ -620,7 +620,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       </Defs>
 
       <Rect x={0} y={0} width={W} height={floorY} fill={`url(#${id('wall')})`} />
-      <Texture name="plaster" x={0} y={0} width={W} height={floorY} opacity={0.45} />
+      {!bare && <Texture name="plaster" x={0} y={0} width={W} height={floorY} opacity={0.45} />}
       {/* light from the window or fire spilling onto the wall around it */}
       {!bare && <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />}
       {!standsOnFloor && feature}
