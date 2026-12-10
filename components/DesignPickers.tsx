@@ -1,87 +1,101 @@
 // Pickers shared by setup and customize: vibe, wood, palette and bookcase style.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { entries, Icon, OptionPicker, usePalette } from '@/components/ui';
-import { Backdrop } from '@/components/library/Backdrop';
-import { FilmGrain } from '@/components/library/materials';
-import { RoomLife } from '@/components/library/RoomLife';
+import { ROOM, RoomPicture, type Crop } from '@/components/library/RoomPicture';
 import { Bookcase, geometry } from '@/components/library/Bookcase';
-import { BOOKCASE_GROUPS, BOOKCASE_STYLES, designFromVibe, PALETTES, shade, VIBES, WOODS, type BookcaseStyleId, type Design, type PaletteId, type VibeId, type WoodId } from '@/lib/design';
+import { BACKDROPS, BOOKCASE_GROUPS, BOOKCASE_STYLES, designFromVibe, PALETTES, shade, VIBES, WOODS, type BackdropId, type BookcaseStyleId, type Design, type PaletteId, type VibeId, type WoodId } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { SAMPLE_BOOKS } from '@/lib/sample';
 
 export const woodOptions = (Object.keys(WOODS) as WoodId[]).map((id) => ({ id, label: WOODS[id].name }));
 export const bookcaseOptions = entries(BOOKCASE_STYLES);
 
-// Each vibe card is a little window into that vibe's room: the real backdrop (its window or
-// fireplace, panelling and floor), drawn at room size and scaled down so none of its detail is
-// lost, with the vibe's own bookcase standing on the floorboards beside it.
-const ROOM_W = 600; // the room is drawn at this size, then scaled to the card
-const ROOM_H = 560;
-const ROOM_FLOOR = 420;
-// The slice of the room the card shows: a little to the right of centre, so the window or fireplace
-// sits left of middle and the bookcase has its own corner, cut off by the card's edge.
-const CROP_X = 30;
-const CROP_TOP = 62;
-const CROP_W = 560;
-const CROP_H = 440;
+// Each vibe card is a little window into that vibe's room (its window or fireplace, panelling and
+// floor) with the vibe's own bookcase standing on the floorboards beside it.
+// The slice of the room a vibe card shows: the window or fireplace a little left of middle, and the
+// bookcase in its own corner, cut off by the card's edge.
+const VIBE_CROP: Crop = { x: 30, y: 62, w: 560, h: 440 };
 const CASE_W = 150;
 const CASE_ROW = 66;
-const CASE_X = CROP_X + 462;
+const CASE_X = VIBE_CROP.x + 462;
 
 function VibeRoom({ id, width }: { id: VibeId; width: number }) {
   const look = designFromVibe(id);
-  const k = width / CROP_W;
   const caseH = geometry(look.bookcaseStyle, CASE_W, 3, CASE_ROW).height;
-  const caseFoot = ROOM_FLOOR + 30; // a step in front of the wall
+  const caseFoot = ROOM.floor + 30; // a step in front of the wall
   return (
-    <View style={{ width, height: CROP_H * k, overflow: 'hidden' }} pointerEvents="none">
-      <View style={{ width: ROOM_W, height: ROOM_H, transform: [{ scale: k }], transformOrigin: 'top left', left: -CROP_X * k, top: -CROP_TOP * k }}>
-        <Backdrop design={look} width={ROOM_W} height={ROOM_H} floorY={ROOM_FLOOR} live />
-        <RoomLife design={look} width={ROOM_W} height={ROOM_H} floorY={ROOM_FLOOR} still />
-        {/* the bookcase stands on the floorboards with its shadow under it */}
-        <View style={[styles.roomShadow, { left: CASE_X - 12, top: caseFoot - 8, width: CASE_W + 24 }]} />
-        <View style={{ position: 'absolute', left: CASE_X, top: caseFoot - caseH, width: CASE_W }}>
-          <Bookcase shelf="read" books={SAMPLE_BOOKS} design={look} rowHeight={CASE_ROW} minRows={3} rows={3} />
-        </View>
+    <RoomPicture design={look} width={width} crop={VIBE_CROP} still>
+      <View style={[styles.roomShadow, { left: CASE_X - 12, top: caseFoot - 8, width: CASE_W + 24 }]} />
+      <View style={{ position: 'absolute', left: CASE_X, top: caseFoot - caseH, width: CASE_W }}>
+        <Bookcase shelf="read" books={SAMPLE_BOOKS} design={look} rowHeight={CASE_ROW} minRows={3} rows={3} />
       </View>
-      <FilmGrain opacity={0.05} />
-    </View>
+    </RoomPicture>
   );
 }
 
 export function VibePicker({ value, onChange }: { value: VibeId; onChange: (v: VibeId) => void }) {
-  const p = usePalette();
-  const [cardW, setCardW] = useState(0);
   return (
     <View style={styles.grid}>
-      {(Object.keys(VIBES) as VibeId[]).map((id, i) => {
+      {(Object.keys(VIBES) as VibeId[]).map((id) => {
         const v = VIBES[id];
         const pal = PALETTES[v.preset.palette];
-        const on = id === value;
         return (
-          <Pressable
-            key={id}
-            onPress={() => onChange(id)}
-            onLayout={i === 0 ? (e) => setCardW(Math.floor(e.nativeEvent.layout.width) - 6) : undefined}
-            accessibilityRole="button"
-            accessibilityLabel={`${v.name}: ${v.blurb}`}
-            accessibilityState={{ selected: on }}
-            style={[styles.vibe, { backgroundColor: shade(pal.wall, -0.22), borderColor: on ? p.accent : shade(p.paper, -0.12) }]}>
-            {cardW > 0 && <VibeRoom id={id} width={cardW} />}
-            <View style={[styles.vibeLabel, { backgroundColor: shade(pal.wall, -0.22), borderTopColor: WOODS[v.preset.wood].base }]}>
-              <Text style={[styles.vibeName, { color: pal.ink }]} numberOfLines={1}>{v.name}</Text>
-              <Text style={[styles.vibeBlurb, { color: pal.ink }]} numberOfLines={2}>{v.blurb}</Text>
-            </View>
-            {on && (
-              <View style={[styles.tick, { backgroundColor: p.accent }]}>
-                <Icon name="check" size={14} color="#fff" />
-              </View>
-            )}
-          </Pressable>
+          <RoomCard key={id} on={id === value} label={v.name} sub={v.blurb} wall={pal.wall} ink={pal.ink} wood={WOODS[v.preset.wood].base} onPress={() => onChange(id)} picture={(w) => <VibeRoom id={id} width={w} />} />
         );
       })}
+      <GridFiller />
+    </View>
+  );
+}
+
+/** Empty cards at the end of a grid, so a card alone on the last row is no wider than the rest. */
+const GridFiller = () => (
+  <>
+    <View style={[styles.vibe, styles.filler]} />
+    <View style={[styles.vibe, styles.filler]} />
+  </>
+);
+
+/** A card that shows a picture of a room above its name, with a tick when chosen. */
+function RoomCard({ on, label, sub, wall, ink, wood, onPress, picture }: { on: boolean; label: string; sub?: string; wall: string; ink: string; wood: string; onPress: () => void; picture: (width: number) => ReactNode }) {
+  const p = usePalette();
+  const [width, setWidth] = useState(0);
+  return (
+    <Pressable
+      onPress={onPress}
+      onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width) - 6)}
+      accessibilityRole="button"
+      accessibilityLabel={sub ? `${label}: ${sub}` : label}
+      accessibilityState={{ selected: on }}
+      style={[styles.vibe, { backgroundColor: shade(wall, -0.22), borderColor: on ? p.accent : shade(p.paper, -0.12) }]}>
+      {width > 0 && picture(width)}
+      <View style={[styles.vibeLabel, { backgroundColor: shade(wall, -0.22), borderTopColor: wood }, !sub && { minHeight: 0 }]}>
+        <Text style={[styles.vibeName, { color: ink }]} numberOfLines={1}>{label}</Text>
+        {!!sub && <Text style={[styles.vibeBlurb, { color: ink }]} numberOfLines={2}>{sub}</Text>}
+      </View>
+      {on && (
+        <View style={[styles.tick, { backgroundColor: p.accent }]}>
+          <Icon name="check" size={14} color="#fff" />
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+// Backdrop cards show the middle of the room: the window or fireplace and the floor in front of it.
+const BACKDROP_CROP: Crop = { x: 50, y: 66, w: 500, h: 440 };
+
+/** Backdrop picker: a little picture of the room with each backdrop, in your own colours and wood. */
+export function BackdropPicker({ design, value, onChange }: { design: Design; value: BackdropId; onChange: (v: BackdropId) => void }) {
+  const pal = PALETTES[design.palette];
+  return (
+    <View style={styles.grid}>
+      {(Object.keys(BACKDROPS) as BackdropId[]).map((id) => (
+        <RoomCard key={id} on={id === value} label={BACKDROPS[id]} wall={pal.wall} ink={pal.ink} wood={WOODS[design.wood].base} onPress={() => onChange(id)} picture={(w) => <RoomPicture design={{ ...design, backdrop: id, roomHide: {} }} width={w} crop={BACKDROP_CROP} still />} />
+      ))}
+      <GridFiller />
     </View>
   );
 }
@@ -165,6 +179,7 @@ export const applyVibe = (d: Design, vibe: VibeId): Design => {
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   vibe: { width: 160, flexGrow: 1, flexBasis: 160, maxWidth: 260, borderRadius: 12, borderWidth: 3, overflow: 'hidden' },
+  filler: { height: 0, borderWidth: 0, marginBottom: -10 },
   vibeLabel: { borderTopWidth: 3, paddingHorizontal: 10, paddingTop: 7, paddingBottom: 9, minHeight: 62 },
   vibeName: { fontFamily: serif, fontWeight: '700', fontSize: 15 },
   vibeBlurb: { fontSize: 12, opacity: 0.8, marginTop: 1 },

@@ -2,16 +2,16 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { applyVibe, BookcaseStylePicker, PalettePicker, VibePicker, WoodPicker, woodOptions } from '@/components/DesignPickers';
-import { BackdropPreview } from '@/components/library/Backdrop';
+import { applyVibe, BackdropPicker, BookcaseStylePicker, PalettePicker, VibePicker, WoodPicker, woodOptions } from '@/components/DesignPickers';
 import { Bookcase } from '@/components/library/Bookcase';
 import { Dagger } from '@/components/library/Dagger';
 import { DoorPreview } from '@/components/library/Door';
 import { PodiumArt } from '@/components/library/Podium';
+import { RoomPreview } from '@/components/library/RoomPicture';
 import { Spine } from '@/components/library/Spine';
 import { Body, Button, entries, ErrorText, Field, Heading, Icon, OptionPicker, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
-import { BACKDROPS, WEATHER, DAGGER_STYLES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
+import { WEATHER, DAGGER_STYLES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
 import { useLibrary } from '@/lib/library';
 import { finishedThisYear, shelfLabel } from '@/lib/queries';
 import { SAMPLE_BOOKS } from '@/lib/sample';
@@ -102,9 +102,9 @@ export default function CustomizeScreen() {
         <PalettePicker value={design.palette} onChange={(v) => change((d) => ({ ...d, palette: v }))} />
       </Section>
       <Section title="Room backdrop">
-        <BackdropPreview design={design} />
+        <RoomPreview design={design} />
         <View style={{ marginTop: 10 }}>
-          <OptionPicker options={entries(BACKDROPS)} value={design.backdrop} onChange={(v) => change((d) => ({ ...d, backdrop: v }))} />
+          <BackdropPicker design={design} value={design.backdrop} onChange={(v) => change((d) => ({ ...d, backdrop: v }))} />
         </View>
       </Section>
       <Section title="Decorate the room">
