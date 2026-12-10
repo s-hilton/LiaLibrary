@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -54,6 +54,15 @@ function RootNavigator() {
   useCoverFinder(); // books without a cover get one in the background
   useSpiceFinder(); // and books without a spice level get one
   const palette = PALETTES[design.palette];
+  const showDoor = !!session && !!library && !doorOpened;
+
+  // The door always opens onto the podium: whatever screen was open last (Stats, a bookcase, a
+  // book, or a web address that was reloaded) is cleared away behind it before it swings open.
+  useEffect(() => {
+    if (!showDoor) return;
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/');
+  }, [showDoor]);
 
   if (authLoading || (session && isLoading && !library)) {
     return (
@@ -103,7 +112,7 @@ function RootNavigator() {
           <Stack.Screen name="customize/bookcase" options={{ title: 'Bookcase' }} />
         </Stack.Protected>
       </Stack>
-      {session && library && !doorOpened && <DoorIntro design={design} onDone={onDoorDone} onThrough={enter} />}
+      {showDoor && <DoorIntro design={design} onDone={onDoorDone} onThrough={enter} />}
     </ThemeProvider>
   );
 }
