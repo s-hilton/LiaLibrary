@@ -24,7 +24,15 @@ export type GemId = 'none' | 'ruby' | 'emerald' | 'sapphire' | 'amethyst';
 export type BackdropId = 'hearth' | 'arched_window' | 'forest' | 'rose_window' | 'gallery' | 'starry' | 'seaside' | 'harvest_moon' | 'chandelier' | 'blossom' | 'sunburst';
 export type RoomItemKind =
   | 'landscape' | 'still_life' | 'seascape' | 'mirror' | 'wall_clock' | 'window' | 'sconce'
-  | 'fireplace' | 'armchair' | 'side_table' | 'plant' | 'globe' | 'book_stack' | 'candelabra' | 'cat';
+  | 'fireplace' | 'armchair' | 'side_table' | 'plant' | 'globe' | 'book_stack' | 'candelabra' | 'cat'
+  | 'portrait' | 'tapestry' | 'old_map' | 'wreath' | 'wall_shelf' | 'moon_phases' | 'fairy_lights' | 'hanging_plant' | 'sun_mirror'
+  | 'floor_lamp' | 'grandfather_clock' | 'desk' | 'chaise' | 'pouf' | 'trunk' | 'harp' | 'telescope' | 'birdcage'
+  | 'fern' | 'fiddle_fig' | 'monstera' | 'pampas' | 'dog' | 'gramophone' | 'cauldron' | 'pillar_candles';
+export type RoomItemGroup = 'wall' | 'furniture' | 'plants' | 'lights' | 'curios';
+export type RugId =
+  | 'none' | 'persian' | 'oushak' | 'braided' | 'sheepskin' | 'kilim' | 'moroccan'
+  | 'celestial' | 'aubusson' | 'checker' | 'deco_fan' | 'moss' | 'shell';
+export type CurtainStyleId = 'none' | 'tied' | 'panels' | 'sheer' | 'swag' | 'cafe' | 'pelmet';
 
 /** Something placed in the podium room. Positions are fractions of the room, so they fit any screen. */
 export type RoomItem = {
@@ -40,7 +48,18 @@ export type RoomItem = {
 };
 
 export type WeatherId = 'clear' | 'rain' | 'snow';
-export type KnickknackKind = 'candle' | 'plant' | 'bookend' | 'lantern' | 'teacup' | 'crystal' | 'skull' | 'hourglass';
+export type KnickknackKind =
+  | 'candle' | 'plant' | 'bookend' | 'lantern' | 'teacup' | 'crystal' | 'skull' | 'hourglass'
+  // plants
+  | 'succulent' | 'cactus' | 'trailing_ivy' | 'snake_plant' | 'bonsai' | 'flower_vase' | 'mushrooms'
+  // crystals
+  | 'amethyst' | 'rose_quartz' | 'crystal_ball' | 'quartz_points' | 'selenite' | 'geode'
+  // animals
+  | 'cat' | 'owl' | 'raven' | 'frog' | 'bunny' | 'fox' | 'snail'
+  // curios
+  | 'potions' | 'globe' | 'snow_globe' | 'music_box' | 'inkwell' | 'photo' | 'seashell' | 'pumpkin'
+  | 'moon_lamp' | 'bust' | 'tarot' | 'perfume' | 'pocket_watch' | 'jar_lights';
+export type KnickknackGroup = 'classics' | 'plants' | 'crystals' | 'animals' | 'curios';
 
 export type BookcaseDesign = {
   matchRoom: boolean;
@@ -74,6 +93,10 @@ export type Design = {
   roomItems: RoomItem[];
   /** Parts of the theme's room the reader has taken out: its centrepiece (fireplace, window...) and rug. */
   roomHide: { feature?: boolean; rug?: boolean };
+  /** The rug in front of the podium. */
+  rug: RugId;
+  /** Curtains on every window in the room (the backdrop's and any placed ones); none until added. */
+  curtains: { style: CurtainStyleId; color: string | null };
   bookcases: Partial<Record<ShelfKey, BookcaseDesign>>;
   knickknacks: Knickknack[];
 };
@@ -274,23 +297,118 @@ export const BACKDROPS: Record<BackdropId, string> = {
   blossom: 'Blossom window',
   sunburst: 'Gilded sunburst',
 };
-export const ROOM_ITEMS: Record<RoomItemKind, { name: string; place: 'wall' | 'floor' }> = {
-  landscape: { name: 'Landscape painting', place: 'wall' },
-  still_life: { name: 'Flower painting', place: 'wall' },
-  seascape: { name: 'Sea painting', place: 'wall' },
-  mirror: { name: 'Mirror', place: 'wall' },
-  wall_clock: { name: 'Clock', place: 'wall' },
-  window: { name: 'Window', place: 'wall' },
-  sconce: { name: 'Wall candle', place: 'wall' },
-  fireplace: { name: 'Fireplace', place: 'floor' },
-  armchair: { name: 'Armchair', place: 'floor' },
-  side_table: { name: 'Lamp table', place: 'floor' },
-  plant: { name: 'Plant', place: 'floor' },
-  globe: { name: 'Globe', place: 'floor' },
-  book_stack: { name: 'Book stack', place: 'floor' },
-  candelabra: { name: 'Candle stand', place: 'floor' },
-  cat: { name: 'Sleeping cat', place: 'floor' },
+export const ROOM_ITEMS: Record<RoomItemKind, { name: string; place: 'wall' | 'floor'; group: RoomItemGroup }> = {
+  landscape: { name: 'Landscape painting', place: 'wall', group: 'wall' },
+  still_life: { name: 'Flower painting', place: 'wall', group: 'wall' },
+  seascape: { name: 'Sea painting', place: 'wall', group: 'wall' },
+  portrait: { name: 'Portrait', place: 'wall', group: 'wall' },
+  tapestry: { name: 'Tapestry', place: 'wall', group: 'wall' },
+  old_map: { name: 'Old map', place: 'wall', group: 'wall' },
+  mirror: { name: 'Mirror', place: 'wall', group: 'wall' },
+  sun_mirror: { name: 'Sunburst mirror', place: 'wall', group: 'wall' },
+  wall_clock: { name: 'Clock', place: 'wall', group: 'wall' },
+  window: { name: 'Window', place: 'wall', group: 'wall' },
+  wreath: { name: 'Wreath', place: 'wall', group: 'wall' },
+  moon_phases: { name: 'Moon phases', place: 'wall', group: 'wall' },
+  wall_shelf: { name: 'Wall shelf', place: 'wall', group: 'wall' },
+  armchair: { name: 'Armchair', place: 'floor', group: 'furniture' },
+  chaise: { name: 'Chaise longue', place: 'floor', group: 'furniture' },
+  pouf: { name: 'Tufted pouf', place: 'floor', group: 'furniture' },
+  desk: { name: 'Writing desk', place: 'floor', group: 'furniture' },
+  side_table: { name: 'Lamp table', place: 'floor', group: 'furniture' },
+  trunk: { name: 'Steamer trunk', place: 'floor', group: 'furniture' },
+  grandfather_clock: { name: 'Grandfather clock', place: 'floor', group: 'furniture' },
+  book_stack: { name: 'Book stack', place: 'floor', group: 'furniture' },
+  plant: { name: 'Plant', place: 'floor', group: 'plants' },
+  fern: { name: 'Fern', place: 'floor', group: 'plants' },
+  fiddle_fig: { name: 'Fiddle-leaf fig', place: 'floor', group: 'plants' },
+  monstera: { name: 'Monstera', place: 'floor', group: 'plants' },
+  pampas: { name: 'Pampas vase', place: 'floor', group: 'plants' },
+  hanging_plant: { name: 'Hanging plant', place: 'wall', group: 'plants' },
+  sconce: { name: 'Wall candle', place: 'wall', group: 'lights' },
+  fairy_lights: { name: 'Fairy lights', place: 'wall', group: 'lights' },
+  candelabra: { name: 'Candle stand', place: 'floor', group: 'lights' },
+  pillar_candles: { name: 'Pillar candles', place: 'floor', group: 'lights' },
+  floor_lamp: { name: 'Floor lamp', place: 'floor', group: 'lights' },
+  fireplace: { name: 'Fireplace', place: 'floor', group: 'lights' },
+  globe: { name: 'Globe', place: 'floor', group: 'curios' },
+  telescope: { name: 'Telescope', place: 'floor', group: 'curios' },
+  harp: { name: 'Harp', place: 'floor', group: 'curios' },
+  gramophone: { name: 'Gramophone', place: 'floor', group: 'curios' },
+  birdcage: { name: 'Birdcage', place: 'floor', group: 'curios' },
+  cauldron: { name: 'Cauldron', place: 'floor', group: 'curios' },
+  cat: { name: 'Sleeping cat', place: 'floor', group: 'curios' },
+  dog: { name: 'Sleeping dog', place: 'floor', group: 'curios' },
 };
+export const ROOM_ITEM_GROUPS: Record<RoomItemGroup, string> = {
+  wall: 'Wall',
+  furniture: 'Furniture',
+  plants: 'Plants',
+  lights: 'Lights & fire',
+  curios: 'Curios & pets',
+};
+
+export const RUGS: Record<RugId, string> = {
+  none: 'No rug',
+  persian: 'Persian medallion',
+  oushak: 'Faded rose',
+  braided: 'Braided rag',
+  sheepskin: 'Sheepskin',
+  kilim: 'Kilim',
+  moroccan: 'Moroccan shag',
+  celestial: 'Sun & moon',
+  aubusson: 'Rose garden',
+  checker: 'Checkerboard',
+  deco_fan: 'Deco fan',
+  moss: 'Mossy meadow',
+  shell: 'Scallop shell',
+};
+/** The rug each vibe starts with. */
+export const VIBE_RUGS: Record<VibeId, RugId> = {
+  cozy_cottage: 'braided',
+  dark_academia: 'persian',
+  enchanted_forest: 'moss',
+  gothic_romance: 'persian',
+  modern_minimal: 'moroccan',
+  fairytale: 'aubusson',
+  seaside: 'shell',
+  hedge_witch: 'kilim',
+  regency: 'aubusson',
+  cherry_blossom: 'oushak',
+  celestial: 'celestial',
+  autumn_harvest: 'kilim',
+  vampire: 'persian',
+  fae_garden: 'moss',
+  mermaid: 'shell',
+  art_deco: 'deco_fan',
+};
+
+export const CURTAIN_STYLES: Record<CurtainStyleId, string> = {
+  none: 'No curtains',
+  tied: 'Tied-back drapes',
+  panels: 'Long panels',
+  sheer: 'Sheer voile',
+  swag: 'Swag & tails',
+  pelmet: 'Pelmet & drapes',
+  cafe: 'Café curtain',
+};
+/** Curtain fabrics; null is the room's own accent colour. */
+export const CURTAIN_COLORS: { name: string; color: string | null }[] = [
+  { name: 'Room colour', color: null },
+  { name: 'Ivory', color: '#efe6d2' },
+  { name: 'Blush', color: '#e9b2bc' },
+  { name: 'Dusty rose', color: '#b86a78' },
+  { name: 'Burgundy', color: '#6e1626' },
+  { name: 'Mustard', color: '#c8952c' },
+  { name: 'Sage', color: '#8ea47a' },
+  { name: 'Emerald', color: '#155c40' },
+  { name: 'Dusty blue', color: '#7d98b4' },
+  { name: 'Navy', color: '#1f2c58' },
+  { name: 'Lavender', color: '#a693c8' },
+  { name: 'Plum', color: '#4e2050' },
+  { name: 'Charcoal', color: '#33302e' },
+];
+export const curtainColor = (design: Design) => design.curtains.color ?? PALETTES[design.palette].accent;
 
 export const WEATHER: Record<WeatherId, string> = {
   clear: 'Clear',
@@ -335,15 +453,56 @@ export const PAINTS: { name: string; color: string | null }[] = [
   { name: 'Lilac', color: '#b49aea' },
   { name: 'Gold', color: '#d4a83a' },
 ];
-export const KNICKKNACKS: Record<KnickknackKind, string> = {
-  candle: 'Candle',
-  plant: 'Plant',
-  bookend: 'Bookend',
-  lantern: 'Lantern',
-  teacup: 'Teacup',
-  crystal: 'Crystal',
-  skull: 'Skull',
-  hourglass: 'Hourglass',
+export const KNICKKNACKS: Record<KnickknackKind, { name: string; group: KnickknackGroup }> = {
+  candle: { name: 'Candle', group: 'classics' },
+  lantern: { name: 'Lantern', group: 'classics' },
+  bookend: { name: 'Bookend', group: 'classics' },
+  teacup: { name: 'Teacup', group: 'classics' },
+  hourglass: { name: 'Hourglass', group: 'classics' },
+  skull: { name: 'Skull', group: 'classics' },
+  plant: { name: 'Plant', group: 'plants' },
+  succulent: { name: 'Succulent', group: 'plants' },
+  cactus: { name: 'Cactus', group: 'plants' },
+  trailing_ivy: { name: 'Trailing ivy', group: 'plants' },
+  snake_plant: { name: 'Snake plant', group: 'plants' },
+  bonsai: { name: 'Bonsai', group: 'plants' },
+  flower_vase: { name: 'Bud vase', group: 'plants' },
+  mushrooms: { name: 'Toadstools', group: 'plants' },
+  crystal: { name: 'Crystal', group: 'crystals' },
+  amethyst: { name: 'Amethyst cluster', group: 'crystals' },
+  rose_quartz: { name: 'Rose quartz', group: 'crystals' },
+  quartz_points: { name: 'Quartz points', group: 'crystals' },
+  selenite: { name: 'Selenite tower', group: 'crystals' },
+  geode: { name: 'Geode', group: 'crystals' },
+  crystal_ball: { name: 'Crystal ball', group: 'crystals' },
+  cat: { name: 'Cat', group: 'animals' },
+  owl: { name: 'Owl', group: 'animals' },
+  raven: { name: 'Raven', group: 'animals' },
+  frog: { name: 'Frog', group: 'animals' },
+  bunny: { name: 'Bunny', group: 'animals' },
+  fox: { name: 'Fox', group: 'animals' },
+  snail: { name: 'Snail', group: 'animals' },
+  potions: { name: 'Potions', group: 'curios' },
+  globe: { name: 'Globe', group: 'curios' },
+  snow_globe: { name: 'Snow globe', group: 'curios' },
+  music_box: { name: 'Music box', group: 'curios' },
+  inkwell: { name: 'Quill & ink', group: 'curios' },
+  photo: { name: 'Photo frame', group: 'curios' },
+  seashell: { name: 'Seashell', group: 'curios' },
+  pumpkin: { name: 'Pumpkin', group: 'curios' },
+  moon_lamp: { name: 'Moon lamp', group: 'curios' },
+  bust: { name: 'Marble bust', group: 'curios' },
+  tarot: { name: 'Tarot cards', group: 'curios' },
+  perfume: { name: 'Perfume', group: 'curios' },
+  pocket_watch: { name: 'Pocket watch', group: 'curios' },
+  jar_lights: { name: 'Jar of lights', group: 'curios' },
+};
+export const KNICKKNACK_GROUPS: Record<KnickknackGroup, string> = {
+  classics: 'Classics',
+  plants: 'Plants',
+  crystals: 'Crystals',
+  animals: 'Animals',
+  curios: 'Curios',
 };
 
 export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<Design, 'wood' | 'palette' | 'bookcaseStyle' | 'door' | 'podium' | 'spines' | 'dagger' | 'backdrop'> }> = {
@@ -414,7 +573,7 @@ export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<D
 
 export function designFromVibe(vibe: VibeId): Design {
   const p = VIBES[vibe].preset;
-  return { vibe, ...p, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, weather: 'clear', roomItems: [], roomHide: {}, bookcases: {}, knickknacks: [] };
+  return { vibe, ...p, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, weather: 'clear', roomItems: [], roomHide: {}, rug: VIBE_RUGS[vibe], curtains: { style: 'none', color: null }, bookcases: {}, knickknacks: [] };
 }
 
 /** Fill in anything missing (older rows, partial JSON) with the vibe's defaults. */
@@ -433,9 +592,15 @@ export function resolveDesign(partial: Partial<Design> | null | undefined): Desi
     weather: partial?.weather && WEATHER[partial.weather] ? partial.weather : base.weather,
     bookcaseStyle: partial?.bookcaseStyle && BOOKCASE_STYLES[partial.bookcaseStyle] ? partial.bookcaseStyle : base.bookcaseStyle,
     bookcases: partial?.bookcases ?? {},
-    knickknacks: partial?.knickknacks ?? [],
+    knickknacks: (partial?.knickknacks ?? []).filter((k) => KNICKKNACKS[k.kind]),
     roomItems: (partial?.roomItems ?? []).filter((it) => ROOM_ITEMS[it.kind]),
     roomHide: partial?.roomHide ?? {},
+    // Before rugs could be chosen, taking the rug out was a switch of its own.
+    rug: partial?.rug && RUGS[partial.rug] ? partial.rug : partial?.roomHide?.rug ? 'none' : base.rug,
+    curtains: {
+      style: partial?.curtains?.style && CURTAIN_STYLES[partial.curtains.style] ? partial.curtains.style : 'none',
+      color: partial?.curtains?.color ?? null,
+    },
   };
 }
 

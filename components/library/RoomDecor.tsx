@@ -1,13 +1,14 @@
 // The things placed in the podium room, and the tray for decorating it: add paintings, furniture
-// and the rest, drag them where they should go, resize, flip or remove them, and take out or bring
-// back the theme's own centrepiece and rug.
+// and the rest, drag them where they should go, resize, flip or remove them, choose the rug and
+// curtains, and take out or bring back the theme's own centrepiece.
 import { useRef, useState } from 'react';
 import { type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
-import { BACKDROPS, PALETTES, ROOM_ITEMS, shade, type Design, type RoomItem, type RoomItemKind } from '@/lib/design';
+import { BACKDROPS, PALETTES, ROOM_ITEM_GROUPS, ROOM_ITEMS, shade, type Design, type RoomItem, type RoomItemGroup, type RoomItemKind } from '@/lib/design';
 
 import { ROOM_ITEM_SIZE, RoomItemArt } from './RoomItems';
+import { CurtainPicker, RugPicker } from './RoomPickers';
 
 /** How big items are drawn in a room `width` wide: their usual size on a phone, a little larger on big screens. */
 export function roomUnit(width: number) {
@@ -106,13 +107,21 @@ function Ctl({ icon, label, onPress, bg, color }: { icon: IconName; label: strin
   );
 }
 
+type Tab = RoomItemGroup | 'rugs' | 'curtains';
+const TABS: { id: Tab; label: string }[] = [
+  ...(Object.keys(ROOM_ITEM_GROUPS) as RoomItemGroup[]).map((g) => ({ id: g as Tab, label: ROOM_ITEM_GROUPS[g] })),
+  { id: 'rugs', label: 'Rugs' },
+  { id: 'curtains', label: 'Curtains' },
+];
+
 /** The decorating tray along the bottom of the room. */
 export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorFraction, onDone }: { design: Design; selected: string | null; onSelect: (id: string | null) => void; updateDesign: (change: (d: Design) => Design) => void; floorFraction: number; onDone: () => void }) {
   const p = PALETTES[design.palette];
+  const [tab, setTab] = useState<Tab>('wall');
   const chosen = design.roomItems.find((it) => it.id === selected) ?? null;
   const change = (fn: (it: RoomItem) => RoomItem | null) =>
     updateDesign((d) => ({ ...d, roomItems: d.roomItems.flatMap((it) => (it.id === selected ? (fn(it) ?? []) : [it])) }));
-  const hide = (part: 'feature' | 'rug', hidden: boolean) => updateDesign((d) => ({ ...d, roomHide: { ...d.roomHide, [part]: hidden } }));
+  const hideFeature = (hidden: boolean) => updateDesign((d) => ({ ...d, roomHide: { ...d.roomHide, feature: hidden } }));
   const add = (kind: RoomItemKind) => {
     const it = placeNew(kind, design, floorFraction);
     updateDesign((d) => ({ ...d, roomItems: [...d.roomItems, it] }));
@@ -140,27 +149,44 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
           <Ctl bg={p.paper} color={p.paperInk} icon="check" label="Done with this one" onPress={() => onSelect(null)} />
         </View>
       ) : (
-        <Text style={{ color: p.paperInk, opacity: 0.75, marginBottom: 6 }}>Drag things to move them, tap one to resize or remove it, or add more:</Text>
+        <Text style={{ color: p.paperInk, opacity: 0.75, marginBottom: 6 }}>
+          {tab === 'rugs' ? 'Pick a rug for the floor:' : tab === 'curtains' ? 'Hang curtains at the windows, in any fabric:' : 'Drag things to move them, tap one to resize or remove it, or add more:'}
+        </Text>
       )}
       <View style={styles.ctlRow}>
         <Pill label="Done decorating" icon="check" color={p.paperInk} border={p.accent} onPress={onDone} />
-        <Pill label={design.roomHide.feature ? `Bring back the ${BACKDROPS[design.backdrop].toLowerCase()}` : `Remove the ${BACKDROPS[design.backdrop].toLowerCase()}`} icon={design.roomHide.feature ? 'plus' : 'close'} color={p.paperInk} border={p.wallTrim} onPress={() => hide('feature', !design.roomHide.feature)} />
-        <Pill label={design.roomHide.rug ? 'Bring back the rug' : 'Remove the rug'} icon={design.roomHide.rug ? 'plus' : 'close'} color={p.paperInk} border={p.wallTrim} onPress={() => hide('rug', !design.roomHide.rug)} />
+        <Pill label={design.roomHide.feature ? `Bring back the ${BACKDROPS[design.backdrop].toLowerCase()}` : `Remove the ${BACKDROPS[design.backdrop].toLowerCase()}`} icon={design.roomHide.feature ? 'plus' : 'close'} color={p.paperInk} border={p.wallTrim} onPress={() => hideFeature(!design.roomHide.feature)} />
       </View>
-      <ScrollView horizontal contentContainerStyle={styles.kinds} showsHorizontalScrollIndicator={false}>
-        {(Object.keys(ROOM_ITEMS) as RoomItemKind[]).map((kind) => {
-          const { w, h } = ROOM_ITEM_SIZE[kind];
-          const fit = Math.min(52 / w, 52 / h);
+      <ScrollView horizontal contentContainerStyle={styles.tabs} showsHorizontalScrollIndicator={false}>
+        {TABS.map((t) => {
+          const on = t.id === tab;
           return (
-            <Pressable key={kind} onPress={() => add(kind)} style={[styles.kind, { borderColor: p.wallTrim, backgroundColor: shade(p.wall, -0.1) }]} accessibilityLabel={`Add ${ROOM_ITEMS[kind].name}`}>
-              <View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
-                <RoomItemArt kind={kind} design={design} scale={fit} />
-              </View>
-              <Text style={{ fontSize: 11, color: p.ink, textAlign: 'center' }} numberOfLines={2}>{ROOM_ITEMS[kind].name}</Text>
+            <Pressable key={t.id} onPress={() => setTab(t.id)} style={[styles.tab, { borderColor: on ? p.accent : p.wallTrim, backgroundColor: on ? p.accent : 'transparent' }]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: on ? '#fff' : p.paperInk }}>{t.label}</Text>
             </Pressable>
           );
         })}
       </ScrollView>
+      {tab === 'rugs' ? (
+        <RugPicker design={design} onChange={updateDesign} ink={p.paperInk} border={p.wallTrim} accent={p.accent} />
+      ) : tab === 'curtains' ? (
+        <CurtainPicker design={design} onChange={updateDesign} ink={p.paperInk} border={p.wallTrim} accent={p.accent} />
+      ) : (
+        <ScrollView horizontal contentContainerStyle={styles.kinds} showsHorizontalScrollIndicator={false}>
+          {(Object.keys(ROOM_ITEMS) as RoomItemKind[]).filter((kind) => ROOM_ITEMS[kind].group === tab).map((kind) => {
+            const { w, h } = ROOM_ITEM_SIZE[kind];
+            const fit = Math.min(52 / w, 52 / h);
+            return (
+              <Pressable key={kind} onPress={() => add(kind)} style={[styles.kind, { borderColor: p.wallTrim, backgroundColor: shade(p.wall, -0.1) }]} accessibilityLabel={`Add ${ROOM_ITEMS[kind].name}`}>
+                <View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
+                  <RoomItemArt kind={kind} design={design} scale={fit} />
+                </View>
+                <Text style={{ fontSize: 11, color: p.ink, textAlign: 'center' }} numberOfLines={2}>{ROOM_ITEMS[kind].name}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -182,5 +208,7 @@ const styles = StyleSheet.create({
   ctl: { padding: 8, borderRadius: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4 },
   kinds: { gap: 8 },
+  tabs: { gap: 6, marginBottom: 8 },
+  tab: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
   kind: { alignItems: 'center', borderWidth: 1, borderRadius: 8, padding: 6, width: 80 },
 });

@@ -6,10 +6,11 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, FeGaussianBlur, Filter, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { PALETTES, shade, WOODS, type Design, type RoomItemKind } from '@/lib/design';
+import { curtainColor, PALETTES, shade, WOODS, type Design, type RoomItemKind } from '@/lib/design';
 
-import { drape } from './Curtain';
+import { curtains } from './Curtain';
 import { paintingScene } from './paintings';
+import { isMoreKind, MORE_ITEM_SIZE, moreItem } from './RoomItemsMore';
 import { countryside } from './windowViews';
 import { Fire, LiveFlame, SkyLife, useLoop, Weather } from './RoomLife';
 
@@ -30,6 +31,7 @@ export const ROOM_ITEM_SIZE: Record<RoomItemKind, { w: number; h: number }> = {
   book_stack: { w: 60, h: 48 },
   candelabra: { w: 54, h: 150 },
   cat: { w: 74, h: 40 },
+  ...MORE_ITEM_SIZE,
 };
 
 const GOLD = '#d1a23e';
@@ -142,10 +144,9 @@ export function RoomItemArt({ kind, design, scale = 1 }: { kind: RoomItemKind; d
           <Rect x={gx} y={gy} width={gw} height={gh} fill="none" stroke="#000" strokeOpacity={0.3} strokeWidth={2} />
           <Path d={`M${gx + gw * 0.1} ${gy + gh} L${gx + gw * 0.5} ${gy} L${gx + gw * 0.62} ${gy} L${gx + gw * 0.22} ${gy + gh} Z`} fill="#fff" opacity={0.08} />
           <Rect x={-4} y={h - 14} width={w + 6} height={9} rx={1.5} fill={wood.light} stroke={wood.dark} strokeWidth={1} />
-          {/* tied-back curtains, drawn at twice size and halved so the fabric's detail suits the small window */}
+          {/* the room's curtains, drawn at twice size and halved so the fabric's detail suits the small window */}
           <G transform="scale(0.5)">
-            {drape({ outer: -20, dir: 1, width: 20 + w * 0.56, top: 0, bottom: (h - 12) * 2, color: p.accent, id: id('cl') })}
-            {drape({ outer: w * 2 + 16, dir: -1, width: 20 + w * 0.56, top: 0, bottom: (h - 12) * 2, color: p.accent, id: id('cr') })}
+            {curtains({ style: design.curtains.style, color: curtainColor(design), x: 0, y: 20, w: w * 2 - 4, h: h * 2 - 52, id: id('cu'), rod: wood, margin: 20 })}
           </G>
         </G>
       );
@@ -316,6 +317,8 @@ export function RoomItemArt({ kind, design, scale = 1 }: { kind: RoomItemKind; d
     case 'cat':
       live = <SleepingCat w={w} h={h} scale={scale} />;
       break;
+    default:
+      if (isMoreKind(kind)) ({ art, live, defs } = moreItem(kind, { id, p, wood, scale, clock }));
   }
 
   return (

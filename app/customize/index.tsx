@@ -8,6 +8,7 @@ import { Dagger } from '@/components/library/Dagger';
 import { DoorPreview } from '@/components/library/Door';
 import { PodiumArt } from '@/components/library/Podium';
 import { RoomPreview } from '@/components/library/RoomPicture';
+import { CurtainPicker, RugPicker } from '@/components/library/RoomPickers';
 import { Spine } from '@/components/library/Spine';
 import { Body, Button, entries, ErrorText, Field, Heading, Icon, OptionPicker, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
@@ -85,7 +86,7 @@ export default function CustomizeScreen() {
       </Section>
 
       <Section title="Vibe">
-        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Choosing a vibe resets the room’s wood, colours, backdrop, door, podium, dagger and spines. Individual bookcases and decorations are kept.</Body>
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Choosing a vibe resets the room’s wood, colours, backdrop, rug, door, podium, dagger and spines. Individual bookcases, curtains and decorations are kept.</Body>
         <VibePicker value={design.vibe} onChange={(v) => change((d) => applyVibe(d, v))} />
       </Section>
 
@@ -107,9 +108,16 @@ export default function CustomizeScreen() {
           <BackdropPicker design={design} value={design.backdrop} onChange={(v) => change((d) => ({ ...d, backdrop: v }))} />
         </View>
       </Section>
+      <Section title="Rug">
+        <RugPicker design={design} onChange={change} ink={p.paperInk} border={shade(p.paper, -0.15)} accent={p.accent} />
+      </Section>
+      <Section title="Curtains">
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Windows start bare. Hang curtains at the backdrop’s window and any windows you add.</Body>
+        <CurtainPicker design={design} onChange={change} ink={p.paperInk} border={shade(p.paper, -0.15)} accent={p.accent} />
+      </Section>
       <Section title="Decorate the room">
         <Body muted style={{ marginBottom: 8, fontSize: 13 }}>
-          {design.roomItems.length ? `${design.roomItems.length} ${design.roomItems.length === 1 ? 'thing' : 'things'} in the room.` : 'Nothing added yet.'} Add paintings, a fireplace, windows, furniture and more, move them anywhere, or take out the backdrop’s own centrepiece and rug.
+          {design.roomItems.length ? `${design.roomItems.length} ${design.roomItems.length === 1 ? 'thing' : 'things'} in the room.` : 'Nothing added yet.'} Add paintings, tapestries, furniture, plants, lights, curios and pets, move them anywhere, or take out the backdrop’s own centrepiece.
         </Body>
         <Button label="Decorate the room" icon="flower-tulip-outline" kind="secondary" onPress={() => router.navigate({ pathname: '/', params: { decorate: String(Date.now()) } })} />
       </Section>

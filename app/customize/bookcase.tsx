@@ -55,7 +55,7 @@ export default function BookcaseCustomizeScreen() {
 
       <Section title="Decorations">
         <Body muted style={{ marginBottom: 8 }}>
-          {decorations ? `${decorations} on this bookcase.` : 'None yet.'} Add, move or remove candles, plants, bookends and more right on the shelves.
+          {decorations ? `${decorations} on this bookcase.` : 'None yet.'} Add, move or remove plants, crystals, little animals, candles and curios right on the shelves.
         </Body>
         <Button
           label="Decorate this bookcase"
