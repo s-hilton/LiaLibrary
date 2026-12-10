@@ -1,4 +1,5 @@
 // Pure helpers for filtering and summarising books (no network, easy to test).
+import { gatherSeries } from './series';
 import { CUSTOM_SHELF_COLUMN, CUSTOM_SHELVES, type Book, type BookStatus, type CustomShelf, type Library, type ShelfKey } from './types';
 
 export const STATUS_LABEL: Record<BookStatus, string> = {
@@ -20,11 +21,14 @@ export const customShelves = (library: Library | null | undefined): { shelf: Cus
     return name ? [{ shelf, name }] : [];
   });
 
+/** In the order they were added, so new books go onto the empty shelves after the last one, except that
+ * books of one series stand together, in series order (see lib/series.ts). */
 export const shelfBooks = (books: Book[], shelf: ShelfKey) =>
-  books
-    .filter((b) => b.status === shelf)
-    // In the order they were added, so new books go onto the empty shelves after the last one.
-    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.title.localeCompare(b.title));
+  gatherSeries(
+    books
+      .filter((b) => b.status === shelf)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.title.localeCompare(b.title))
+  );
 
 export type BookFilter = {
   author?: string; // case-insensitive "contains"
