@@ -25,6 +25,7 @@ export function BookRow({ book, showStatus = true }: { book: Book; showStatus?: 
         </Text>
       </View>
       {book.spice ? <Flames value={book.spice} size={13} /> : null}
+      {book.signed && <Icon name="signature-freehand" size={18} color={p.accent} accessibilityLabel="Signed" />}
       {book.owned && <Icon name="bookshelf" size={18} color={p.accent} accessibilityLabel="Owned" />}
     </Pressable>
   );

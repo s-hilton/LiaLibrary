@@ -36,6 +36,7 @@ export type BookFilter = {
   spice?: number[]; // exact spice levels; empty = any
   tagIds?: string[]; // book must have ALL of these
   owned?: boolean | null;
+  signed?: boolean; // only signed copies
   text?: string; // title or author
 };
 
@@ -49,7 +50,8 @@ export function filterBooks(books: Book[], f: BookFilter) {
       (!f.statuses?.length || f.statuses.includes(b.status)) &&
       (!f.spice?.length || (b.spice != null && f.spice.includes(b.spice))) &&
       (!f.tagIds?.length || f.tagIds.every((t) => b.tagIds.includes(t))) &&
-      (f.owned == null || b.owned === f.owned)
+      (f.owned == null || b.owned === f.owned) &&
+      (!f.signed || b.signed)
   );
 }
 

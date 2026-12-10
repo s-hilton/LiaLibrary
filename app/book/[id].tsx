@@ -98,6 +98,7 @@ export default function BookScreen() {
               {book.spice == null && !book.spice_checked_at && <Body muted style={{ fontSize: 13 }}>Looking up spice…</Body>}
               {!!book.genre && <Body muted>{book.genre}</Body>}
               <Body muted>{book.owned ? 'You own a physical copy' : 'Not owned'}{book.total_pages ? ` · ${book.total_pages} pages` : ''}</Body>
+              {book.signed && <Body muted>Signed{book.signed_where ? ` · ${book.signed_where}` : ''}</Body>}
               {reading && pct != null && <Body muted>Progress: {book.progress_page != null ? `page ${book.progress_page}` : `${Math.round(pct)}%`}</Body>}
             </View>
           </View>

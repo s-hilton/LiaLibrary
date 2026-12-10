@@ -46,7 +46,7 @@ export function duplicateGroups(books: Book[]): Book[][] {
 /** How much a copy holds, to keep the fullest one. */
 const richness = (b: Book) =>
   (b.cover_url ? 2 : 0) + (b.rating != null ? 2 : 0) + (b.progress_page != null || b.progress_percent != null ? 2 : 0) +
-  b.tagIds.length + (b.spice != null ? 1 : 0) + (b.genre ? 1 : 0) + (b.total_pages ? 1 : 0) + (b.finished_on ? 1 : 0) + (b.owned ? 1 : 0);
+  b.tagIds.length + (b.spice != null ? 1 : 0) + (b.genre ? 1 : 0) + (b.total_pages ? 1 : 0) + (b.finished_on ? 1 : 0) + (b.owned ? 1 : 0) + (b.signed ? 1 : 0);
 
 /**
  * Which copy to keep (the one on the podium, else the fullest, else the first added) and what to
@@ -64,6 +64,11 @@ export function planMerge(group: Book[], podiumId: string | null) {
   };
   (['cover_url', 'rating', 'spice', 'genre', 'total_pages', 'finished_on', 'source_key'] as const).forEach(fill);
   if (!keep.owned && drop.some((b) => b.owned)) patch.owned = true;
+  const signed = [keep, ...drop].find((b) => b.signed && b.signed_where) ?? [keep, ...drop].find((b) => b.signed);
+  if (signed && (!keep.signed || (!keep.signed_where && signed.signed_where))) {
+    patch.signed = true;
+    patch.signed_where = signed.signed_where;
+  }
   // Reading progress: whichever copy was read most recently.
   const latest = [keep, ...drop].filter((b) => b.progress_updated_at).sort((a, b) => b.progress_updated_at!.localeCompare(a.progress_updated_at!))[0];
   if (latest && latest.id !== keep.id) {

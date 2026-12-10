@@ -11,7 +11,7 @@ import type { BookStatus } from '@/lib/types';
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 export default function CollectionScreen() {
-  const params = useLocalSearchParams<{ status?: string; owned?: string; year?: string }>();
+  const params = useLocalSearchParams<{ status?: string; owned?: string; signed?: string; year?: string }>();
   const { books, tags, library } = useLibrary();
   const [text, setText] = useState('');
   const [author, setAuthor] = useState('');
@@ -19,18 +19,19 @@ export default function CollectionScreen() {
   const [spice, setSpice] = useState<number[]>([]);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [owned, setOwned] = useState<boolean | null>(params.owned === '1' ? true : params.owned === '0' ? false : null);
+  const [signed, setSigned] = useState(params.signed === '1');
   const [year, setYear] = useState<string | null>(params.year ?? null);
 
   const results = useMemo(() => {
-    const list = filterBooks(books, { text, author, statuses, spice, tagIds, owned }).filter(
+    const list = filterBooks(books, { text, author, statuses, spice, tagIds, owned, signed }).filter(
       (b) => !year || (year === 'No date' ? !b.finished_on : b.finished_on?.startsWith(year))
     );
     return list.sort((a, b) => a.title.localeCompare(b.title));
-  }, [books, text, author, statuses, spice, tagIds, owned, year]);
+  }, [books, text, author, statuses, spice, tagIds, owned, signed, year]);
 
   const allStatuses: BookStatus[] = ['reading', 'tbr', 'read', 'dnf', ...customShelves(library).map((c) => c.shelf)];
   const clear = () => {
-    setText(''); setAuthor(''); setStatuses([]); setSpice([]); setTagIds([]); setOwned(null); setYear(null);
+    setText(''); setAuthor(''); setStatuses([]); setSpice([]); setTagIds([]); setOwned(null); setSigned(false); setYear(null);
   };
 
   return (
@@ -70,6 +71,7 @@ export default function CollectionScreen() {
           <Chip label="Any" selected={owned === null} onPress={() => setOwned(null)} />
           <Chip label="Owned" icon="bookshelf" selected={owned === true} onPress={() => setOwned(true)} />
           <Chip label="Not owned" selected={owned === false} onPress={() => setOwned(false)} />
+          <Chip label="Signed" icon="signature-freehand" selected={signed} onPress={() => setSigned((s) => !s)} />
           {year && <Chip label={`Finished: ${year} ✕`} selected onPress={() => setYear(null)} />}
         </ChipRow>
       </Section>
