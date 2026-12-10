@@ -31,7 +31,7 @@ function NavLabel({ label, active, crowded, color, accent, onPress }: { label: s
 }
 
 /**
- * Read · TBR · DNF and up to three bookcases of your own, either side of the knife (split so each side has room), in
+ * Read · TBR · DNF and up to three bookcases of your own, split evenly either side of the knife, in
  * the same order as the walls you turn between. The knife shows books finished this year.
  */
 export function BottomNav({ state, navigateToTab }: TabBarProps) {
@@ -53,15 +53,8 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
     { name: 'dnf', label: 'DNF' },
     ...customShelves(library).map((c) => ({ name: c.shelf, label: c.name })),
   ];
-  // Split where the two sides need about the same room, so short labels (Read, TBR, DNF) can share a
-  // side with a long name. Each label's room is guessed from its length plus its padding.
-  const room = (t: (typeof tabs)[number]) => Math.min(t.label.length, 12) + 4;
-  let half = 1;
-  for (let k = 1, best = Infinity; k < tabs.length; k++) {
-    const left = tabs.slice(0, k).reduce((n, t) => n + room(t), 0);
-    const right = tabs.slice(k).reduce((n, t) => n + room(t), 0);
-    if (Math.max(left, right) < best) [best, half] = [Math.max(left, right), k];
-  }
+  // Split evenly by count: 4 → 2 and 2, 5 → 3 and 2, 6 → 3 and 3 (the extra one goes on the left).
+  const half = Math.ceil(tabs.length / 2);
   const crowded = tabs.length > 4;
   const label = (t: (typeof tabs)[number]) => (
     <NavLabel key={t.name} label={t.label} active={active === t.name} crowded={crowded} color={ink} accent={palette.accent} onPress={() => go(t.name)} />
