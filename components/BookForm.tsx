@@ -10,6 +10,7 @@ import type { Book, BookStatus } from '@/lib/types';
 export type BookFormValues = {
   title: string;
   author: string;
+  edition: string;
   status: BookStatus;
   spice: number | null;
   genre: string | null;
@@ -23,6 +24,7 @@ export type BookFormValues = {
 export const formFromBook = (b?: Book): BookFormValues => ({
   title: b?.title ?? '',
   author: b?.author ?? '',
+  edition: b?.edition ?? '',
   status: b?.status ?? 'tbr',
   spice: b?.spice ?? null,
   genre: b?.genre ?? null,
@@ -44,6 +46,7 @@ export function formToColumns(v: BookFormValues) {
   return {
     title: v.title.trim(),
     author: v.author.trim(),
+    edition: v.edition.trim() || null,
     status: v.status,
     spice: v.spice,
     genre: v.genre,
@@ -79,6 +82,8 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
     <View>
       <Field label="Title" value={value.title} onChangeText={(t) => set('title', t)} placeholder="The Name of the Book" />
       <Field label="Author" value={value.author} onChangeText={(t) => set('author', t)} placeholder="Author name" />
+      <Field label="Edition (optional)" value={value.edition} onChangeText={(t) => set('edition', t)} maxLength={60} placeholder="e.g. Special edition, Signed, Audiobook" />
+      <Body muted style={{ fontSize: 12, marginTop: -6, marginBottom: 12 }}>The same book can only be on a bookcase once, unless the copies are different editions.</Body>
 
       {showStatus && (
         <Section title="Reading status">
