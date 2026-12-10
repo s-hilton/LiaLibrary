@@ -91,10 +91,13 @@ function PlacedItem({ item, design, width, height, decorating, zoom = 1, selecte
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-/** Where a newly added item goes: wall things on the wall, floor things on the floor, alternating sides. */
-export function placeNew(kind: RoomItemKind, design: Design, floorFraction: number): RoomItem {
+/**
+ * Where a newly added item goes: wall things on the wall, floor things on the floor, alternating
+ * sides of the part of the room on screen (`view`, as fractions of the room's width).
+ */
+export function placeNew(kind: RoomItemKind, design: Design, floorFraction: number, view = { from: 0, to: 1 }): RoomItem {
   const n = design.roomItems.length;
-  const side = n % 2 === 0 ? 0.2 : 0.8;
+  const side = view.from + (view.to - view.from) * (n % 2 === 0 ? 0.2 : 0.8);
   const wall = ROOM_ITEMS[kind].place === 'wall';
   return { id: newId(), kind, x: side, y: wall ? floorFraction * 0.55 : Math.min(0.98, floorFraction + 0.1), scale: 1 };
 }
@@ -115,7 +118,17 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 /** The decorating tray along the bottom of the room. */
-export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorFraction, onDone }: { design: Design; selected: string | null; onSelect: (id: string | null) => void; updateDesign: (change: (d: Design) => Design) => void; floorFraction: number; onDone: () => void }) {
+type TrayProps = {
+  design: Design;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  updateDesign: (change: (d: Design) => Design) => void;
+  floorFraction: number;
+  /** The part of the room's width on screen right now, so new things appear where you can see them. */
+  visibleRange?: () => { from: number; to: number };
+  onDone: () => void;
+};
+export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorFraction, visibleRange, onDone }: TrayProps) {
   const p = PALETTES[design.palette];
   const [tab, setTab] = useState<Tab>('wall');
   const chosen = design.roomItems.find((it) => it.id === selected) ?? null;
@@ -123,7 +136,7 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
     updateDesign((d) => ({ ...d, roomItems: d.roomItems.flatMap((it) => (it.id === selected ? (fn(it) ?? []) : [it])) }));
   const hideFeature = (hidden: boolean) => updateDesign((d) => ({ ...d, roomHide: { ...d.roomHide, feature: hidden } }));
   const add = (kind: RoomItemKind) => {
-    const it = placeNew(kind, design, floorFraction);
+    const it = placeNew(kind, design, floorFraction, visibleRange?.());
     updateDesign((d) => ({ ...d, roomItems: [...d.roomItems, it] }));
     onSelect(it.id);
   };
