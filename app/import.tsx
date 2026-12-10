@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Body, Button, ErrorText, Heading, Page, Section, Toggle } from '@/components/ui';
-import { bookKey, readGoodreadsExport, withoutSeries, type GoodreadsImport } from '@/lib/goodreads';
+import { duplicateKey } from '@/lib/duplicates';
+import { readGoodreadsExport, type GoodreadsImport } from '@/lib/goodreads';
 import { useLibrary } from '@/lib/library';
 import { pickTextFile } from '@/lib/pickTextFile';
 
@@ -24,7 +25,7 @@ export default function ImportScreen() {
     try {
       const picked = await pickTextFile(['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel', 'text/plain']);
       if (!picked) return;
-      const existing = new Set(books.flatMap((b) => [bookKey(b.title, b.author), bookKey(withoutSeries(b.title), b.author), ...(b.source_key ? [b.source_key] : [])]));
+      const existing = new Set(books.flatMap((b) => [duplicateKey(b), ...(b.source_key ? [b.source_key] : [])]));
       setFile({ name: picked.name, found: readGoodreadsExport(picked.text, existing) });
       setDone(null);
     } catch (e) {

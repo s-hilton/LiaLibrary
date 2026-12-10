@@ -77,7 +77,7 @@ export default function BookScreen() {
           <View style={{ flexDirection: 'row', gap: 16 }}>
             <BookCover book={book} width={110} palette={palette} />
             <View style={{ flex: 1, gap: 6 }}>
-              <Heading sub={book.author || 'Unknown author'}>{book.title}</Heading>
+              <Heading sub={(book.author || 'Unknown author') + (book.edition ? ` · ${book.edition}` : '')}>{book.title}</Heading>
               <Body>
                 {onPodium ? 'Open on the podium' : reading ? 'Currently reading (floating above the podium)' : `Shelved in ${statusName}`}
                 {book.status === 'read' && book.finished_on ? ` · finished ${book.finished_on}` : ''}

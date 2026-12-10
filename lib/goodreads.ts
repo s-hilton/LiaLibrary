@@ -1,6 +1,7 @@
 // Reads the CSV that Goodreads makes from My Books → Import and export → Export Library,
 // and turns each row into a book for this library. Pure functions only: no network, no database.
 import { GENRES } from './discover';
+import { duplicateKey } from './duplicates';
 import type { BookStatus } from './types';
 
 export type ImportBook = {
@@ -59,7 +60,8 @@ export function parseCsv(text: string): string[][] {
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
-export const bookKey = (title: string, author: string) => `${norm(title)}|${norm(author)}`;
+/** The key two copies of a book share (see lib/duplicates.ts); imports have no edition. */
+export const bookKey = (title: string, author: string) => duplicateKey({ title, author, edition: null });
 
 /** Goodreads adds the series to the title: "A Court of Thorns and Roses (A Court of Thorns and Roses, #1)". */
 export const withoutSeries = (title: string) => title.replace(/\s*\([^()]*#\s*\d[^()]*\)\s*$/, '').trim() || title.trim();

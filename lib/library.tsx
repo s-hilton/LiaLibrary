@@ -1,9 +1,10 @@
 // Loads the signed-in user's library, books and tags, and exposes every change
 // the app makes to them. Updates are applied locally after Supabase accepts them.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 
 import { useAuth } from './auth';
 import { resolveDesign, type Design } from './design';
+import { duplicateGroups, duplicateKey, planMerge } from './duplicates';
 import { supabase } from './supabase';
 import type { Book, BookStatus, Library, Tag } from './types';
 
@@ -43,7 +44,7 @@ type LibraryState = {
 const Ctx = createContext<LibraryState | null>(null);
 
 const BOOK_COLUMNS =
-  'id,title,author,status,spice,genre,rating,owned,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,cover_checked_at,source_key,created_at,book_tags(tag_id)';
+  'id,title,author,edition,status,spice,genre,rating,owned,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,cover_checked_at,source_key,created_at,book_tags(tag_id)';
 
 type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
 const toBook = ({ book_tags, ...row }: BookRow): Book => ({
@@ -141,6 +142,39 @@ export function LibraryProvider({ children }: PropsWithChildren) {
     setBooks((all) => all.map((b) => (b.id === book.id ? book : b)));
   }, [setBooks]);
 
+  /** Merges copies of one book on one bookcase into a single book (see lib/duplicates.ts). */
+  const podiumId = library?.current_book_id ?? null;
+  const mergeCopies = useCallback(async (group: Book[]) => {
+    const { keep, drop, patch, tagIds } = planMerge(group, podiumId);
+    const added = tagIds.filter((t) => !keep.tagIds.includes(t));
+    if (Object.keys(patch).length) {
+      const { error } = await supabase.from('books').update(patch).eq('id', keep.id);
+      fail(error);
+    }
+    // Move the tags over before the copies go, since deleting a book deletes its tags.
+    if (added.length) fail((await supabase.from('book_tags').upsert(added.map((tag_id) => ({ book_id: keep.id, tag_id })), { ignoreDuplicates: true })).error);
+    if (podiumId && drop.some((b) => b.id === podiumId)) await supabase.from('libraries').update({ current_book_id: keep.id }).eq('user_id', userId!);
+    fail((await supabase.from('books').delete().in('id', drop.map((b) => b.id))).error);
+    const gone = new Set(drop.map((b) => b.id));
+    setBooks((all) => all.filter((b) => !gone.has(b.id)).map((b) => (b.id === keep.id ? { ...b, ...patch, tagIds } : b)));
+    if (podiumId && gone.has(podiumId)) setLibrary((l) => (l ? { ...l, current_book_id: keep.id } : l));
+    return { ...keep, ...patch, tagIds };
+  }, [podiumId, userId, setBooks, setLibrary]);
+
+  // A book may sit on different bookcases, but never twice on one: whenever copies turn up together
+  // (from an import, a move or an edit), they're merged automatically.
+  const merging = useRef(false);
+  const groups = useMemo(() => duplicateGroups(books), [books]);
+  useEffect(() => {
+    if (!groups.length || merging.current) return;
+    merging.current = true;
+    (async () => {
+      for (const g of groups) await mergeCopies(g).catch(() => {}); // a failed merge is tried again next time
+    })().finally(() => {
+      merging.current = false;
+    });
+  }, [groups, mergeCopies]);
+
   const value: LibraryState = {
     isLoading,
     error,
@@ -185,6 +219,24 @@ export function LibraryProvider({ children }: PropsWithChildren) {
     },
 
     async addBook(input, tagIds = []) {
+      // Already on this bookcase (and not a different edition)? Fill in that copy instead of adding another.
+      const status = input.status ?? 'tbr';
+      const key = duplicateKey({ title: input.title, author: input.author ?? '', edition: input.edition ?? null });
+      const same = books.find((b) => b.status === status && duplicateKey(b) === key);
+      if (same) {
+        const patch: Partial<BookInput> = {};
+        for (const k of ['cover_url', 'rating', 'spice', 'genre', 'total_pages', 'finished_on', 'source_key'] as const) {
+          if (same[k] == null && input[k] != null) (patch as Record<string, unknown>)[k] = input[k];
+        }
+        if (input.owned && !same.owned) patch.owned = true;
+        if (Object.keys(patch).length) await updateBook(same.id, patch);
+        const newTags = tagIds.filter((t) => !same.tagIds.includes(t));
+        if (newTags.length) {
+          fail((await supabase.from('book_tags').insert(newTags.map((tag_id) => ({ book_id: same.id, tag_id })))).error);
+          setBooks((all) => all.map((b) => (b.id === same.id ? { ...b, tagIds: [...b.tagIds, ...newTags] } : b)));
+        }
+        return { ...same, ...patch, tagIds: [...same.tagIds, ...newTags] };
+      }
       const { data, error } = await supabase.from('books').insert(input).select(BOOK_COLUMNS).single();
       fail(error);
       let book = toBook(data as BookRow);
