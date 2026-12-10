@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { entries, Icon, OptionPicker, usePalette } from '@/components/ui';
 import { ROOM, RoomPicture, type Crop } from '@/components/library/RoomPicture';
 import { Bookcase, geometry } from '@/components/library/Bookcase';
-import { BACKDROPS, BOOKCASE_GROUPS, BOOKCASE_STYLES, designFromVibe, PALETTES, shade, VIBES, WOODS, type BackdropId, type BookcaseStyleId, type Design, type PaletteId, type VibeId, type WoodId } from '@/lib/design';
+import { BACKDROPS, BOOKCASE_GROUPS, BOOKCASE_STYLES, designFromVibe, PALETTES, shade, VIBES, WOODS, type BackdropId, type BookcaseStyleId, type Design, type PaletteId, type VibeId, type WoodId, VIBE_RUGS } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { SAMPLE_BOOKS } from '@/lib/sample';
 
@@ -173,7 +173,7 @@ export function BookcaseStylePicker({ value, onChange, design, wood }: { value: 
 /** Switching vibe re-applies its look but keeps per-bookcase choices and decorations. */
 export const applyVibe = (d: Design, vibe: VibeId): Design => {
   const p = VIBES[vibe].preset;
-  return { ...d, vibe, wood: p.wood, palette: p.palette, bookcaseStyle: p.bookcaseStyle, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, backdrop: p.backdrop };
+  return { ...d, vibe, wood: p.wood, palette: p.palette, bookcaseStyle: p.bookcaseStyle, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, backdrop: p.backdrop, rug: VIBE_RUGS[vibe] };
 };
 
 const styles = StyleSheet.create({

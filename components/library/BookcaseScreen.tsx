@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
-import { bookcaseLook, KNICKKNACKS, PALETTES, shade, type Knickknack, type KnickknackKind } from '@/lib/design';
+import { bookcaseLook, KNICKKNACK_GROUPS, KNICKKNACKS, PALETTES, shade, type Knickknack, type KnickknackGroup, type KnickknackKind } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
 import { shelfBooks, shelfLabel } from '@/lib/queries';
@@ -64,6 +64,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
     if (params.decorate) setDecorating(true);
   }
   const [selected, setSelected] = useState<string | null>(null);
+  const [group, setGroup] = useState<KnickknackGroup>('classics');
   const [width, setWidth] = useState(0);
   const [screenH, setScreenH] = useState(0); // the whole screen, top bar included
   const [area, setArea] = useState({ y: 0, width: 0, height: 0 }); // below the top bar
@@ -279,7 +280,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
         <View style={[styles.tray, { backgroundColor: shade(palette.paper, -0.03), borderTopColor: palette.wallTrim }]}>
           {chosen ? (
             <View style={styles.ctlRow}>
-              <Text style={{ color: palette.paperInk, fontWeight: '700', marginRight: 6 }}>{KNICKKNACKS[chosen.kind]}</Text>
+              <Text style={{ color: palette.paperInk, fontWeight: '700', marginRight: 6 }}>{KNICKKNACKS[chosen.kind].name}</Text>
               <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-left" label="Move left" onPress={() => move(-1, 0)} />
               <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-right" label="Move right" onPress={() => move(1, 0)} />
               <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-up" label="Move up a shelf" onPress={() => move(0, -1)} />
@@ -289,11 +290,23 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           ) : (
             <Text style={{ color: palette.paperInk, opacity: 0.7, marginBottom: 6 }}>Tap a decoration on the shelves to move it, or add one:</Text>
           )}
+          <ScrollView horizontal contentContainerStyle={styles.tabs} showsHorizontalScrollIndicator={false}>
+            {(Object.keys(KNICKKNACK_GROUPS) as KnickknackGroup[]).map((g) => {
+              const on = g === group;
+              return (
+                <Pressable key={g} onPress={() => setGroup(g)} style={[styles.tab, { borderColor: on ? palette.accent : palette.wallTrim, backgroundColor: on ? palette.accent : 'transparent' }]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: on ? '#fff' : palette.paperInk }}>{KNICKKNACK_GROUPS[g]}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
           <ScrollView horizontal contentContainerStyle={styles.kinds} showsHorizontalScrollIndicator={false}>
-            {(Object.keys(KNICKKNACKS) as KnickknackKind[]).map((kind) => (
-              <Pressable key={kind} onPress={() => add(kind)} style={[styles.kind, { borderColor: palette.wallTrim, backgroundColor: shelfBack }]} accessibilityLabel={`Add ${KNICKKNACKS[kind]}`}>
-                <KnickknackArt kind={kind} scale={0.7} accent={palette.accent} />
-                <Text style={{ fontSize: 11, color: '#f3e9d6' }}>{KNICKKNACKS[kind]}</Text>
+            {(Object.keys(KNICKKNACKS) as KnickknackKind[]).filter((kind) => KNICKKNACKS[kind].group === group).map((kind) => (
+              <Pressable key={kind} onPress={() => add(kind)} style={[styles.kind, { borderColor: palette.wallTrim, backgroundColor: shelfBack }]} accessibilityLabel={`Add ${KNICKKNACKS[kind].name}`}>
+                <View style={styles.kindArt}>
+                  <KnickknackArt kind={kind} scale={0.7} accent={palette.accent} />
+                </View>
+                <Text style={{ fontSize: 11, color: '#f3e9d6' }} numberOfLines={1}>{KNICKKNACKS[kind].name}</Text>
               </Pressable>
             ))}
           </ScrollView>
@@ -320,4 +333,7 @@ const styles = StyleSheet.create({
   ctl: { padding: 8, borderRadius: 8 },
   kinds: { gap: 8 },
   kind: { alignItems: 'center', borderWidth: 1, borderRadius: 8, padding: 6, minWidth: 64 },
+  kindArt: { height: 56, justifyContent: 'flex-end' },
+  tabs: { gap: 6, marginBottom: 8 },
+  tab: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
 });

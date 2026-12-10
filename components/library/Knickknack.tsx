@@ -4,10 +4,12 @@ import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Re
 
 import { shade, type KnickknackKind } from '@/lib/design';
 
+import { isMoreKnick, JAR_LIGHTS, MORE_KNICK_WIDTH, moreKnick, moreKnickDefs } from './KnickknackMore';
 import { LiveFlame, useLoop } from './RoomLife';
 
 export const KNICKKNACK_WIDTH: Record<KnickknackKind, number> = {
   candle: 26, plant: 44, bookend: 22, lantern: 34, teacup: 40, crystal: 30, skull: 36, hourglass: 26,
+  ...MORE_KNICK_WIDTH,
 };
 
 export const KNICKKNACK_HEIGHT = 80;
@@ -77,7 +79,10 @@ export function KnickknackArt({ kind, scale = 1, accent }: { kind: KnickknackKin
           <Stop offset="0.4" stopColor="#f0cd85" />
           <Stop offset="1" stopColor="#a87a32" />
         </LinearGradient>
+        {isMoreKnick(kind) && moreKnickDefs(id)}
       </Defs>
+
+      {isMoreKnick(kind) && moreKnick(kind, { w, h, id, accent })}
 
       {kind === 'candle' && (
         <>
@@ -225,7 +230,61 @@ export function KnickknackArt({ kind, scale = 1, accent }: { kind: KnickknackKin
     </Svg>
       {kind === 'candle' && <CandleFlame cx={cx * scale} y={(h - 52) * scale} size={16 * scale} />}
       {kind === 'teacup' && <Steam x={(cx - 1) * scale} y={(h - 29) * scale} scale={scale} />}
+      {kind === 'jar_lights' && <JarLights cx={cx * scale} bottom={h * scale} scale={scale} />}
+      {(kind === 'moon_lamp' || kind === 'crystal_ball') && <SoftGlow x={cx * scale} y={(h - (kind === 'moon_lamp' ? 22 : 27)) * scale} r={(kind === 'moon_lamp' ? 24 : 20) * scale} color={kind === 'moon_lamp' ? '#fff2b8' : accent} />}
     </View>
+  );
+}
+
+/** Tiny lights glowing on and off inside a jar. */
+function JarLights({ cx, bottom, scale }: { cx: number; bottom: number; scale: number }) {
+  const clock = useLoop(3000);
+  return (
+    <>
+      {JAR_LIGHTS.map(([dx, dy], i) => {
+        const t = Animated.modulo(Animated.add(clock, (i * 0.29) % 1), 1);
+        const r = 1.8 * scale;
+        return (
+          <Animated.View
+            key={i}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: cx + dx * scale - r,
+              top: bottom + dy * scale - r,
+              width: r * 2,
+              height: r * 2,
+              borderRadius: r,
+              backgroundColor: '#ffe08a',
+              shadowColor: '#ffd060',
+              shadowRadius: 4 * scale,
+              shadowOpacity: 1,
+              opacity: t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.45, 1, 0.45] }),
+            }}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/** A soft glow around something lit from within, gently breathing. */
+function SoftGlow({ x, y, r, color }: { x: number; y: number; r: number; color: string }) {
+  const t = useLoop(5000);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: x - r,
+        top: y - r,
+        width: r * 2,
+        height: r * 2,
+        borderRadius: r,
+        backgroundColor: color,
+        opacity: t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.1, 0.22, 0.1] }),
+      }}
+    />
   );
 }
 

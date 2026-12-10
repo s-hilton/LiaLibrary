@@ -2,10 +2,11 @@ import { useId, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, Ellipse, FeGaussianBlur, Filter, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
+import { curtainColor, PALETTES, shade, WOODS, type Design } from '@/lib/design';
 
-import { Texture, texturePattern } from './materials';
-import { drape } from './Curtain';
+import { Texture } from './materials';
+import { curtains } from './Curtain';
+import { RugLayer } from './Rugs';
 import { paintingScene } from './paintings';
 import { blossomLake, castleNight, countryside, forestDusk, harvestNight, moonlitSnow, seasideCove, sprucePath, type SkyName } from './windowViews';
 
@@ -39,7 +40,9 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare, part
   const fw = Math.min(W * 0.56, 340);
 
   const noFeature = bare || !!design.roomHide?.feature;
-  const noRug = bare || !!design.roomHide?.rug;
+  const noRug = bare || design.rug === 'none';
+  /** The reader's curtains (if any) on a window whose frame spans x..x+w, y..y+h. */
+  const hang = (x: number, y: number, w: number, h: number) => curtains({ style: design.curtains.style, color: curtainColor(design), x, y, w, h, id: id('cu'), rod: wood });
   const standsOnFloor = design.backdrop === 'hearth';
   let view: ReactNode = null; // seen through the glass: behind everything in the room
   let feature: ReactNode = null; // in the room, in front of the glass
@@ -131,17 +134,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare, part
           <Path d={arch} fill="none" stroke={wood.base} strokeWidth={12} />
           <Path d={arch} fill="none" stroke={wood.light} strokeWidth={2} strokeOpacity={0.6} />
           <Rect x={x - 14} y={y + h - 4} width={w + 28} height={12} rx={2} fill={wood.base} stroke={wood.dark} />
-          {/* curtains, tied back */}
-          {drape({ outer: x - 44, dir: 1, width: 44 + w * 0.2, top: y - 10, bottom: y + h + 6, color: p.accent, id: id('cl') })}
-          {drape({ outer: x + w + 44, dir: -1, width: 44 + w * 0.2, top: y - 10, bottom: y + h + 6, color: p.accent, id: id('cr') })}
-          <Rect x={x - 48} y={y - 14} width={w + 96} height={8} rx={4} fill={wood.dark} />
-          <Rect x={x - 48} y={y - 13} width={w + 96} height={2} rx={1} fill={wood.light} opacity={0.5} />
-          {[x - 54, x + w + 54].map((fx) => (
-            <G key={fx}>
-              <Circle cx={fx} cy={y - 10} r={7} fill={wood.dark} />
-              <Circle cx={fx - 2} cy={y - 12} r={2.5} fill={wood.light} opacity={0.6} />
-            </G>
-          ))}
+          {hang(x, y, w, h)}
           {starry &&
             Array.from({ length: 9 }, (_, i) => {
               const bx = x - 40 + ((w + 80) / 9) * i;
@@ -179,6 +172,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare, part
         <G>
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.dark} strokeWidth={2} />
+          {hang(cx - rr, cy - rr, rr * 2, rr * 2)}
           {[0, 45, 90, 135].map((a) => (
             <Line key={a} x1={cx + Math.cos((a * Math.PI) / 180) * rr} y1={cy + Math.sin((a * Math.PI) / 180) * rr} x2={cx - Math.cos((a * Math.PI) / 180) * rr} y2={cy - Math.sin((a * Math.PI) / 180) * rr} stroke={wood.dark} strokeWidth={3} />
           ))}
@@ -256,6 +250,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare, part
           ))}
           <Rect x={x} y={y} width={w} height={h} fill="none" stroke="#e9e6df" strokeWidth={10} />
           <Rect x={x - 12} y={y + h} width={w + 24} height={8} fill="#d8d2c6" />
+          {hang(x, y, w, h)}
           {/* pendant lamp */}
           <Line x1={cx} y1={0} x2={cx} y2={y - 26} stroke="#3f4547" strokeWidth={2} />
           <Path d={`M${cx - 26} ${y - 8} Q ${cx} ${y - 44} ${cx + 26} ${y - 8} Z`} fill="#3f4547" />
@@ -291,6 +286,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare, part
           {/* shells on the sill */}
           <Path d={`M${x + 20} ${y + h} q 9 -16 18 0 Z`} fill="#f6b4a4" />
           <Path d={`M${x + w - 44} ${y + h} q 7 -12 14 0 Z`} fill="#f2e2c4" />
+          {hang(x, y, w, h)}
         </G>
       );
       break;
@@ -318,6 +314,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare, part
         <G>
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.light} strokeWidth={1.5} strokeOpacity={0.5} />
+          {hang(cx - rr, cy - rr, rr * 2, rr * 2)}
           {/* beam with drying herbs */}
           <Rect x={0} y={featureTop - 34} width={W} height={14} fill={wood.dark} />
           {Array.from({ length: Math.max(4, Math.floor(W / 70)) }, (_, i) => {
@@ -453,6 +450,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare, part
         <G>
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.light} strokeOpacity={0.5} strokeWidth={1.5} />
+          {hang(cx - rr, cy - rr, rr * 2, rr * 2)}
           {/* branch across the wall */}
           <Path d={`M${branch.map(([bx, by]) => `${bx} ${by}`).join(' L')}`} stroke="#5a3226" strokeWidth={6} fill="none" strokeLinejoin="round" strokeLinecap="round" />
           {branch.filter((_, i) => i % 3 === 1).map(([bx, by], i) => (
@@ -574,15 +572,6 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare, part
           <Stop offset="0.45" stopColor={shade(p.wallTrim, 0.05)} />
           <Stop offset="1" stopColor={shade(p.wallTrim, -0.35)} />
         </LinearGradient>
-        <RadialGradient id={id('rugShadow')} cx="50%" cy="50%" r="50%">
-          <Stop offset="0.8" stopColor="#000" stopOpacity={0.45} />
-          <Stop offset="1" stopColor="#000" stopOpacity={0} />
-        </RadialGradient>
-        <RadialGradient id={id('rugLight')} cx="45%" cy="30%" r="70%">
-          <Stop offset="0" stopColor="#fff3d6" stopOpacity={0.16} />
-          <Stop offset="1" stopColor="#000" stopOpacity={0.25} />
-        </RadialGradient>
-        {texturePattern(id('weave'), 'weave', 56)}
         <RadialGradient id={id('vignette')} cx="50%" cy="55%" r="75%">
           <Stop offset="0.55" stopColor="#000" stopOpacity={0} />
           <Stop offset="1" stopColor="#000" stopOpacity={0.45} />
@@ -667,49 +656,8 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare, part
       <Ellipse cx={cx} cy={floorY + (H - floorY) * 0.25} rx={W * 0.45} ry={(H - floorY) * 0.35} fill={`url(#${id('sheen')})`} />
       <Rect x={0} y={floorY} width={W} height={6} fill={`url(#${id('railShade')})`} />
 
-      {/* a woven oval rug: border, field, medallion and fringe, with a soft shadow at its edge */}
-      {!noRug && (() => {
-        const rcx = cx;
-        const rcy = floorY + (H - floorY) * 0.42;
-        const rx = Math.min(W * 0.42, 300);
-        const ry = (H - floorY) * 0.3;
-        const base = shade(p.accent, -0.3);
-        return (
-          <G>
-            <Ellipse cx={rcx} cy={rcy + 3} rx={rx + 8} ry={ry + 6} fill={`url(#${id('rugShadow')})`} />
-            {[-1, 1].map((side) =>
-              Array.from({ length: 9 }, (_, i) => {
-                const yy = rcy - ry * 0.32 + i * ((ry * 0.64) / 8);
-                const xx = rcx + side * rx * Math.sqrt(Math.max(0, 1 - ((yy - rcy) / ry) ** 2));
-                return <Line key={`${side}${i}`} x1={xx} y1={yy} x2={xx + side * 7} y2={yy + 1} stroke="#efe4cc" strokeOpacity={0.75} strokeWidth={1.2} />;
-              })
-            )}
-            <Ellipse cx={rcx} cy={rcy} rx={rx} ry={ry} fill={base} />
-            <Ellipse cx={rcx} cy={rcy} rx={rx - 6} ry={ry - 4} fill="none" stroke={shade(p.accent, 0.35)} strokeWidth={2} />
-            <Ellipse cx={rcx} cy={rcy} rx={rx - 14} ry={ry - 9} fill={shade(p.accent, -0.12)} />
-            <Ellipse cx={rcx} cy={rcy} rx={rx - 14} ry={ry - 9} fill="none" stroke={shade(p.accent, -0.45)} strokeWidth={3} strokeDasharray="2 5" />
-            <Ellipse cx={rcx} cy={rcy} rx={rx - 22} ry={ry - 14} fill="none" stroke={shade(p.accent, 0.3)} strokeWidth={1.2} strokeOpacity={0.7} />
-            {/* medallion */}
-            <Ellipse cx={rcx} cy={rcy} rx={rx * 0.34} ry={ry * 0.42} fill={shade(p.accent, -0.38)} />
-            <Ellipse cx={rcx} cy={rcy} rx={rx * 0.24} ry={ry * 0.3} fill={shade(p.accent, 0.15)} />
-            {/* rosette of petals in the centre */}
-            {Array.from({ length: 8 }, (_, i) => {
-              const a = (i / 8) * Math.PI * 2;
-              const px = rcx + Math.cos(a) * rx * 0.13;
-              const py = rcy + Math.sin(a) * ry * 0.16;
-              return <Ellipse key={i} cx={px} cy={py} rx={rx * 0.07} ry={ry * 0.05} fill={shade(p.accent, -0.3)} opacity={0.8} transform={`rotate(${(a * 180) / Math.PI} ${px} ${py})`} />;
-            })}
-            <Circle cx={rcx} cy={rcy} r={Math.min(rx * 0.04, ry * 0.07)} fill={shade(p.accent, 0.45)} />
-            {Array.from({ length: 12 }, (_, i) => {
-              const a = (i / 12) * Math.PI * 2;
-              return <Circle key={i} cx={rcx + Math.cos(a) * rx * 0.62} cy={rcy + Math.sin(a) * ry * 0.66} r={2.2} fill={shade(p.accent, 0.3)} opacity={0.7} />;
-            })}
-            {/* the weave, and the room's light across it */}
-            <Ellipse cx={rcx} cy={rcy} rx={rx} ry={ry} fill={`url(#${id('weave')})`} opacity={0.3} />
-            <Ellipse cx={rcx} cy={rcy} rx={rx} ry={ry} fill={`url(#${id('rugLight')})`} />
-          </G>
-        );
-      })()}
+      {/* the rug in front of the podium, lying flat in the floor's perspective */}
+      {!noRug && <RugLayer kind={design.rug} W={W} H={H} floorY={floorY} palette={p} />}
 
       {part !== 'back' && light}
     </Svg>
