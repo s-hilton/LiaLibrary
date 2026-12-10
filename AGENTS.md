@@ -39,3 +39,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Database migrations
+
+The web app deploys automatically on push to `main`, but the Supabase database does not. When you add a file to `supabase/migrations/`, also apply it to the live Supabase project (with the Supabase MCP `apply_migration` tool if available), or tell the user plainly that it must be run before the change goes live. Otherwise the app fails with errors like "column books.genre does not exist".
