@@ -1,30 +1,84 @@
 // Pickers shared by setup and customize: vibe, wood, palette and bookcase style.
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { entries, OptionPicker, usePalette } from '@/components/ui';
+import { entries, Icon, OptionPicker, usePalette } from '@/components/ui';
+import { Backdrop } from '@/components/library/Backdrop';
+import { FilmGrain } from '@/components/library/materials';
+import { RoomLife } from '@/components/library/RoomLife';
 import { Bookcase, geometry } from '@/components/library/Bookcase';
 import { BOOKCASE_GROUPS, BOOKCASE_STYLES, designFromVibe, PALETTES, shade, VIBES, WOODS, type BookcaseStyleId, type Design, type PaletteId, type VibeId, type WoodId } from '@/lib/design';
 import { serif } from '@/lib/fonts';
+import { SAMPLE_BOOKS } from '@/lib/sample';
 
 export const woodOptions = (Object.keys(WOODS) as WoodId[]).map((id) => ({ id, label: WOODS[id].name }));
 export const bookcaseOptions = entries(BOOKCASE_STYLES);
 
+// Each vibe card is a little window into that vibe's room: the real backdrop (its window or
+// fireplace, panelling and floor), drawn at room size and scaled down so none of its detail is
+// lost, with the vibe's own bookcase standing on the floorboards beside it.
+const ROOM_W = 600; // the room is drawn at this size, then scaled to the card
+const ROOM_H = 560;
+const ROOM_FLOOR = 420;
+// The slice of the room the card shows: a little to the right of centre, so the window or fireplace
+// sits left of middle and the bookcase has its own corner, cut off by the card's edge.
+const CROP_X = 30;
+const CROP_TOP = 62;
+const CROP_W = 560;
+const CROP_H = 440;
+const CASE_W = 150;
+const CASE_ROW = 66;
+const CASE_X = CROP_X + 462;
+
+function VibeRoom({ id, width }: { id: VibeId; width: number }) {
+  const look = designFromVibe(id);
+  const k = width / CROP_W;
+  const caseH = geometry(look.bookcaseStyle, CASE_W, 3, CASE_ROW).height;
+  const caseFoot = ROOM_FLOOR + 30; // a step in front of the wall
+  return (
+    <View style={{ width, height: CROP_H * k, overflow: 'hidden' }} pointerEvents="none">
+      <View style={{ width: ROOM_W, height: ROOM_H, transform: [{ scale: k }], transformOrigin: 'top left', left: -CROP_X * k, top: -CROP_TOP * k }}>
+        <Backdrop design={look} width={ROOM_W} height={ROOM_H} floorY={ROOM_FLOOR} live />
+        <RoomLife design={look} width={ROOM_W} height={ROOM_H} floorY={ROOM_FLOOR} still />
+        {/* the bookcase stands on the floorboards with its shadow under it */}
+        <View style={[styles.roomShadow, { left: CASE_X - 12, top: caseFoot - 8, width: CASE_W + 24 }]} />
+        <View style={{ position: 'absolute', left: CASE_X, top: caseFoot - caseH, width: CASE_W }}>
+          <Bookcase shelf="read" books={SAMPLE_BOOKS} design={look} rowHeight={CASE_ROW} minRows={3} rows={3} />
+        </View>
+      </View>
+      <FilmGrain opacity={0.05} />
+    </View>
+  );
+}
+
 export function VibePicker({ value, onChange }: { value: VibeId; onChange: (v: VibeId) => void }) {
   const p = usePalette();
+  const [cardW, setCardW] = useState(0);
   return (
     <View style={styles.grid}>
-      {(Object.keys(VIBES) as VibeId[]).map((id) => {
+      {(Object.keys(VIBES) as VibeId[]).map((id, i) => {
         const v = VIBES[id];
         const pal = PALETTES[v.preset.palette];
         const on = id === value;
         return (
-          <Pressable key={id} onPress={() => onChange(id)} style={[styles.vibe, { backgroundColor: pal.wall, borderColor: on ? p.accent : 'transparent' }]} accessibilityState={{ selected: on }}>
-            <View style={styles.swatches}>
-              {pal.spines.slice(0, 5).map((c) => <View key={c} style={[styles.miniSpine, { backgroundColor: c }]} />)}
+          <Pressable
+            key={id}
+            onPress={() => onChange(id)}
+            onLayout={i === 0 ? (e) => setCardW(Math.floor(e.nativeEvent.layout.width) - 6) : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={`${v.name}: ${v.blurb}`}
+            accessibilityState={{ selected: on }}
+            style={[styles.vibe, { backgroundColor: shade(pal.wall, -0.22), borderColor: on ? p.accent : shade(p.paper, -0.12) }]}>
+            {cardW > 0 && <VibeRoom id={id} width={cardW} />}
+            <View style={[styles.vibeLabel, { backgroundColor: shade(pal.wall, -0.22), borderTopColor: WOODS[v.preset.wood].base }]}>
+              <Text style={[styles.vibeName, { color: pal.ink }]} numberOfLines={1}>{v.name}</Text>
+              <Text style={[styles.vibeBlurb, { color: pal.ink }]} numberOfLines={2}>{v.blurb}</Text>
             </View>
-            <View style={[styles.shelf, { backgroundColor: WOODS[v.preset.wood].base }]} />
-            <Text style={[styles.vibeName, { color: pal.ink }]}>{v.name}</Text>
-            <Text style={[styles.vibeBlurb, { color: pal.ink }]}>{v.blurb}</Text>
+            {on && (
+              <View style={[styles.tick, { backgroundColor: p.accent }]}>
+                <Icon name="check" size={14} color="#fff" />
+              </View>
+            )}
           </Pressable>
         );
       })}
@@ -110,12 +164,12 @@ export const applyVibe = (d: Design, vibe: VibeId): Design => {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  vibe: { width: 160, flexGrow: 1, maxWidth: 260, borderRadius: 10, borderWidth: 3, padding: 10 },
-  swatches: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 34 },
-  miniSpine: { width: 10, height: 30, borderRadius: 1 },
-  shelf: { height: 5, marginBottom: 8 },
+  vibe: { width: 160, flexGrow: 1, flexBasis: 160, maxWidth: 260, borderRadius: 12, borderWidth: 3, overflow: 'hidden' },
+  vibeLabel: { borderTopWidth: 3, paddingHorizontal: 10, paddingTop: 7, paddingBottom: 9, minHeight: 62 },
   vibeName: { fontFamily: serif, fontWeight: '700', fontSize: 15 },
-  vibeBlurb: { fontSize: 12, opacity: 0.75 },
+  vibeBlurb: { fontSize: 12, opacity: 0.8, marginTop: 1 },
+  roomShadow: { position: 'absolute', height: 14, borderRadius: 40, backgroundColor: 'rgba(0,0,0,0.35)' },
+  tick: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#fff' },
   paletteRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   palette: { borderWidth: 2, borderRadius: 10, padding: 8, alignItems: 'center' },
   groupName: { fontFamily: serif, fontSize: 14, fontWeight: '700', marginBottom: 6, opacity: 0.8 },
