@@ -4,7 +4,7 @@
 // lamp's glow, the plant's leaves, the cat's breathing, the weather) run off looping clocks.
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, FeGaussianBlur, Filter, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { PALETTES, shade, WOODS, type Design, type RoomItemKind } from '@/lib/design';
 
@@ -124,13 +124,18 @@ export function RoomItemArt({ kind, design, scale = 1 }: { kind: RoomItemKind; d
           <ClipPath id={id('pane')}>
             <Rect x={gx} y={gy} width={gw} height={gh} />
           </ClipPath>
+          <Filter id={id('soft')} x="-5%" y="-5%" width="110%" height="110%">
+            <FeGaussianBlur stdDeviation={0.45} />
+          </Filter>
         </>
       );
       art = (
         <G>
           <Rect x={2} y={3} width={w - 2} height={h - 3} fill="#000" opacity={0.2} />
           <Rect x={0} y={0} width={w - 2} height={h - 8} fill={wood.base} stroke={wood.dark} strokeWidth={1.2} />
-          <G clipPath={`url(#${id('pane')})`}>{view.body}</G>
+          <G clipPath={`url(#${id('pane')})`}>
+            <G filter={`url(#${id('soft')})`}>{view.body}</G>
+          </G>
           <Line x1={gx + gw / 2} y1={gy} x2={gx + gw / 2} y2={gy + gh} stroke={wood.dark} strokeWidth={3.5} />
           <Line x1={gx} y1={gy + gh * 0.48} x2={gx + gw} y2={gy + gh * 0.48} stroke={wood.dark} strokeWidth={3.5} />
           <Rect x={gx} y={gy} width={gw} height={gh} fill="none" stroke="#000" strokeOpacity={0.3} strokeWidth={2} />

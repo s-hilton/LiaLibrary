@@ -1,12 +1,12 @@
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, FeGaussianBlur, Filter, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
 
 import { Texture, texturePattern } from './materials';
 import { paintingScene } from './paintings';
-import { blossomLake, castleNight, countryside, forestDusk, harvestNight, moonlitSnow } from './windowViews';
+import { blossomLake, castleNight, countryside, forestDusk, harvestNight, moonlitSnow, seasideCove } from './windowViews';
 
 /** Seeded pseudo-random numbers so stars and stones stay put between renders. */
 function rng(seed: number) {
@@ -38,10 +38,16 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
   let decoClip = '';
   let glass = ''; // the window's glass, for reflections and the shadow of its recess
   // A view painted behind the glass, clipped to it so nothing spills onto the wall.
+  // A soft blur takes the hard vector edges off, so it reads more like a painting seen through glass.
   const through = (v: { defs: ReactNode; body: ReactNode }) => (
     <G clipPath={`url(#${id('glass')})`}>
-      <Defs>{v.defs}</Defs>
-      {v.body}
+      <Defs>
+        {v.defs}
+        <Filter id={id('soft')} x="-5%" y="-5%" width="110%" height="110%">
+          <FeGaussianBlur stdDeviation={1.1} />
+        </Filter>
+      </Defs>
+      <G filter={`url(#${id('soft')})`}>{v.body}</G>
     </G>
   );
   switch (noFeature ? null : design.backdrop) {
@@ -255,9 +261,6 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const y = featureTop + 10;
       const h = Math.min(featureBottom - y - 8, w * 0.72);
       glass = `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
-      const sea = y + h * 0.56;
-      const sand = y + h * 0.84;
-      const lx = x + w * 0.8;
       const shutterW = w * 0.2;
       feature = (
         <G>
@@ -270,31 +273,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
               ))}
             </G>
           ))}
-          <G clipPath={`url(#${id('glass')})`}>
-          <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('day')})`} />
-          <Circle cx={x + w * 0.22} cy={y + h * 0.24} r={h * 0.09} fill="#fff3b0" />
-          <Rect x={x} y={sea} width={w} height={sand - sea} fill={`url(#${id('sea')})`} />
-          {[0.25, 0.5, 0.75].map((f) => (
-            <Path key={f} d={`M${x + w * 0.08} ${sea + (sand - sea) * f} q 10 -5 20 0 t 20 0 M${x + w * 0.55} ${sea + (sand - sea) * (f + 0.1)} q 10 -5 20 0 t 20 0`} stroke="#d8f2fa" strokeWidth={1.5} fill="none" opacity={0.8} />
-          ))}
-          <Path d={`M${x} ${sand} Q ${x + w * 0.4} ${sand - 8} ${x + w} ${sand + 2} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#f2d8a0" />
-          {/* sailboat */}
-          <Path d={`M${x + w * 0.38} ${sea - 2} l26 0 l-5 7 l-17 0 Z`} fill={shade(p.accent, -0.3)} />
-          <Path d={`M${x + w * 0.38 + 13} ${sea - 4} L${x + w * 0.38 + 13} ${sea - 34} L${x + w * 0.38 + 30} ${sea - 6} Z`} fill="#fff" />
-          <Path d={`M${x + w * 0.38 + 11} ${sea - 4} L${x + w * 0.38 + 11} ${sea - 26} L${x + w * 0.38 - 2} ${sea - 6} Z`} fill="#f4ece0" />
-          {/* lighthouse on its rock */}
-          <Ellipse cx={lx} cy={sea + 4} rx={22} ry={8} fill="#6a6a70" />
-          <Path d={`M${lx - 9} ${sea} L${lx - 6} ${sea - h * 0.36} L${lx + 6} ${sea - h * 0.36} L${lx + 9} ${sea} Z`} fill="#fbfbf6" />
-          {[0.1, 0.22].map((f) => (
-            <Rect key={f} x={lx - 8.5 + f * 4} y={sea - h * 0.36 * (f + 0.25) * 1.6} width={17 - f * 8} height={7} fill={p.accent} />
-          ))}
-          <Rect x={lx - 7} y={sea - h * 0.36 - 9} width={14} height={9} fill="#ffe27a" />
-          <Path d={`M${lx - 9} ${sea - h * 0.36 - 9} L${lx} ${sea - h * 0.36 - 18} L${lx + 9} ${sea - h * 0.36 - 9} Z`} fill={shade(p.accent, -0.25)} />
-          {/* gulls */}
-          {[[0.55, 0.18], [0.62, 0.26], [0.36, 0.3]].map(([gx, gy]) => (
-            <Path key={gx} d={`M${x + w * gx - 7} ${y + h * gy} q 4 -5 7 0 q 3 -5 7 0`} stroke="#3a4a5a" strokeWidth={1.5} fill="none" />
-          ))}
-          </G>
+          {through(seasideCove(x, y, w, h, id))}
           {/* frame and mullions */}
           <Line x1={cx} y1={y} x2={cx} y2={y + h} stroke="#f6f2ea" strokeWidth={6} />
           <Line x1={x} y1={y + h * 0.45} x2={x + w} y2={y + h * 0.45} stroke="#f6f2ea" strokeWidth={6} />
