@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Body, Button, ErrorText, Heading, Page, Section, Toggle } from '@/components/ui';
-import { findCovers } from '@/lib/discover';
 import { bookKey, readGoodreadsExport, withoutSeries, type GoodreadsImport } from '@/lib/goodreads';
 import { useLibrary } from '@/lib/library';
 import { pickTextFile } from '@/lib/pickTextFile';
@@ -12,7 +11,7 @@ import { pickTextFile } from '@/lib/pickTextFile';
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default function ImportScreen() {
-  const { books, importBooks, updateBook } = useLibrary();
+  const { books, importBooks } = useLibrary();
   const [file, setFile] = useState<{ name: string; found: GoodreadsImport } | null>(null);
   const [shelvesAsTags, setShelvesAsTags] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -46,8 +45,6 @@ export default function ImportScreen() {
       );
       setDone(added.length);
       setFile(null);
-      // Goodreads exports have no pictures: find covers in the background, keeping the drawn ones until they arrive.
-      findCovers(added, (id, cover_url) => updateBook(id, { cover_url }));
     } catch (e) {
       setError((e as Error).message);
     } finally {

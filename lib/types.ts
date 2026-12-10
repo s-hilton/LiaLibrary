@@ -19,6 +19,8 @@ export type Book = {
   progress_percent: number | null;
   progress_updated_at: string | null;
   cover_url: string | null;
+  /** When a cover was last looked for and none found. */
+  cover_checked_at: string | null;
   source_key: string | null;
   created_at: string;
   tagIds: string[];

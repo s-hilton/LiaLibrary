@@ -10,6 +10,7 @@ import { Button, Heading, Page } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { PALETTES } from '@/lib/design';
 import { serif } from '@/lib/fonts';
+import { useCoverFinder } from '@/lib/covers';
 import { LibraryProvider, useLibrary } from '@/lib/library';
 import { MotionProvider, useMotion } from '@/lib/motion';
 import { supabase } from '@/lib/supabase';
@@ -49,6 +50,7 @@ function RootNavigator() {
   const [doorOpened, setDoorOpened] = useState(false);
   const onDoorDone = useCallback(() => setDoorOpened(true), []);
   const { enter } = useMotion();
+  useCoverFinder(); // books without a cover get one in the background
   const palette = PALETTES[design.palette];
 
   if (authLoading || (session && isLoading && !library)) {
