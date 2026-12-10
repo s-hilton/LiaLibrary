@@ -13,3 +13,12 @@ export function backdropFloorY(screenH: number) {
 export function floorOnScreen(screenH: number) {
   return screenH / 2 + (backdropFloorY(screenH) - screenH / 2) * WALL_SCALE;
 }
+
+/**
+ * The podium room is this many times as wide as it is tall, whatever the window's width, so things
+ * placed in it keep their places: a narrower window (a phone, or a shrunk browser tab) shows part
+ * of the room and scrolls sideways to the rest; a wider one shows all of it with wall to spare.
+ */
+export const ROOM_ASPECT = 1.8;
+
+export const roomWidth = (screenH: number) => Math.round(screenH * ROOM_ASPECT);
