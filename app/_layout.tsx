@@ -88,6 +88,7 @@ function RootNavigator() {
           <Stack.Screen name="(library)" options={{ headerShown: false }} />
           <Stack.Screen name="book/[id]" options={{ title: 'Book' }} />
           <Stack.Screen name="book/new" options={{ title: 'Add a book' }} />
+          <Stack.Screen name="import" options={{ title: 'Import from Goodreads' }} />
           <Stack.Screen name="progress" options={{ title: 'Reading progress', presentation: 'modal' }} />
           <Stack.Screen name="discover" options={{ title: 'Discover' }} />
           <Stack.Screen name="stats" options={{ title: 'Stats & Tracking' }} />

@@ -212,6 +212,11 @@ export default function CustomizeScreen() {
         <OptionPicker options={entries(SPINE_STYLES)} value={design.spines.style} onChange={(v) => change((d) => ({ ...d, spines: { style: v } }))} />
       </Section>
 
+      <Section title="Import books">
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Bring your books over from a Goodreads library export.</Body>
+        <Button label="Import from Goodreads" icon="import" kind="secondary" onPress={() => router.push('/import')} style={{ alignSelf: 'flex-start' }} />
+      </Section>
+
       <Section title="Account">
         <Button label="Sign out" kind="ghost" icon="logout" onPress={() => supabase.auth.signOut()} style={{ alignSelf: 'flex-start' }} />
       </Section>
