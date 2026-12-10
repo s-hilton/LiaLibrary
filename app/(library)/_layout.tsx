@@ -6,10 +6,11 @@ import { BottomNav } from '@/components/library/BottomNav';
 import { PALETTES } from '@/lib/design';
 import { useLibrary } from '@/lib/library';
 import { useMotion } from '@/lib/motion';
+import { CUSTOM_SHELF_COLUMN, CUSTOM_SHELVES } from '@/lib/types';
 
 /**
  * Moving between the podium and the bookcases is turning your head in one room. The podium and
- * the bookcases (Read, TBR, DNF and your own, in tab order) are the walls of a room you stand in
+ * the bookcases (Read, TBR, DNF and up to three of your own, in tab order) are the walls of a room you stand in
  * the middle of, each turned TURN_DEG from the last. Switching tabs turns the view about where you
  * stand: the wall you were facing swings away to one side and the next one swings in, meeting it
  * at the corner between them, nearer at its outer edge and further at the corner, the way a real
@@ -83,7 +84,10 @@ export default function LibraryLayout() {
       <Tabs.Screen name="read" options={{ title: 'Read' }} />
       <Tabs.Screen name="tbr" options={{ title: 'TBR' }} />
       <Tabs.Screen name="dnf" options={{ title: 'DNF' }} />
-      <Tabs.Screen name="custom" options={{ title: library?.custom_shelf_name ?? 'Bookcase', href: library?.custom_shelf_name ? undefined : null }} />
+      {CUSTOM_SHELVES.map((shelf) => {
+        const name = library?.[CUSTOM_SHELF_COLUMN[shelf]];
+        return <Tabs.Screen key={shelf} name={shelf} options={{ title: name ?? 'Bookcase', href: name ? undefined : null }} />;
+      })}
     </Tabs>
     </View>
   );

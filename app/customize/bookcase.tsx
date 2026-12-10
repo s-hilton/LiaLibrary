@@ -18,7 +18,7 @@ export default function BookcaseCustomizeScreen() {
   const { shelf = 'read' } = useLocalSearchParams<{ shelf: ShelfKey }>();
   const { design, books, library, updateDesign } = useLibrary();
   const [error, setError] = useState<string | null>(null);
-  const label = shelfLabel(shelf, library?.custom_shelf_name);
+  const label = shelfLabel(shelf, library);
   const own: BookcaseDesign = design.bookcases[shelf] ?? { matchRoom: true, style: design.bookcaseStyle, wood: design.wood, paint: null };
   const onShelf = shelfBooks(books, shelf);
 

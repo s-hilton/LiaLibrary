@@ -14,10 +14,10 @@ import { Body, Button, entries, ErrorText, Field, Heading, Icon, OptionPicker, P
 import { confirm } from '@/lib/confirm';
 import { WEATHER, DAGGER_STYLES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
 import { useLibrary } from '@/lib/library';
-import { finishedThisYear, shelfLabel } from '@/lib/queries';
+import { customShelves, finishedThisYear, shelfLabel } from '@/lib/queries';
 import { SAMPLE_BOOKS } from '@/lib/sample';
 import { supabase } from '@/lib/supabase';
-import type { ShelfKey } from '@/lib/types';
+import { CUSTOM_SHELF_COLUMN, CUSTOM_SHELVES, type CustomShelf, type ShelfKey } from '@/lib/types';
 
 const paintOptions = PAINTS.map((x) => ({ id: x.color ?? 'natural', label: x.name }));
 /** Backdrops with no window, where the weather outside can't be seen. */
@@ -27,7 +27,6 @@ export default function CustomizeScreen() {
   const { library, design, books, updateDesign, updateLibrary } = useLibrary();
   const p = usePalette();
   const [name, setName] = useState(library?.name ?? '');
-  const [shelfName, setShelfName] = useState(library?.custom_shelf_name ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
@@ -48,29 +47,7 @@ export default function CustomizeScreen() {
     }
   };
 
-  const saveShelf = async () => {
-    try {
-      await updateLibrary({ custom_shelf_name: shelfName.trim() || null });
-      setError(null);
-      flash(shelfName.trim() ? 'Bookcase saved' : 'Bookcase removed');
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-
-  const removeShelf = async () => {
-    if (books.some((b) => b.status === 'custom')) {
-      setError(`Move the books off “${library?.custom_shelf_name}” before removing it.`);
-      return;
-    }
-    if (await confirm('Remove this bookcase?', 'Its navigation label will disappear too.', 'Remove')) {
-      setShelfName('');
-      await updateLibrary({ custom_shelf_name: null });
-      await change((d) => ({ ...d, knickknacks: d.knickknacks.filter((k) => k.shelf !== 'custom'), bookcases: { ...d.bookcases, custom: undefined } }));
-    }
-  };
-
-  const shelves: ShelfKey[] = ['read', 'tbr', 'dnf', ...(library?.custom_shelf_name ? (['custom'] as const) : [])];
+  const shelves: ShelfKey[] = ['read', 'tbr', 'dnf', ...customShelves(library).map((c) => c.shelf)];
   const previewBooks = books.length ? books.slice(0, 14) : SAMPLE_BOOKS;
 
   return (
@@ -142,7 +119,7 @@ export default function CustomizeScreen() {
               onPress={() => router.push({ pathname: '/customize/bookcase', params: { shelf: s } })}
               style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: shade(p.paper, -0.12) }}>
               <Icon name="bookshelf" size={20} color={p.paperInk} />
-              <Text style={{ flex: 1, marginLeft: 10, color: p.paperInk, fontWeight: '600' }}>{shelfLabel(s, library?.custom_shelf_name)}</Text>
+              <Text style={{ flex: 1, marginLeft: 10, color: p.paperInk, fontWeight: '600' }}>{shelfLabel(s, library)}</Text>
               <Text style={{ color: p.paperInk, opacity: 0.6, marginRight: 6 }}>{own && !own.matchRoom ? 'Custom' : 'Matches room'}</Text>
               <Icon name="chevron-right" size={20} color={p.paperInk} />
             </Pressable>
@@ -150,13 +127,9 @@ export default function CustomizeScreen() {
         })}
       </Section>
 
-      <Section title="Your own bookcase">
-        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>An optional fourth bookcase with its own navigation label, e.g. “Favourites” or “Re-reads”.</Body>
-        <Field label="Name" value={shelfName} onChangeText={setShelfName} maxLength={20} placeholder="Favourites" onSubmitEditing={saveShelf} />
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button label={library?.custom_shelf_name ? 'Rename' : 'Create bookcase'} kind="secondary" style={{ flex: 1 }} onPress={saveShelf} disabled={!shelfName.trim() || shelfName.trim() === library?.custom_shelf_name} />
-          {library?.custom_shelf_name && <Button label="Remove" kind="ghost" onPress={removeShelf} />}
-        </View>
+      <Section title="Your own bookcases">
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Up to three more bookcases, each with its own label along the bottom, e.g. “Favourites”, “Re-reads” or “Signed copies”.</Body>
+        <CustomShelvesEditor onError={setError} onSaved={flash} />
       </Section>
 
       <Section title="Door">
@@ -221,5 +194,76 @@ export default function CustomizeScreen() {
         <Button label="Sign out" kind="ghost" icon="logout" onPress={() => supabase.auth.signOut()} style={{ alignSelf: 'flex-start' }} />
       </Section>
     </Page>
+  );
+}
+
+const bookCount = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`;
+
+/** Name, rename and remove your own bookcases (up to three). A new one takes the first free place. */
+function CustomShelvesEditor({ onError, onSaved }: { onError: (msg: string | null) => void; onSaved: (msg: string) => void }) {
+  const { library, books, updateLibrary, updateDesign } = useLibrary();
+  const p = usePalette();
+  const mine = customShelves(library);
+  const [names, setNames] = useState<Partial<Record<CustomShelf, string>>>(() => Object.fromEntries(mine.map((c) => [c.shelf, c.name])));
+  const [newName, setNewName] = useState('');
+  const free = CUSTOM_SHELVES.find((s) => !library?.[CUSTOM_SHELF_COLUMN[s]]);
+
+  const save = async (shelf: CustomShelf, name: string | null, msg: string) => {
+    try {
+      await updateLibrary({ [CUSTOM_SHELF_COLUMN[shelf]]: name });
+      onError(null);
+      onSaved(msg);
+      return true;
+    } catch (e) {
+      onError((e as Error).message);
+      return false;
+    }
+  };
+
+  const add = async () => {
+    const name = newName.trim();
+    if (!name || !free) return;
+    if (mine.some((c) => c.name.toLowerCase() === name.toLowerCase())) return onError(`You already have a bookcase called “${name}”.`);
+    if (await save(free, name, 'Bookcase added')) {
+      setNames((n) => ({ ...n, [free]: name }));
+      setNewName('');
+    }
+  };
+
+  const remove = async (shelf: CustomShelf, name: string) => {
+    if (books.some((b) => b.status === shelf)) return onError(`Move the books off “${name}” before removing it.`);
+    if (!(await confirm(`Remove “${name}”?`, 'Its label along the bottom will disappear too.', 'Remove'))) return;
+    if (await save(shelf, null, 'Bookcase removed')) {
+      setNames((n) => ({ ...n, [shelf]: '' }));
+      // Its own style and decorations go with it, so a new bookcase in its place starts fresh.
+      await updateDesign((d) => ({ ...d, knickknacks: d.knickknacks.filter((k) => k.shelf !== shelf), bookcases: { ...d.bookcases, [shelf]: undefined } })).catch((e) => onError((e as Error).message));
+    }
+  };
+
+  return (
+    <View>
+      {mine.map(({ shelf, name }) => {
+        const draft = (names[shelf] ?? name).trim();
+        return (
+          <View key={shelf} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', paddingBottom: 4, marginBottom: 8, borderBottomWidth: 1, borderBottomColor: shade(p.paper, -0.12) }}>
+            <View style={{ flex: 1 }}>
+              <Field label={`Bookcase · ${bookCount(books.filter((b) => b.status === shelf).length)}`} value={names[shelf] ?? name} onChangeText={(t) => setNames((n) => ({ ...n, [shelf]: t }))} maxLength={20} onSubmitEditing={() => draft && draft !== name && save(shelf, draft, 'Bookcase renamed')} />
+            </View>
+            <Button label="Rename" kind="secondary" style={{ marginBottom: 12 }} disabled={!draft || draft === name} onPress={() => save(shelf, draft, 'Bookcase renamed')} />
+            <Button label="Remove" kind="ghost" style={{ marginBottom: 12, paddingHorizontal: 8 }} onPress={() => remove(shelf, name)} />
+          </View>
+        );
+      })}
+      {free ? (
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
+            <Field label={mine.length ? 'Add another bookcase' : 'Name'} value={newName} onChangeText={setNewName} maxLength={20} placeholder={['Favourites', 'Re-reads', 'Signed copies'][mine.length]} onSubmitEditing={add} />
+          </View>
+          <Button label="Add" icon="plus" kind="secondary" style={{ marginBottom: 12 }} disabled={!newName.trim()} onPress={add} />
+        </View>
+      ) : (
+        <Body muted style={{ fontSize: 13 }}>That’s all three. Remove one to make room for another.</Body>
+      )}
+    </View>
   );
 }

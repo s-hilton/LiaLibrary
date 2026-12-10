@@ -73,7 +73,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const [contentH, setContentH] = useState(0);
   const palette = PALETTES[design.palette];
   const onShelf = shelfBooks(books, shelf);
-  const label = shelfLabel(shelf, library?.custom_shelf_name);
+  const label = shelfLabel(shelf, library);
   const shelfBack = bookcaseLook(design, shelf).back;
 
   // Each bookcase keeps a fixed number of shelves (as many as fit on screen). Books that don't

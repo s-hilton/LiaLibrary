@@ -1,5 +1,8 @@
-export type BookStatus = 'tbr' | 'reading' | 'read' | 'dnf' | 'custom';
-export type ShelfKey = 'read' | 'tbr' | 'dnf' | 'custom';
+/** Your own bookcases: up to three, each with a name you choose. */
+export const CUSTOM_SHELVES = ['custom', 'custom2', 'custom3'] as const;
+export type CustomShelf = (typeof CUSTOM_SHELVES)[number];
+export type BookStatus = 'tbr' | 'reading' | 'read' | 'dnf' | CustomShelf;
+export type ShelfKey = 'read' | 'tbr' | 'dnf' | CustomShelf;
 
 export type Book = {
   id: string;
@@ -29,6 +32,8 @@ export type Library = {
   username: string;
   design: Partial<import('./design').Design>;
   custom_shelf_name: string | null;
+  custom_shelf_name_2: string | null;
+  custom_shelf_name_3: string | null;
   current_book_id: string | null;
 };
 
@@ -37,4 +42,13 @@ export const SHELF_STATUS: Record<ShelfKey, BookStatus> = {
   tbr: 'tbr',
   dnf: 'dnf',
   custom: 'custom',
+  custom2: 'custom2',
+  custom3: 'custom3',
 };
+
+/** The column holding each of your own bookcases' names. */
+export const CUSTOM_SHELF_COLUMN = {
+  custom: 'custom_shelf_name',
+  custom2: 'custom_shelf_name_2',
+  custom3: 'custom_shelf_name_3',
+} as const satisfies Record<CustomShelf, keyof Library>;
