@@ -5,6 +5,7 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Ra
 import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
 
 import { Texture, texturePattern } from './materials';
+import { paintingScene } from './paintings';
 
 /** Seeded pseudo-random numbers so stars and stones stay put between renders. */
 function rng(seed: number) {
@@ -29,11 +30,13 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
   const featureBottom = wainTop - 4;
   const fw = Math.min(W * 0.56, 340);
 
+  const noFeature = bare || !!design.roomHide?.feature;
+  const noRug = bare || !!design.roomHide?.rug;
   const standsOnFloor = design.backdrop === 'hearth';
   let feature: ReactNode = null;
   let decoClip = '';
   let glass = ''; // the window's glass, for reflections and the shadow of its recess
-  switch (bare ? null : design.backdrop) {
+  switch (noFeature ? null : design.backdrop) {
     case 'hearth': {
       const w = Math.min(W * 0.78, 440);
       const h = Math.min((floorY - featureTop) * 0.62, 280);
@@ -359,13 +362,12 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const py = featureTop + 20;
       feature = (
         <G>
-          {/* portraits */}
+          {/* paintings: a landscape and a vase of flowers */}
           {[cx - pOff - portraitW / 2, cx + pOff - portraitW / 2].map((px, i) => (
             <G key={i}>
               <Rect x={px - 6} y={py - 6} width={portraitW + 12} height={portraitH + 12} rx={4} fill={gold} stroke={goldDark} strokeWidth={2} />
-              <Rect x={px} y={py} width={portraitW} height={portraitH} fill={shade(p.wall, -0.45)} />
-              <Ellipse cx={px + portraitW / 2} cy={py + portraitH * 0.38} rx={portraitW * 0.18} ry={portraitW * 0.22} fill={shade(p.wall, -0.7)} />
-              <Path d={`M${px + portraitW * 0.18} ${py + portraitH} Q ${px + portraitW / 2} ${py + portraitH * 0.45} ${px + portraitW * 0.82} ${py + portraitH} Z`} fill={shade(p.wall, -0.7)} />
+              {paintingScene(i ? 'still_life' : 'landscape', px, py, portraitW, portraitH)}
+              <Rect x={px} y={py} width={portraitW} height={portraitH} fill="none" stroke={goldDark} strokeWidth={1.5} />
             </G>
           ))}
           {/* chandelier */}
@@ -612,7 +614,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
 
       <Rect x={0} y={0} width={W} height={floorY} fill={`url(#${id('wall')})`} />
       {/* light from the window or fire spilling onto the wall around it */}
-      {!bare && <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />}
+      {!noFeature && <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />}
       {!standsOnFloor && feature}
       {glass !== '' && (
         <G clipPath={`url(#${id('glass')})`}>
@@ -658,7 +660,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       <Rect x={0} y={floorY} width={W} height={6} fill={`url(#${id('railShade')})`} />
 
       {/* a woven oval rug: border, field, medallion and fringe, with a soft shadow at its edge */}
-      {!bare && (() => {
+      {!noRug && (() => {
         const rcx = cx;
         const rcy = floorY + (H - floorY) * 0.42;
         const rx = Math.min(W * 0.42, 300);

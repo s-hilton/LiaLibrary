@@ -22,6 +22,23 @@ export type MetalId = 'steel' | 'silver' | 'gold' | 'bronze' | 'obsidian';
 export type GripId = 'leather' | 'black' | 'crimson' | 'bone' | 'emerald';
 export type GemId = 'none' | 'ruby' | 'emerald' | 'sapphire' | 'amethyst';
 export type BackdropId = 'hearth' | 'arched_window' | 'forest' | 'rose_window' | 'gallery' | 'starry' | 'seaside' | 'harvest_moon' | 'chandelier' | 'blossom' | 'sunburst';
+export type RoomItemKind =
+  | 'landscape' | 'still_life' | 'seascape' | 'mirror' | 'wall_clock' | 'window' | 'sconce'
+  | 'fireplace' | 'armchair' | 'side_table' | 'plant' | 'globe' | 'book_stack' | 'candelabra' | 'cat';
+
+/** Something placed in the podium room. Positions are fractions of the room, so they fit any screen. */
+export type RoomItem = {
+  id: string;
+  kind: RoomItemKind;
+  /** Centre, as a fraction of the room's width. */
+  x: number;
+  /** Bottom edge, as a fraction of the room's height. */
+  y: number;
+  /** 1 = the item's usual size. */
+  scale: number;
+  flip?: boolean;
+};
+
 export type WeatherId = 'clear' | 'rain' | 'snow';
 export type KnickknackKind = 'candle' | 'plant' | 'bookend' | 'lantern' | 'teacup' | 'crystal' | 'skull' | 'hourglass';
 
@@ -53,6 +70,10 @@ export type Design = {
   backdrop: BackdropId;
   /** What falls past the room's window, if it has one. */
   weather: WeatherId;
+  /** Paintings, furniture and other things placed in the podium room. */
+  roomItems: RoomItem[];
+  /** Parts of the theme's room the reader has taken out: its centrepiece (fireplace, window...) and rug. */
+  roomHide: { feature?: boolean; rug?: boolean };
   bookcases: Partial<Record<ShelfKey, BookcaseDesign>>;
   knickknacks: Knickknack[];
 };
@@ -253,6 +274,24 @@ export const BACKDROPS: Record<BackdropId, string> = {
   blossom: 'Blossom window',
   sunburst: 'Gilded sunburst',
 };
+export const ROOM_ITEMS: Record<RoomItemKind, { name: string; place: 'wall' | 'floor' }> = {
+  landscape: { name: 'Landscape painting', place: 'wall' },
+  still_life: { name: 'Flower painting', place: 'wall' },
+  seascape: { name: 'Sea painting', place: 'wall' },
+  mirror: { name: 'Mirror', place: 'wall' },
+  wall_clock: { name: 'Clock', place: 'wall' },
+  window: { name: 'Window', place: 'wall' },
+  sconce: { name: 'Wall candle', place: 'wall' },
+  fireplace: { name: 'Fireplace', place: 'floor' },
+  armchair: { name: 'Armchair', place: 'floor' },
+  side_table: { name: 'Lamp table', place: 'floor' },
+  plant: { name: 'Plant', place: 'floor' },
+  globe: { name: 'Globe', place: 'floor' },
+  book_stack: { name: 'Book stack', place: 'floor' },
+  candelabra: { name: 'Candle stand', place: 'floor' },
+  cat: { name: 'Sleeping cat', place: 'floor' },
+};
+
 export const WEATHER: Record<WeatherId, string> = {
   clear: 'Clear',
   rain: 'Rain',
@@ -375,7 +414,7 @@ export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<D
 
 export function designFromVibe(vibe: VibeId): Design {
   const p = VIBES[vibe].preset;
-  return { vibe, ...p, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, weather: 'clear', bookcases: {}, knickknacks: [] };
+  return { vibe, ...p, door: { ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, weather: 'clear', roomItems: [], roomHide: {}, bookcases: {}, knickknacks: [] };
 }
 
 /** Fill in anything missing (older rows, partial JSON) with the vibe's defaults. */
@@ -395,6 +434,8 @@ export function resolveDesign(partial: Partial<Design> | null | undefined): Desi
     bookcaseStyle: partial?.bookcaseStyle && BOOKCASE_STYLES[partial.bookcaseStyle] ? partial.bookcaseStyle : base.bookcaseStyle,
     bookcases: partial?.bookcases ?? {},
     knickknacks: partial?.knickknacks ?? [],
+    roomItems: (partial?.roomItems ?? []).filter((it) => ROOM_ITEMS[it.kind]),
+    roomHide: partial?.roomHide ?? {},
   };
 }
 

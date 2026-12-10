@@ -107,6 +107,12 @@ export default function CustomizeScreen() {
           <OptionPicker options={entries(BACKDROPS)} value={design.backdrop} onChange={(v) => change((d) => ({ ...d, backdrop: v }))} />
         </View>
       </Section>
+      <Section title="Decorate the room">
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>
+          {design.roomItems.length ? `${design.roomItems.length} ${design.roomItems.length === 1 ? 'thing' : 'things'} in the room.` : 'Nothing added yet.'} Add paintings, a fireplace, windows, furniture and more, move them anywhere, or take out the backdrop’s own centrepiece and rug.
+        </Body>
+        <Button label="Decorate the room" icon="flower-tulip-outline" kind="secondary" onPress={() => router.navigate({ pathname: '/', params: { decorate: String(Date.now()) } })} />
+      </Section>
       <Section title="Weather outside">
         <Body muted style={{ marginBottom: 8, fontSize: 13 }}>
           {WINDOWLESS.includes(design.backdrop) ? 'This backdrop has no window to see it through. Pick a window backdrop to watch the rain or snow.' : 'Seen falling past the room’s window.'}
