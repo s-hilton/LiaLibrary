@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useId, type ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, Ellipse, FeGaussianBlur, Filter, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
@@ -846,15 +846,5 @@ export function WallBackdrop({ design, width: W, height: H }: { design: Design; 
       <Rect x={0} y={0} width={W} height={H} fill={`url(#ww${uid})`} />
       <Rect x={0} y={0} width={W} height={H} fill={`url(#wv${uid})`} />
     </Svg>
-  );
-}
-
-/** A small framed preview of the backdrop that sizes itself to its container. */
-export function BackdropPreview({ design, height = 190 }: { design: Design; height?: number }) {
-  const [width, setWidth] = useState(0);
-  return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height, borderRadius: 10, overflow: 'hidden' }}>
-      {width > 0 && <Backdrop design={design} width={width} height={height * 1.25} floorY={height * 0.82} />}
-    </View>
   );
 }
