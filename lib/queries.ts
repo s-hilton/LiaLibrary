@@ -58,16 +58,16 @@ export function filterBooks(books: Book[], f: BookFilter) {
 export const finishedBooks = (books: Book[]) => books.filter((b) => b.status === 'read');
 
 /**
- * Authors with at least one finished book carrying ALL the selected tags.
- * With no tags selected, every author you've finished a book by.
+ * Authors with at least one finished book carrying ALL the selected tags (and signed, with `signedOnly`).
+ * With no filters, every author you've finished a book by.
  */
-export function authorsRead(books: Book[], tagIds: string[]) {
+export function authorsRead(books: Book[], tagIds: string[], signedOnly = false) {
   const byAuthor = new Map<string, { author: string; matching: Book[]; finished: number }>();
   for (const b of finishedBooks(books)) {
     const name = b.author.trim() || 'Unknown author';
     const entry = byAuthor.get(name.toLowerCase()) ?? { author: name, matching: [], finished: 0 };
     entry.finished++;
-    if (tagIds.every((t) => b.tagIds.includes(t))) entry.matching.push(b);
+    if (tagIds.every((t) => b.tagIds.includes(t)) && (!signedOnly || b.signed)) entry.matching.push(b);
     byAuthor.set(name.toLowerCase(), entry);
   }
   return [...byAuthor.values()]
