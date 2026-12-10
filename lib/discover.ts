@@ -180,7 +180,7 @@ export const shortTitle = (s: string) => {
 };
 
 /** Letters and digits only, lower case: for comparing titles and names the way people read them. */
-const plain = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const plain = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /**
  * A cover was found; there is none to find; the lookup failed (offline or slow), so stop for now;
@@ -213,7 +213,7 @@ function sameAuthor(authors: string[] | undefined, author: string) {
 }
 
 /** Whether a catalogue's book is the one we mean: the same title (give or take a subtitle) by the same author. */
-function sameBook(found: { title?: string; authors?: string[] }, title: string, author: string) {
+export function sameBook(found: { title?: string; authors?: string[] }, title: string, author: string) {
   const want = plain(shortTitle(title));
   const got = plain(shortTitle(found.title ?? ''));
   if (!want || !got || !(got === want || got.startsWith(want + ' ') || want.startsWith(got + ' '))) return false;
@@ -271,7 +271,7 @@ function openLibraryByTitle(title: string, author: string) {
  * shares one small daily allowance that is often used up; with EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY set
  * (a key from Google Cloud with the Books API turned on), this app gets its own.
  */
-const GOOGLE_KEY = process.env.EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY;
+export const GOOGLE_KEY = process.env.EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY;
 /** Once Google Books turns us away, leave it alone for a while rather than ask for every book. */
 let googleBusyUntil = 0;
 const GOOGLE_REST_MS = 60 * 60 * 1000;

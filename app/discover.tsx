@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Body, Button, Chip, ChipRow, ErrorText, Field, Flames, Heading, Page, Section, usePalette } from '@/components/ui';
 import { shade } from '@/lib/design';
@@ -85,6 +86,17 @@ export default function DiscoverScreen() {
           {results.length === 0 && <Body muted>Try fewer picks. Trope names vary between catalogs.</Body>}
           {results.map((r) => (
             <View key={r.key} style={[styles.result, { borderBottomColor: shade(p.paper, -0.12) }]}>
+              {/* Tap the book for its synopsis and stats. */}
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: '/discover-book',
+                    params: { key: r.key, title: r.title, author: r.author, year: r.year ? String(r.year) : '', pages: r.pages ? String(r.pages) : '', coverUrl: r.coverUrl ?? '' },
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`${r.title}${r.author ? ` by ${r.author}` : ''}. Show synopsis and stats`}
+                style={({ pressed }) => [styles.open, pressed && { opacity: 0.6 }]}>
               {r.coverUrl ? (
                 <Image source={{ uri: r.coverUrl }} style={styles.cover} />
               ) : (
@@ -95,7 +107,9 @@ export default function DiscoverScreen() {
                 <Text style={{ color: p.paperInk, opacity: 0.7 }} numberOfLines={1}>
                   {r.author || 'Unknown author'}{r.year ? ` · ${r.year}` : ''}
                 </Text>
+                <Text style={{ color: p.accent, fontSize: 12, marginTop: 2 }}>Synopsis & stats ›</Text>
               </View>
+              </Pressable>
               {owned(r) ? (
                 <Text style={{ color: p.accent, fontWeight: '700' }}>In library</Text>
               ) : (
@@ -111,6 +125,7 @@ export default function DiscoverScreen() {
 
 const styles = StyleSheet.create({
   result: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1 },
+  open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   cover: { width: 44, height: 66, borderRadius: 3 },
   title: { fontFamily: serif, fontSize: 16, fontWeight: '600' },
 });

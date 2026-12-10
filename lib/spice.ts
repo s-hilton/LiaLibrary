@@ -40,6 +40,9 @@ export function sameBook(entry: ReadarkBook, title: string, author: string) {
   return names.some((n) => surname(n) === want);
 }
 
+/** Readark's own spice rating only (no estimate): quick, for browsing books you don't have yet. */
+export const readarkSpice = (title: string, author: string) => readark(title, author);
+
 async function readark(title: string, author: string): Promise<SpiceLookup> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
