@@ -29,6 +29,30 @@ jobs:
       EXPO_BASE_URL: /${{ github.event.repository.name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Warn about new database migrations
+        # The app is deployed here, but database changes are not: a new file in supabase/migrations
+        # must be run on the Supabase project too, or the live app breaks (e.g. "column ... does not exist").
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
+            exit 0
+          fi
+          new=$(git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- supabase/migrations)
+          if [ -n "$new" ]; then
+            for f in $new; do
+              echo "::warning file=$f::This deploy includes a database migration. Run it on the Supabase project (SQL Editor, or ask Claude to apply it), or the live app may fail to load."
+            done
+            {
+              echo "## ⚠️ Database migrations to apply"
+              echo "This deploy changes the database. Run these on the Supabase project, or the live app may show \"Couldn't reach your library\":"
+              echo
+              for f in $new; do echo "- \`$f\`"; done
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/setup-node@v4
         with:
