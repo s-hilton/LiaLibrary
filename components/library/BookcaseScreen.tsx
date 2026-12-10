@@ -30,8 +30,10 @@ function Ctl({ icon, label, bg, color, onPress }: { icon: IconName; label: strin
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-const ROW_HEIGHT = 120;
-const FLOOR = 90; // floor showing in front of the bookcase
+const ROW_HEIGHT = 100; // until the space is measured
+const SHELVES = 5;
+const MAX_WIDTH = 1100; // how wide a bookcase grows on a big screen
+const FLOOR = 44; // floor showing in front of the bookcase
 const GUTTER = 26; // room beside the bookcase for the arrows
 
 function Arrow({ dir, disabled, onPress, bg, color }: { dir: -1 | 1; disabled: boolean; onPress: () => void; bg: string; color: string }) {
@@ -72,9 +74,9 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
   // Each bookcase keeps a fixed number of shelves (as many as fit on screen). Books that don't
   // fit go onto the next fill: fresh empty shelves that slide in while the frame stays put.
-  // The bookcase reaches from under its plaque down to the floor, filling the screen.
+  // Five shelves, sized so the bookcase reaches from under its plaque down to the floor.
   const room = area.height - caseTop - FLOOR;
-  const fit = width && caseTop && room > 0 ? fitBookcase(shelf, design, width, ROW_HEIGHT, room) : { rows: 3, rowHeight: ROW_HEIGHT };
+  const fit = width && caseTop && room > 0 ? fitBookcase(shelf, design, width, room, SHELVES) : { rows: SHELVES, rowHeight: ROW_HEIGHT };
   const shelfCount = fit.rows;
   const rowHeight = fit.rowHeight;
   const fills = width ? bookcaseFills(shelf, onShelf, design, width, rowHeight, shelfCount) : [[]];
@@ -158,7 +160,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
                   <Stop offset="1" stopColor="#000" stopOpacity={0} />
                 </RadialGradient>
               </Defs>
-              <Ellipse cx={area.width / 2} cy={caseBottom + 2} rx={Math.min(width, 820) / 2 + 24} ry={14} fill="url(#caseShadow)" />
+              <Ellipse cx={area.width / 2} cy={caseBottom + 2} rx={width / 2 + 16} ry={14} fill="url(#caseShadow)" />
             </Svg>
             <Atmosphere backdrop={design.backdrop} width={area.width} height={caseBottom} floorY={caseBottom} wall />
           </View>
@@ -253,13 +255,13 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingHorizontal: 8, paddingBottom: FLOOR, alignItems: 'center' },
-  titleRow: { width: '100%', maxWidth: 820, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  content: { padding: 8, paddingHorizontal: 4, paddingBottom: FLOOR, alignItems: 'center' },
+  titleRow: { width: '100%', maxWidth: MAX_WIDTH, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   plaque: { borderWidth: 2, borderRadius: 6, paddingHorizontal: 14, paddingVertical: 6 },
   plaqueText: { fontFamily: serif, fontSize: 22, fontWeight: '700' },
   plaqueCount: { fontSize: 12, opacity: 0.75 },
   decorate: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  caseRow: { width: '100%', maxWidth: 820 + GUTTER * 2, paddingHorizontal: GUTTER, justifyContent: 'center' },
+  caseRow: { width: '100%', maxWidth: MAX_WIDTH + GUTTER * 2, paddingHorizontal: GUTTER, justifyContent: 'center' },
   case: { width: '100%' },
   arrow: { position: 'absolute', width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#d8aa36' },
   empty: { marginTop: 18, textAlign: 'center', opacity: 0.8, maxWidth: 420 },
