@@ -9,7 +9,11 @@ import { useMotion } from '@/lib/motion';
  * Moving between the podium and the bookcases pans across the room, like a camera turning to
  * look along the wall: the rooms sit side by side in tab order (the podium, then Read, TBR, DNF
  * and your own bookcase), and the view slides smoothly from one to the next, easing in and out.
+ * The turn is unhurried and the ease is gentle, the way your head turns from one bookcase to the
+ * next, so the shelves read as walls of one room rather than separate pages.
  */
+const PAN_MS = 1400;
+
 function panAcross(width: number) {
   return ({ current }: { current: { progress: Animated.Value } }) => ({
     sceneStyle: {
@@ -32,7 +36,7 @@ export default function LibraryLayout() {
           : {
               animation: 'shift',
               sceneStyleInterpolator: panAcross(width),
-              transitionSpec: { animation: 'timing', config: { duration: 750, easing: Easing.inOut(Easing.cubic) } },
+              transitionSpec: { animation: 'timing', config: { duration: PAN_MS, easing: Easing.bezier(0.45, 0, 0.25, 1) } },
             }),
       }}>
       <Tabs.Screen name="index" options={{ title: 'Library' }} />

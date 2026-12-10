@@ -147,7 +147,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
     <View style={{ flex: 1, backgroundColor: palette.wall }}>
       <TopBar />
       <View style={{ flex: 1 }} onLayout={(e) => setArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
-      <Depth arriveZoom={0.04} style={{ flex: 1 }}>
+      <Depth style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={[styles.content, { minHeight: area.height }]} onContentSizeChange={(_, h) => setContentH(h)}>
         {/* The room the bookcase stands in: the same wall and floor as the podium room. The bookcase
             stands on the floor a little in front of the wall, so the skirting board meets the floor
