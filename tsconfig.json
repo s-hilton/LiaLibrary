@@ -16,6 +16,7 @@
   ],
   "exclude": [
     "node_modules",
-    "desktop"
+    "desktop",
+    "supabase/functions"
   ]
 }
