@@ -106,8 +106,8 @@ function Tongue({ x, bottom, width, height, color, clock, speed, phase }: { x: n
 }
 
 /** The fire in the hearth: overlapping tongues of flame, each flickering in its own rhythm. */
-function Fire({ cx, floorY, ow, clock }: { cx: number; floorY: number; ow: number; clock: Animated.Value }) {
-  const bottom = floorY - 6;
+export function Fire({ cx, floorY, ow, clock, scale = 1 }: { cx: number; floorY: number; ow: number; clock: Animated.Value; scale?: number }) {
+  const bottom = floorY - 6 * scale;
   const tongues = [
     { f: -0.26, h: 54, color: '#e8582a', speed: 22, phase: 0.1 },
     { f: 0.24, h: 58, color: '#e8582a', speed: 25, phase: 0.6 },
@@ -120,7 +120,7 @@ function Fire({ cx, floorY, ow, clock }: { cx: number; floorY: number; ow: numbe
   return (
     <>
       {tongues.map((tg, i) => (
-        <Tongue key={i} x={cx + ow * tg.f} bottom={bottom} width={tg.h * 0.5} height={tg.h} color={tg.color} clock={clock} speed={tg.speed} phase={tg.phase} />
+        <Tongue key={i} x={cx + ow * tg.f} bottom={bottom} width={tg.h * 0.5 * scale} height={tg.h * scale} color={tg.color} clock={clock} speed={tg.speed} phase={tg.phase} />
       ))}
     </>
   );
@@ -172,7 +172,7 @@ function rng(seed: number) {
 }
 
 /** Rain or snow falling past the window, seen through the glass. */
-function Weather({ kind, glass, clock }: { kind: 'rain' | 'snow'; glass: RoomWindow; clock: Animated.Value }) {
+export function Weather({ kind, glass, clock }: { kind: 'rain' | 'snow'; glass: RoomWindow; clock: Animated.Value }) {
   const r = rng(kind === 'rain' ? 41 : 43);
   const shape =
     glass.shape === 'round'
@@ -235,7 +235,7 @@ function Weather({ kind, glass, clock }: { kind: 'rain' | 'snow'; glass: RoomWin
 /** Everything that moves in a room's backdrop. Sits over <Backdrop live />, filling the same area. */
 export function RoomLife({ design, width, height, floorY }: { design: Design; width: number; height: number; floorY: number }) {
   const clock = useLoop();
-  if (width <= 0) return null;
+  if (width <= 0 || design.roomHide?.feature) return null;
   const spots = roomSpots(design.backdrop, width, height, floorY);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>

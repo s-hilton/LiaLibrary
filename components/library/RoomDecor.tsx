@@ -1,0 +1,186 @@
+// The things placed in the podium room, and the tray for decorating it: add paintings, furniture
+// and the rest, drag them where they should go, resize, flip or remove them, and take out or bring
+// back the theme's own centrepiece and rug.
+import { useRef, useState } from 'react';
+import { type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { Icon, type IconName } from '@/components/ui';
+import { BACKDROPS, PALETTES, ROOM_ITEMS, shade, type Design, type RoomItem, type RoomItemKind } from '@/lib/design';
+
+import { ROOM_ITEM_SIZE, RoomItemArt } from './RoomItems';
+
+/** How big items are drawn in a room `width` wide: their usual size on a phone, a little larger on big screens. */
+export function roomUnit(width: number) {
+  return Math.max(0.8, Math.min(1.6, width / 420));
+}
+
+type LayerProps = {
+  design: Design;
+  width: number;
+  height: number;
+  decorating: boolean;
+  /** How much the room is scaled on screen, so drags move items by the right amount. */
+  zoom?: number;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  onMove: (id: string, x: number, y: number) => void;
+};
+
+/** Every placed item, nearer ones (lower in the room) drawn in front. Fills its parent. */
+export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, selected, onSelect, onMove }: LayerProps) {
+  if (width <= 0) return null;
+  const items = [...design.roomItems].sort((a, b) => a.y - b.y);
+  return (
+    <View pointerEvents={decorating ? 'box-none' : 'none'} style={StyleSheet.absoluteFill}>
+      {items.map((it) => (
+        <PlacedItem key={it.id} item={it} design={design} width={width} height={height} decorating={decorating} zoom={zoom} selected={it.id === selected} onSelect={onSelect} onMove={onMove} />
+      ))}
+    </View>
+  );
+}
+
+function PlacedItem({ item, design, width, height, decorating, zoom = 1, selected, onSelect, onMove }: { item: RoomItem } & Omit<LayerProps, 'selected'> & { selected: boolean }) {
+  const scale = roomUnit(width) * item.scale;
+  const { w, h } = ROOM_ITEM_SIZE[item.kind];
+  const [drag, setDrag] = useState({ dx: 0, dy: 0 });
+  // Where the current drag started, in page coordinates.
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const delta = (e: GestureResponderEvent) => {
+    const from = start.current ?? { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+    return { dx: (e.nativeEvent.pageX - from.x) / zoom, dy: (e.nativeEvent.pageY - from.y) / zoom };
+  };
+  const handlers = {
+    onStartShouldSetResponder: () => true,
+    onMoveShouldSetResponder: () => true,
+    onResponderTerminationRequest: () => false,
+    onResponderGrant: (e: GestureResponderEvent) => {
+      start.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+      onSelect(item.id);
+    },
+    onResponderMove: (e: GestureResponderEvent) => setDrag(delta(e)),
+    onResponderRelease: (e: GestureResponderEvent) => {
+      const { dx, dy } = delta(e);
+      start.current = null;
+      setDrag({ dx: 0, dy: 0 });
+      if (Math.abs(dx) + Math.abs(dy) < 3) return;
+      onMove(item.id, Math.max(0.02, Math.min(0.98, item.x + dx / width)), Math.max(0.12, Math.min(1, item.y + dy / height)));
+    },
+    onResponderTerminate: () => {
+      start.current = null;
+      setDrag({ dx: 0, dy: 0 });
+    },
+  };
+
+  return (
+    <View
+      {...(decorating ? handlers : {})}
+      style={{
+        position: 'absolute',
+        left: item.x * width - (w * scale) / 2 + drag.dx,
+        top: item.y * height - h * scale + drag.dy,
+        width: w * scale,
+        height: h * scale,
+        transform: item.flip ? [{ scaleX: -1 }] : undefined,
+      }}>
+      <RoomItemArt kind={item.kind} design={design} scale={scale} />
+      {decorating && <View pointerEvents="none" style={[styles.outline, selected ? styles.outlineOn : null]} />}
+    </View>
+  );
+}
+
+const newId = () => Math.random().toString(36).slice(2, 10);
+
+/** Where a newly added item goes: wall things on the wall, floor things on the floor, alternating sides. */
+export function placeNew(kind: RoomItemKind, design: Design, floorFraction: number): RoomItem {
+  const n = design.roomItems.length;
+  const side = n % 2 === 0 ? 0.2 : 0.8;
+  const wall = ROOM_ITEMS[kind].place === 'wall';
+  return { id: newId(), kind, x: side, y: wall ? floorFraction * 0.55 : Math.min(0.98, floorFraction + 0.1), scale: 1 };
+}
+
+function Ctl({ icon, label, onPress, bg, color }: { icon: IconName; label: string; onPress: () => void; bg: string; color: string }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.ctl, { backgroundColor: bg }]} accessibilityLabel={label}>
+      <Icon name={icon} size={22} color={color} />
+    </Pressable>
+  );
+}
+
+/** The decorating tray along the bottom of the room. */
+export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorFraction, onDone }: { design: Design; selected: string | null; onSelect: (id: string | null) => void; updateDesign: (change: (d: Design) => Design) => void; floorFraction: number; onDone: () => void }) {
+  const p = PALETTES[design.palette];
+  const chosen = design.roomItems.find((it) => it.id === selected) ?? null;
+  const change = (fn: (it: RoomItem) => RoomItem | null) =>
+    updateDesign((d) => ({ ...d, roomItems: d.roomItems.flatMap((it) => (it.id === selected ? (fn(it) ?? []) : [it])) }));
+  const hide = (part: 'feature' | 'rug', hidden: boolean) => updateDesign((d) => ({ ...d, roomHide: { ...d.roomHide, [part]: hidden } }));
+  const add = (kind: RoomItemKind) => {
+    const it = placeNew(kind, design, floorFraction);
+    updateDesign((d) => ({ ...d, roomItems: [...d.roomItems, it] }));
+    onSelect(it.id);
+  };
+
+  return (
+    <View style={[styles.tray, { backgroundColor: shade(p.paper, -0.03), borderTopColor: p.wallTrim }]}>
+      {chosen ? (
+        <View style={styles.ctlRow}>
+          <Text style={{ color: p.paperInk, fontWeight: '700', marginRight: 6 }}>{ROOM_ITEMS[chosen.kind].name}</Text>
+          <Ctl bg={p.paper} color={p.paperInk} icon="minus" label="Smaller" onPress={() => change((it) => ({ ...it, scale: Math.max(0.5, +(it.scale - 0.15).toFixed(2)) }))} />
+          <Ctl bg={p.paper} color={p.paperInk} icon="plus" label="Bigger" onPress={() => change((it) => ({ ...it, scale: Math.min(2.2, +(it.scale + 0.15).toFixed(2)) }))} />
+          <Ctl bg={p.paper} color={p.paperInk} icon="flip-horizontal" label="Flip" onPress={() => change((it) => ({ ...it, flip: !it.flip }))} />
+          <Ctl
+            bg={p.paper}
+            color={p.paperInk}
+            icon="trash-can-outline"
+            label="Remove"
+            onPress={() => {
+              change(() => null);
+              onSelect(null);
+            }}
+          />
+          <Ctl bg={p.paper} color={p.paperInk} icon="check" label="Done with this one" onPress={() => onSelect(null)} />
+        </View>
+      ) : (
+        <Text style={{ color: p.paperInk, opacity: 0.75, marginBottom: 6 }}>Drag things to move them, tap one to resize or remove it, or add more:</Text>
+      )}
+      <View style={styles.ctlRow}>
+        <Pill label="Done decorating" icon="check" color={p.paperInk} border={p.accent} onPress={onDone} />
+        <Pill label={design.roomHide.feature ? `Bring back the ${BACKDROPS[design.backdrop].toLowerCase()}` : `Remove the ${BACKDROPS[design.backdrop].toLowerCase()}`} icon={design.roomHide.feature ? 'plus' : 'close'} color={p.paperInk} border={p.wallTrim} onPress={() => hide('feature', !design.roomHide.feature)} />
+        <Pill label={design.roomHide.rug ? 'Bring back the rug' : 'Remove the rug'} icon={design.roomHide.rug ? 'plus' : 'close'} color={p.paperInk} border={p.wallTrim} onPress={() => hide('rug', !design.roomHide.rug)} />
+      </View>
+      <ScrollView horizontal contentContainerStyle={styles.kinds} showsHorizontalScrollIndicator={false}>
+        {(Object.keys(ROOM_ITEMS) as RoomItemKind[]).map((kind) => {
+          const { w, h } = ROOM_ITEM_SIZE[kind];
+          const fit = Math.min(52 / w, 52 / h);
+          return (
+            <Pressable key={kind} onPress={() => add(kind)} style={[styles.kind, { borderColor: p.wallTrim, backgroundColor: shade(p.wall, -0.1) }]} accessibilityLabel={`Add ${ROOM_ITEMS[kind].name}`}>
+              <View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
+                <RoomItemArt kind={kind} design={design} scale={fit} />
+              </View>
+              <Text style={{ fontSize: 11, color: p.ink, textAlign: 'center' }} numberOfLines={2}>{ROOM_ITEMS[kind].name}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+function Pill({ label, icon, color, border, onPress }: { label: string; icon: IconName; color: string; border: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.pill, { borderColor: border }]} accessibilityRole="button">
+      <Icon name={icon} size={14} color={color} />
+      <Text style={{ color, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  outline: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.45)', borderRadius: 4 },
+  outlineOn: { borderWidth: 2, borderStyle: 'solid', borderColor: '#d8aa36' },
+  tray: { borderTopWidth: 2, padding: 10 },
+  ctlRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' },
+  ctl: { padding: 8, borderRadius: 8 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4 },
+  kinds: { gap: 8 },
+  kind: { alignItems: 'center', borderWidth: 1, borderRadius: 8, padding: 6, width: 80 },
+});
