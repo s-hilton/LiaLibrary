@@ -351,14 +351,6 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
     case 'chandelier': {
       const gold = '#d8aa36';
       const goldDark = '#8e6a18';
-      // damask diamonds on the wall
-      const dam: ReactNode[] = [];
-      for (let row = 0; row * 46 < wainTop; row++)
-        for (let col = 0; col * 46 < W + 46; col++) {
-          const dx = col * 46 + (row % 2) * 23;
-          const dy = row * 46 + 20;
-          dam.push(<Path key={`${row}-${col}`} d={`M${dx} ${dy - 10} Q ${dx + 6} ${dy} ${dx} ${dy + 10} Q ${dx - 6} ${dy} ${dx} ${dy - 10} Z`} fill={shade(p.wall, 0.12)} opacity={0.5} />);
-        }
       const cy = featureTop + 46;
       const armW = Math.min(fw * 0.32, 120);
       const portraitW = Math.min(W * 0.17, 90);
@@ -367,7 +359,6 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const py = featureTop + 20;
       feature = (
         <G>
-          {dam}
           {/* portraits */}
           {[cx - pOff - portraitW / 2, cx + pOff - portraitW / 2].map((px, i) => (
             <G key={i}>
@@ -620,7 +611,6 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       </Defs>
 
       <Rect x={0} y={0} width={W} height={floorY} fill={`url(#${id('wall')})`} />
-      {!bare && <Texture name="plaster" x={0} y={0} width={W} height={floorY} opacity={0.45} />}
       {/* light from the window or fire spilling onto the wall around it */}
       {!bare && <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />}
       {!standsOnFloor && feature}
@@ -867,7 +857,7 @@ function Sconces({ x, x2, y, tall }: { x: number; x2: number; y: number; tall?: 
   );
 }
 
-/** A plain wall of the room's colours: plaster texture, lighter toward the middle, darker corners. */
+/** A plain wall of the room's colours, lighter toward the middle, darker corners. */
 export function WallBackdrop({ design, width: W, height: H }: { design: Design; width: number; height: number }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const p = PALETTES[design.palette];
@@ -885,7 +875,6 @@ export function WallBackdrop({ design, width: W, height: H }: { design: Design; 
         </RadialGradient>
       </Defs>
       <Rect x={0} y={0} width={W} height={H} fill={`url(#ww${uid})`} />
-      <Texture name="plaster" x={0} y={0} width={W} height={H} opacity={0.45} />
       <Rect x={0} y={0} width={W} height={H} fill={`url(#wv${uid})`} />
     </Svg>
   );
