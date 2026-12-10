@@ -7,7 +7,7 @@ import { BookCover } from '@/components/library/BookOnPodium';
 import { Body, Button, ErrorText, Flames, Heading, Stars, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
 import { today, useLibrary } from '@/lib/library';
-import { progressPercent, shelfLabel, STATUS_LABEL } from '@/lib/queries';
+import { customShelves, progressPercent, shelfLabel } from '@/lib/queries';
 
 export default function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -57,8 +57,7 @@ export default function BookScreen() {
   const onPodium = lib.currentBook?.id === book.id;
   const pct = progressPercent(book);
   const tagNames = book.tagIds.map((t) => lib.tags.find((x) => x.id === t)?.name).filter(Boolean);
-  const customName = lib.library?.custom_shelf_name;
-  const statusName = book.status === 'custom' ? shelfLabel('custom', customName) : STATUS_LABEL[book.status];
+  const statusName = shelfLabel(book.status, lib.library);
 
   return (
     <Page>
@@ -114,9 +113,11 @@ export default function BookScreen() {
               {book.status !== 'tbr' && (
                 <Button label="Move to TBR" icon="bookmark-plus-outline" kind="secondary" busy={busy === 'tbr'} onPress={() => run('tbr', () => lib.setStatus(book.id, 'tbr'))} />
               )}
-              {customName && book.status !== 'custom' && (
-                <Button label={`Move to ${customName}`} icon="bookshelf" kind="secondary" busy={busy === 'custom'} onPress={() => run('custom', () => lib.setStatus(book.id, 'custom'))} />
-              )}
+              {customShelves(lib.library)
+                .filter((c) => c.shelf !== book.status)
+                .map((c) => (
+                  <Button key={c.shelf} label={`Move to ${c.name}`} icon="bookshelf" kind="secondary" busy={busy === c.shelf} onPress={() => run(c.shelf, () => lib.setStatus(book.id, c.shelf))} />
+                ))}
               <Button label="Edit details" icon="pencil" kind="secondary" onPress={() => { setValue(formFromBook(book)); setEditing(true); }} />
               <Button
                 label="Delete book"

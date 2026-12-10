@@ -1,5 +1,5 @@
 // Pure helpers for filtering and summarising books (no network, easy to test).
-import type { Book, BookStatus, ShelfKey } from './types';
+import { CUSTOM_SHELF_COLUMN, CUSTOM_SHELVES, type Book, type BookStatus, type CustomShelf, type Library, type ShelfKey } from './types';
 
 export const STATUS_LABEL: Record<BookStatus, string> = {
   tbr: 'TBR',
@@ -7,7 +7,18 @@ export const STATUS_LABEL: Record<BookStatus, string> = {
   read: 'Read',
   dnf: 'DNF',
   custom: 'Custom',
+  custom2: 'Custom',
+  custom3: 'Custom',
 };
+
+export const isCustomShelf = (s: string): s is CustomShelf => (CUSTOM_SHELVES as readonly string[]).includes(s);
+
+/** Your own bookcases that exist (have a name), in the order they sit along the bottom. */
+export const customShelves = (library: Library | null | undefined): { shelf: CustomShelf; name: string }[] =>
+  CUSTOM_SHELVES.flatMap((shelf) => {
+    const name = library?.[CUSTOM_SHELF_COLUMN[shelf]];
+    return name ? [{ shelf, name }] : [];
+  });
 
 export const shelfBooks = (books: Book[], shelf: ShelfKey) =>
   books
@@ -146,5 +157,6 @@ export function isValidDate(s: string) {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
 }
 
-export const shelfLabel = (shelf: ShelfKey, customName: string | null | undefined) =>
-  shelf === 'custom' ? customName || 'My bookcase' : STATUS_LABEL[shelf];
+/** What a shelf (or a book's status) is called: one of yours goes by the name you gave it. */
+export const shelfLabel = (shelf: BookStatus, library: Library | null | undefined) =>
+  isCustomShelf(shelf) ? library?.[CUSTOM_SHELF_COLUMN[shelf]] || 'My bookcase' : STATUS_LABEL[shelf];

@@ -23,7 +23,7 @@ type LibraryState = {
   settleBook: (id: string) => Promise<void>;
   reload: () => Promise<void>;
   createLibrary: (name: string, design: Design) => Promise<Library>;
-  updateLibrary: (patch: Partial<Pick<Library, 'name' | 'custom_shelf_name'>>) => Promise<void>;
+  updateLibrary: (patch: Partial<Pick<Library, 'name' | 'custom_shelf_name' | 'custom_shelf_name_2' | 'custom_shelf_name_3'>>) => Promise<void>;
   updateDesign: (change: (d: Design) => Design) => Promise<void>;
   addBook: (input: BookInput, tagIds?: string[]) => Promise<Book>;
   updateBook: (id: string, patch: Partial<BookInput>) => Promise<void>;

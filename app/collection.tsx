@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { BookRow } from '@/components/BookRow';
 import { Body, Button, Chip, ChipRow, Field, Heading, Page, Section } from '@/components/ui';
 import { useLibrary } from '@/lib/library';
-import { filterBooks, shelfLabel, STATUS_LABEL } from '@/lib/queries';
+import { customShelves, filterBooks, shelfLabel } from '@/lib/queries';
 import type { BookStatus } from '@/lib/types';
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -28,7 +28,7 @@ export default function CollectionScreen() {
     return list.sort((a, b) => a.title.localeCompare(b.title));
   }, [books, text, author, statuses, spice, tagIds, owned, year]);
 
-  const allStatuses: BookStatus[] = ['reading', 'tbr', 'read', 'dnf', ...(library?.custom_shelf_name ? (['custom'] as const) : [])];
+  const allStatuses: BookStatus[] = ['reading', 'tbr', 'read', 'dnf', ...customShelves(library).map((c) => c.shelf)];
   const clear = () => {
     setText(''); setAuthor(''); setStatuses([]); setSpice([]); setTagIds([]); setOwned(null); setYear(null);
   };
@@ -42,7 +42,7 @@ export default function CollectionScreen() {
       <Section title="Reading status">
         <ChipRow>
           {allStatuses.map((s) => (
-            <Chip key={s} label={s === 'custom' ? shelfLabel('custom', library?.custom_shelf_name) : STATUS_LABEL[s]} selected={statuses.includes(s)} onPress={() => setStatuses((l) => toggle(l, s))} />
+            <Chip key={s} label={shelfLabel(s, library)} selected={statuses.includes(s)} onPress={() => setStatuses((l) => toggle(l, s))} />
           ))}
         </ChipRow>
       </Section>

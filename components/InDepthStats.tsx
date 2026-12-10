@@ -12,7 +12,7 @@ import { Body, Chip, ChipRow, formatRating, Icon, type IconName, Stars, usePalet
 import { shade } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
-import { bookBreakdown, finishedIn, shelfLabel, STATUS_LABEL, tally, type Tally } from '@/lib/queries';
+import { bookBreakdown, customShelves, finishedIn, shelfLabel, tally, type Tally } from '@/lib/queries';
 import type { BookStatus } from '@/lib/types';
 
 // Categorical colours, in a fixed order checked for colour-blind separation on the parchment.
@@ -118,7 +118,6 @@ function Ranked({ list, color, max: limit = 8 }: { list: Tally[]; color: string;
   );
 }
 
-const SHELF_ORDER: BookStatus[] = ['read', 'reading', 'tbr', 'dnf', 'custom'];
 
 export function InDepthStats() {
   const { books, tags, library } = useLibrary();
@@ -150,10 +149,12 @@ export function InDepthStats() {
     return parts;
   }, [s.genres, genreColor, p.paper]);
 
-  const shelfParts = SHELF_ORDER.map((st, i) => ({
-    label: st === 'custom' ? shelfLabel('custom', library?.custom_shelf_name) : STATUS_LABEL[st],
+  // Read, reading, TBR, DNF, then your own bookcases (a seventh colour for a third one of yours).
+  const shelfOrder: BookStatus[] = ['read', 'reading', 'tbr', 'dnf', ...customShelves(library).map((c) => c.shelf)];
+  const shelfParts = shelfOrder.map((st, i) => ({
+    label: shelfLabel(st, library),
     count: shown.filter((b) => b.status === st).length,
-    color: SERIES[i],
+    color: SERIES[i] ?? '#8a5cd8',
   }));
 
   const scopeChips = (

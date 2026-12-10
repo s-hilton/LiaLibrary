@@ -5,13 +5,13 @@ import { Flames, Icon, usePalette } from '@/components/ui';
 import { shade } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
-import { shelfLabel, STATUS_LABEL } from '@/lib/queries';
+import { shelfLabel } from '@/lib/queries';
 import type { Book } from '@/lib/types';
 
 export function BookRow({ book, showStatus = true }: { book: Book; showStatus?: boolean }) {
   const p = usePalette();
   const { library } = useLibrary();
-  const status = book.status === 'custom' ? shelfLabel('custom', library?.custom_shelf_name) : STATUS_LABEL[book.status];
+  const status = shelfLabel(book.status, library);
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id } })}

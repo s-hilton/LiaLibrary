@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { Body, Button, Chip, ChipRow, ErrorText, Field, Flames, Section, Stars, Toggle } from '@/components/ui';
 import { GENRES } from '@/lib/discover';
 import { today, useLibrary } from '@/lib/library';
-import { isValidDate, shelfLabel, STATUS_LABEL } from '@/lib/queries';
+import { customShelves, isValidDate, shelfLabel } from '@/lib/queries';
 import type { Book, BookStatus } from '@/lib/types';
 
 export type BookFormValues = {
@@ -60,7 +60,7 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
   const [tagError, setTagError] = useState<string | null>(null);
   const set = <K extends keyof BookFormValues>(k: K, v: BookFormValues[K]) => onChange({ ...value, [k]: v });
 
-  const statuses: BookStatus[] = ['tbr', 'reading', 'read', 'dnf', ...(library?.custom_shelf_name ? (['custom'] as const) : [])];
+  const statuses: BookStatus[] = ['tbr', 'reading', 'read', 'dnf', ...customShelves(library).map((c) => c.shelf)];
 
   const addTag = async () => {
     if (!newTag.trim()) return;
@@ -86,7 +86,7 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
             {statuses.map((s) => (
               <Chip
                 key={s}
-                label={s === 'custom' ? shelfLabel('custom', library?.custom_shelf_name) : STATUS_LABEL[s]}
+                label={shelfLabel(s, library)}
                 selected={value.status === s}
                 onPress={() => onChange({ ...value, status: s, finished_on: s === 'read' && !value.finished_on ? today() : value.finished_on })}
               />

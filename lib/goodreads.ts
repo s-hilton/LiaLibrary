@@ -6,7 +6,7 @@ import type { BookStatus } from './types';
 export type ImportBook = {
   title: string;
   author: string;
-  status: Exclude<BookStatus, 'custom'>;
+  status: Extract<BookStatus, 'tbr' | 'reading' | 'read' | 'dnf'>;
   rating: number | null;
   finished_on: string | null;
   total_pages: number | null;
