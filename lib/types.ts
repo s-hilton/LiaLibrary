@@ -8,7 +8,7 @@ export type Book = {
   id: string;
   title: string;
   author: string;
-  /** A particular version ("Special edition", "Signed"); copies with different editions may share a bookcase. */
+  /** A particular version ("Special edition", "Audiobook"); copies with different editions may share a bookcase. */
   edition: string | null;
   status: BookStatus;
   spice: number | null;

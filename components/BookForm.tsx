@@ -88,7 +88,7 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
     <View>
       <Field label="Title" value={value.title} onChangeText={(t) => set('title', t)} placeholder="The Name of the Book" />
       <Field label="Author" value={value.author} onChangeText={(t) => set('author', t)} placeholder="Author name" />
-      <Field label="Edition (optional)" value={value.edition} onChangeText={(t) => set('edition', t)} maxLength={60} placeholder="e.g. Special edition, Signed, Audiobook" />
+      <Field label="Edition (optional)" value={value.edition} onChangeText={(t) => set('edition', t)} maxLength={60} placeholder="e.g. Special edition, Audiobook" />
       <Body muted style={{ fontSize: 12, marginTop: -6, marginBottom: 12 }}>The same book can only be on a bookcase once, unless the copies are different editions.</Body>
 
       {showStatus && (
