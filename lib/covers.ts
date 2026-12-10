@@ -1,8 +1,10 @@
 // Finds covers for books that don't have one, quietly in the background while the library is open:
 // one book at a time, so the catalogues aren't flooded, and picking up where it left off next time.
+// After a big Goodreads import it works through every book; a catalogue that turns it away only
+// means those books get another look on a later visit, never that the rest are left unlooked-for.
 import { useEffect, useRef } from 'react';
 
-import { lookUpCover } from './discover';
+import { goodreadsIdOf, lookUpCover } from './discover';
 import { useLibrary } from './library';
 import type { Book } from './types';
 
@@ -12,7 +14,7 @@ const RETRY_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 const GAP_MS = 600;
 /** After a failed lookup (offline, or asked to slow down), wait this long before the next book. */
 const BACKOFF_MS = 5 * 1000;
-/** This many failures in a row means offline or turned away: leave the rest for the next visit. */
+/** This many failures in a row means offline: leave the rest for the next visit. */
 const MAX_FAILURES = 3;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -47,7 +49,7 @@ export function useCoverFinder() {
         const next = [...latest.current.books].reverse().find((b) => needsCover(b) && !tried.current.has(b.id));
         if (!next || stopped) break;
         tried.current.add(next.id);
-        const found = await lookUpCover(next.title, next.author);
+        const found = await lookUpCover(next.title, next.author, goodreadsIdOf(next.source_key));
         if (stopped) break;
         if (found === 'failed') {
           // Not marked as looked for, so it's tried again on the next visit; carry on with the others.
@@ -56,6 +58,11 @@ export function useCoverFinder() {
           continue;
         }
         failures = 0;
+        if (found === 'later') {
+          // Not marked as looked for, so it's tried again next visit; the rest carry on now.
+          await sleep(GAP_MS);
+          continue;
+        }
         const patch = found === 'none' ? { cover_checked_at: new Date().toISOString() } : { cover_url: found.url, cover_checked_at: new Date().toISOString() };
         await latest.current.updateBook(next.id, patch).catch(() => {});
         await sleep(GAP_MS);
