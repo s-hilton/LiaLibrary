@@ -9,8 +9,10 @@ import { useLibrary } from '@/lib/library';
 import { shelfBooks, shelfLabel } from '@/lib/queries';
 import type { ShelfKey } from '@/lib/types';
 
-import { Atmosphere, Glow } from './Atmosphere';
-import { WallBackdrop } from './Backdrop';
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
+
+import { Atmosphere } from './Atmosphere';
+import { Backdrop } from './Backdrop';
 import { Bookcase, bookcaseFills, shelvesThatFit } from './Bookcase';
 import { BookScroll } from './BookScroll';
 import { Depth } from './Depth';
@@ -29,7 +31,8 @@ function Ctl({ icon, label, bg, color, onPress }: { icon: IconName; label: strin
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 const ROW_HEIGHT = 120;
-const CHROME = 250; // top bar, plaque and bottom tabs: the bookcase gets the rest of the screen
+const FLOOR = 90; // floor showing in front of the bookcase
+const CHROME = 250 + FLOOR - 40; // top bar, plaque, floor and bottom tabs: the bookcase gets the rest of the screen
 const GUTTER = 26; // room beside the bookcase for the arrows
 
 function Arrow({ dir, disabled, onPress, bg, color }: { dir: -1 | 1; disabled: boolean; onPress: () => void; bg: string; color: string }) {
@@ -61,6 +64,8 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const [width, setWidth] = useState(0);
   const { height: screenH } = useWindowDimensions();
   const [area, setArea] = useState({ width: 0, height: 0 });
+  const [caseBottom, setCaseBottom] = useState(0); // where the bookcase meets the floor, in the scroll content
+  const [contentH, setContentH] = useState(0);
   const palette = PALETTES[design.palette];
   const onShelf = shelfBooks(books, shelf);
   const label = shelfLabel(shelf, library?.custom_shelf_name);
@@ -134,18 +139,27 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.wall }}>
-      {/* The wall behind the bookcase: breathing light and drifting air. */}
-      {area.width > 0 && (
-        <Depth fill scale={1.08} arriveZoom={0.05}>
-          <WallBackdrop design={design} width={area.width} height={area.height + 120} />
-          <Glow x={area.width / 2} y={area.height * 0.45} r={Math.max(area.width, area.height) * 0.55} color="#ffe2a8" strength={0.14} />
-          <Atmosphere backdrop={design.backdrop} width={area.width} height={area.height + 120} floorY={area.height + 120} wall />
-        </Depth>
-      )}
       <TopBar />
       <View style={{ flex: 1 }} onLayout={(e) => setArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
       <Depth arriveZoom={0.04} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { minHeight: area.height }]} onContentSizeChange={(_, h) => setContentH(h)}>
+        {/* The room the bookcase stands in: the same wall and floor as the podium room, with the
+            floor meeting the wall at the foot of the bookcase. It scrolls with the bookcase. */}
+        {caseBottom > 0 && contentH > 0 && area.width > 0 && (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: area.width, height: Math.max(contentH, area.height) }}>
+            <Backdrop design={design} width={area.width} height={Math.max(contentH, area.height)} floorY={caseBottom} bare />
+            <Svg width={area.width} height={caseBottom + 30} style={StyleSheet.absoluteFill}>
+              <Defs>
+                <RadialGradient id="caseShadow" cx="50%" cy="50%" r="50%">
+                  <Stop offset="0" stopColor="#000" stopOpacity={0.5} />
+                  <Stop offset="1" stopColor="#000" stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Ellipse cx={area.width / 2} cy={caseBottom + 2} rx={Math.min(width, 820) / 2 + 24} ry={14} fill="url(#caseShadow)" />
+            </Svg>
+            <Atmosphere backdrop={design.backdrop} width={area.width} height={caseBottom} floorY={caseBottom} wall />
+          </View>
+        )}
         <View style={styles.titleRow}>
           <View style={[styles.plaque, { backgroundColor: shade(palette.wallTrim, -0.1), borderColor: '#d8aa36' }]}>
             <Text style={[styles.plaqueText, { color: palette.ink }]}>{label}</Text>
@@ -166,7 +180,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           </Pressable>
         </View>
 
-        <View style={styles.caseRow}>
+        <View style={styles.caseRow} onLayout={(e) => setCaseBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
           <View style={styles.case} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
           <Bookcase
             shelf={shelf}
@@ -233,7 +247,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingHorizontal: 8, paddingBottom: 40, alignItems: 'center' },
+  content: { padding: 16, paddingHorizontal: 8, paddingBottom: FLOOR, alignItems: 'center' },
   titleRow: { width: '100%', maxWidth: 820, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   plaque: { borderWidth: 2, borderRadius: 6, paddingHorizontal: 14, paddingVertical: 6 },
   plaqueText: { fontFamily: serif, fontSize: 22, fontWeight: '700' },
