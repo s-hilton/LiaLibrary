@@ -33,6 +33,8 @@ type Spec = {
   travel: number;
   opacity: number;
   spin: number;
+  /** Seen through the window's glass (stars, glints on the sea): drawn behind its frame and curtains. */
+  outside?: boolean;
 };
 
 type Area = { x: number; y: number; w: number; h: number };
@@ -78,6 +80,7 @@ function particles(backdrop: BackdropId, W: number, H: number, floorY: number, n
 
   const dust = (n: number, colors = ['#fff2cc', '#ffe4a0'], area = room) => add('dust', n, area, { colors, travel: 90, sway: 14, opacity: 0.55 }, [1.6, 3.2], [1, 2]);
   const sparkles = (n: number, area: Area, colors = ['#fffbe8', '#ffe9a8']) => add('sparkles', n, area, { colors, opacity: 0.95 }, [2, 3.6], [3, 4, 5]);
+  const throughGlass = (from: number) => out.slice(from).forEach((p) => (p.outside = true));
 
   // A plain wall (the bookcase screens) has no fire or window, so only things that float free.
   if (wall) {
@@ -104,6 +107,7 @@ function particles(backdrop: BackdropId, W: number, H: number, floorY: number, n
     case 'starry': {
       const w = fw * 0.72;
       sparkles(16, { x: cx - w / 2 + 6, y: featureTop + w * 0.3, w: w - 12, h: (featureBottom - featureTop) * 0.75 - w * 0.3 });
+      throughGlass(0);
       dust(6, ['#dfe7ff']);
       break;
     }
@@ -115,6 +119,7 @@ function particles(backdrop: BackdropId, W: number, H: number, floorY: number, n
       const y = featureTop + 10;
       const h = Math.min(featureBottom - y - 8, w * 0.72);
       sparkles(10, { x: cx - w / 2 + 8, y: y + h * 0.6, w: w - 16, h: h * 0.2 }, ['#ffffff', '#e8fbff']);
+      throughGlass(0);
       dust(8, ['#fffaf0']);
       break;
     }
@@ -137,8 +142,12 @@ function particles(backdrop: BackdropId, W: number, H: number, floorY: number, n
   return out;
 }
 
-/** Moving particles over (or in front of) a room. Fills its parent; touches pass through. */
-export function Atmosphere({ backdrop, width, height, floorY, near, wall }: { backdrop: BackdropId; width: number; height: number; floorY: number; near?: boolean; wall?: boolean }) {
+/**
+ * Moving particles over (or in front of) a room. Fills its parent; touches pass through.
+ * With `outside`, only what is seen through the window (stars, glints on the sea), to go between
+ * <Backdrop part="back" /> and <Backdrop part="front" />; without it, everything else.
+ */
+export function Atmosphere({ backdrop, width, height, floorY, near, wall, outside }: { backdrop: BackdropId; width: number; height: number; floorY: number; near?: boolean; wall?: boolean; outside?: boolean }) {
   const { reduced } = useMotion();
   const [clock] = useState(() => new Animated.Value(0));
 
@@ -150,7 +159,8 @@ export function Atmosphere({ backdrop, width, height, floorY, near, wall }: { ba
   }, [clock, reduced]);
 
   if (reduced || width <= 0) return null;
-  const specs = particles(backdrop, width, height, floorY, !!near, !!wall);
+  const specs = particles(backdrop, width, height, floorY, !!near, !!wall).filter((s) => !!s.outside === !!outside);
+  if (!specs.length) return null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {specs.map((s, i) => (

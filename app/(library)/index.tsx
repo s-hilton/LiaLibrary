@@ -63,8 +63,11 @@ export default function RoomScreen() {
       {/* The far wall: where you walk in from the door. */}
       {size.width > 0 && (
         <Depth fill scale={WALL_SCALE} enterZoom={0.3}>
-          <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} live />
+          {/* the sky, snow and swaying trees are seen through the window, behind its frame and curtains */}
+          <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} live part="back" />
           <RoomLife design={design} width={size.width} height={size.height} floorY={floorY} />
+          {featureShown && <Atmosphere backdrop={design.backdrop} width={size.width} height={size.height} floorY={floorY} outside />}
+          <Backdrop design={design} width={size.width} height={size.height} floorY={floorY} live part="front" />
           {design.backdrop === 'hearth' && featureShown ? (
             <Glow {...hearthFire(size.width, size.height, floorY)} color="#ff9a3c" strength={0.6} flicker />
           ) : (

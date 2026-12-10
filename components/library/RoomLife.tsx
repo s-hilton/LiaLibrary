@@ -346,7 +346,8 @@ export function Weather({ kind, glass, clock }: { kind: 'rain' | 'snow'; glass: 
 }
 
 /**
- * Everything that moves in a room's backdrop. Sits over <Backdrop live />, filling the same area.
+ * Everything that moves in a room's backdrop. Sits between <Backdrop live part="back" /> and
+ * <Backdrop live part="front" />, filling the same area, so it shows through the window's glass only.
  * With `still`, it is drawn as a single frame (for small previews, where many rooms show at once).
  */
 export function RoomLife({ design, width, height, floorY, still }: { design: Design; width: number; height: number; floorY: number; still?: boolean }) {
