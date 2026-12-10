@@ -14,16 +14,16 @@ import { SKY, sprucePath } from './windowViews';
 
 const CYCLE_MS = 24000; // every animation repeats a whole number of times per cycle, so loops are seamless
 
-/** A value that runs 0 → 1 over `ms`, over and over. Stays at 0 when motion is reduced. */
-export function useLoop(ms = CYCLE_MS) {
+/** A value that runs 0 → 1 over `ms`, over and over. Stays at 0 when motion is reduced or `still`. */
+export function useLoop(ms = CYCLE_MS, still = false) {
   const { reduced } = useMotion();
   const [clock] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || still) return;
     const loop = Animated.loop(Animated.timing(clock, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: nativeDriver }));
     loop.start();
     return () => loop.stop();
-  }, [clock, ms, reduced]);
+  }, [clock, ms, reduced, still]);
   return clock;
 }
 
@@ -345,9 +345,12 @@ export function Weather({ kind, glass, clock }: { kind: 'rain' | 'snow'; glass: 
   );
 }
 
-/** Everything that moves in a room's backdrop. Sits over <Backdrop live />, filling the same area. */
-export function RoomLife({ design, width, height, floorY }: { design: Design; width: number; height: number; floorY: number }) {
-  const clock = useLoop();
+/**
+ * Everything that moves in a room's backdrop. Sits over <Backdrop live />, filling the same area.
+ * With `still`, it is drawn as a single frame (for small previews, where many rooms show at once).
+ */
+export function RoomLife({ design, width, height, floorY, still }: { design: Design; width: number; height: number; floorY: number; still?: boolean }) {
+  const clock = useLoop(undefined, still);
   if (width <= 0 || design.roomHide?.feature) return null;
   const spots = roomSpots(design.backdrop, width, height, floorY);
   return (
