@@ -64,7 +64,10 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
     <View style={[styles.bar, crowded && styles.crowdedBar, { paddingBottom: insets.bottom + 6, backgroundColor: wood.dark, borderTopColor: wood.light }]}>
       <View style={styles.side}>{tabs.slice(0, half).map(label)}</View>
       {/* The dagger is stabbed into the bar; its blade shows this year's count. */}
-      <View style={crowded ? styles.crowdedGap : styles.daggerGap} />
+      {/* Under where the blade goes in, a label so it's clear the dagger opens Stats. */}
+      <Pressable onPress={() => router.push('/stats')} style={[styles.gap, crowded ? styles.crowdedGap : styles.daggerGap]} accessibilityElementsHidden importantForAccessibility="no">
+        <Text style={[styles.stats, crowded && styles.crowdedLabel, { color: ink }]}>Stats</Text>
+      </Pressable>
       <Pressable
         onPress={() => router.push('/stats')}
         style={[styles.dagger, { top: DAGGER_ENTRY_OFFSET - ENTRY_Y * (DAGGER_H / DAGGER_VIEW.height), marginLeft: -(DAGGER_VIEW.width * (DAGGER_H / DAGGER_VIEW.height)) / 2 }]}
@@ -88,6 +91,8 @@ const styles = StyleSheet.create({
   crowdedLabel: { fontSize: 12, lineHeight: 14 },
   crowdedBar: { paddingHorizontal: 2 },
   underline: { height: 3, width: 24, borderRadius: 2, marginTop: 4 },
+  gap: { alignSelf: 'stretch', justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 0 },
+  stats: { fontFamily: serif, fontSize: 13, fontWeight: '700', opacity: 0.85 },
   daggerGap: { width: 70 },
   crowdedGap: { width: 46 },
   dagger: { position: 'absolute', left: '50%', zIndex: 5 },
