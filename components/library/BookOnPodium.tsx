@@ -63,7 +63,8 @@ export function OpenBook({ book, width, palette }: { book: Book; width: number; 
       <View style={[styles.open, { width, height }]}>
         <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
           <Defs>
-            <LinearGradient id={`pg${uid}`} x1="0" y1="0" x2="1" y2="0">
+            {/* Spread across the whole open book (not each page), so the shadow falls only at the spine. */}
+            <LinearGradient id={`pg${uid}`} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={W} y2={0}>
               <Stop offset="0" stopColor="#efe5cf" />
               <Stop offset="0.06" stopColor="#fbf6ea" />
               <Stop offset="0.38" stopColor="#f8f1e2" />
