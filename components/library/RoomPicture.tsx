@@ -32,8 +32,9 @@ export function RoomPicture({ design, width, crop = WHOLE_ROOM, still, children 
   return (
     <View style={{ width, height: crop.h * k, overflow: 'hidden' }} pointerEvents="none">
       <View style={{ width: ROOM.width, height: ROOM.height, transform: [{ scale: k }], transformOrigin: 'top left', left: -crop.x * k, top: -crop.y * k }}>
-        <Backdrop design={design} width={ROOM.width} height={ROOM.height} floorY={ROOM.floor} live />
+        <Backdrop design={design} width={ROOM.width} height={ROOM.height} floorY={ROOM.floor} live part="back" />
         <RoomLife design={design} width={ROOM.width} height={ROOM.height} floorY={ROOM.floor} still={still} />
+        <Backdrop design={design} width={ROOM.width} height={ROOM.height} floorY={ROOM.floor} live part="front" />
         {children}
       </View>
       <FilmGrain opacity={0.05} />

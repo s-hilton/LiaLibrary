@@ -20,8 +20,14 @@ function rng(seed: number) {
  * With `live`, the parts that RoomLife animates (the fire's flames, the forest's trees) are left out
  * so the moving copies drawn over the top are the only ones. With `bare`, it is just the room
  * (wall, panelling and floor) with no window, fireplace or rug: the bookcase screens stand in it.
+ *
+ * A window is drawn in two layers: the view through its glass, and everything in the room in
+ * front of the glass (its frame and mullions, curtains, bunting, branches, sconces). Whatever moves
+ * outside the window (the sky, snow and rain, swaying trees) belongs between the two, so it is
+ * only ever seen through the glass and never over a curtain or a frame. Draw the room in one go,
+ * or, to put RoomLife between the layers, draw `part="back"`, then RoomLife, then `part="front"`.
  */
-export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { design: Design; width: number; height: number; floorY: number; live?: boolean; bare?: boolean }) {
+export function Backdrop({ design, width: W, height: H, floorY, live, bare, part }: { design: Design; width: number; height: number; floorY: number; live?: boolean; bare?: boolean; part?: 'back' | 'front' }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const id = (n: string) => `${n}${uid}`;
   const p = PALETTES[design.palette];
@@ -35,7 +41,8 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
   const noFeature = bare || !!design.roomHide?.feature;
   const noRug = bare || !!design.roomHide?.rug;
   const standsOnFloor = design.backdrop === 'hearth';
-  let feature: ReactNode = null;
+  let view: ReactNode = null; // seen through the glass: behind everything in the room
+  let feature: ReactNode = null; // in the room, in front of the glass
   let decoClip = '';
   let glass = ''; // the window's glass, for reflections and the shadow of its recess
   // A view painted behind the glass, clipped to it so nothing spills onto the wall.
@@ -113,9 +120,9 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const h = featureBottom - y;
       const arch = `M${x} ${y + h} L${x} ${y + w / 2} A ${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} L${x + w} ${y + h} Z`;
       glass = arch;
+      view = through(starry ? castleNight(x, y, w, h, id) : moonlitSnow(x, y, w, h, id));
       feature = (
         <G>
-          {through(starry ? castleNight(x, y, w, h, id) : moonlitSnow(x, y, w, h, id))}
           {/* mullions */}
           <Line x1={cx} y1={y} x2={cx} y2={y + h} stroke={wood.dark} strokeWidth={5} />
           {[0.38, 0.62, 0.84].map((f) => (
@@ -150,7 +157,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const cy = featureTop + rr + 6;
       glass = circlePath(cx, cy, rr);
       const r = rng(5);
-      feature = (
+      view = (
         <G>
           {through(forestDusk(cx - rr, cy - rr, rr * 2, rr * 2, id))}
           {!live && (
@@ -166,6 +173,10 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
               ))}
             </G>
           )}
+        </G>
+      );
+      feature = (
+        <G>
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.dark} strokeWidth={2} />
           {[0, 45, 90, 135].map((a) => (
@@ -204,10 +215,15 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       });
       const archW = rr * 2 + 60;
       const ax = cx - archW / 2;
-      feature = (
+      // The stained glass is the glass itself, so it goes with the view, under the stone tracery.
+      view = (
         <G>
           <Path d={`M${ax} ${featureBottom} L${ax} ${cy} Q ${ax} ${featureTop - 30} ${cx} ${featureTop - 40} Q ${ax + archW} ${featureTop - 30} ${ax + archW} ${cy} L${ax + archW} ${featureBottom} Z`} fill={shade(p.wall, -0.25)} stroke={shade(p.wallTrim, -0.2)} strokeWidth={6} />
           <G opacity={0.92}>{petals}</G>
+        </G>
+      );
+      feature = (
+        <G>
           {Array.from({ length: 12 }, (_, i) => {
             const a = ((i + 0.5) / 12) * Math.PI * 2;
             return <Circle key={i} cx={cx + Math.cos(a) * rr * 0.62} cy={cy + Math.sin(a) * rr * 0.62} r={rr * 0.13} fill="#f0d27a" opacity={0.75} stroke="#1a1418" strokeWidth={2} />;
@@ -232,9 +248,9 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const y = featureTop + 20;
       const h = Math.min(featureBottom - y - 10, w * 0.6);
       glass = `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+      view = through(countryside(x, y, w, h, id));
       feature = (
         <G>
-          {through(countryside(x, y, w, h, id))}
           {[1 / 3, 2 / 3].map((f) => (
             <Rect key={f} x={x + w * f - 3} y={y} width={6} height={h} fill="#e9e6df" />
           ))}
@@ -255,6 +271,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const h = Math.min(featureBottom - y - 8, w * 0.72);
       glass = `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
       const shutterW = w * 0.2;
+      view = through(seasideCove(x, y, w, h, id));
       feature = (
         <G>
           {/* shutters */}
@@ -266,7 +283,6 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
               ))}
             </G>
           ))}
-          {through(seasideCove(x, y, w, h, id))}
           {/* frame and mullions */}
           <Line x1={cx} y1={y} x2={cx} y2={y + h} stroke="#f6f2ea" strokeWidth={6} />
           <Line x1={x} y1={y + h * 0.45} x2={x + w} y2={y + h * 0.45} stroke="#f6f2ea" strokeWidth={6} />
@@ -284,7 +300,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const cy = featureTop + rr + 14;
       glass = circlePath(cx, cy, rr);
       const r = rng(13);
-      feature = (
+      view = (
         <G>
           {through(harvestNight(cx - rr, cy - rr, rr * 2, rr * 2, id))}
           {/* bats */}
@@ -296,6 +312,10 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
             return <Path key={i} d={`M${bx} ${by} q ${-4 * s} ${-5 * s} ${-10 * s} ${-2 * s} q ${3 * s} ${1 * s} ${2 * s} ${4 * s} q ${4 * s} ${-2 * s} ${8 * s} ${-2 * s} q ${4 * s} 0 ${8 * s} ${2 * s} q ${-1 * s} ${-3 * s} ${2 * s} ${-4 * s} q ${-6 * s} ${-3 * s} ${-10 * s} ${2 * s} Z`} fill="#1a0e1c" />;
           })}
           </G>
+        </G>
+      );
+      feature = (
+        <G>
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.light} strokeWidth={1.5} strokeOpacity={0.5} />
           {/* beam with drying herbs */}
@@ -428,9 +448,9 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       branch.forEach(([bx, by], i) => {
         for (let k = 0; k < 3; k++) blossoms.push(bloom(bx + (r() - 0.5) * 34, by + (r() - 0.3) * 26, 0.9 + r() * 0.6, `b${i}${k}`));
       });
+      view = through(blossomLake(cx - rr, cy - rr, rr * 2, rr * 2, id));
       feature = (
         <G>
-          {through(blossomLake(cx - rr, cy - rr, rr * 2, rr * 2, id))}
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.light} strokeOpacity={0.5} strokeWidth={1.5} />
           {/* branch across the wall */}
@@ -486,8 +506,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
 
   const spill = SPILL[design.backdrop] ?? '#ffe6b0';
 
-  return (
-    <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
+  const defs = (
       <Defs>
         <LinearGradient id={id('wall')} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={shade(p.wall, -0.25)} />
@@ -569,11 +588,12 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
           <Stop offset="1" stopColor="#000" stopOpacity={0.45} />
         </RadialGradient>
       </Defs>
+  );
 
-      <Rect x={0} y={0} width={W} height={floorY} fill={`url(#${id('wall')})`} />
-      {/* light from the window or fire spilling onto the wall around it */}
-      {!noFeature && <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />}
-      {!standsOnFloor && feature}
+  // In front of the view: reflections on the glass and the shadow inside the window's recess,
+  // then the window's frame and everything else in the room around it.
+  const overGlass = (
+    <>
       {glass !== '' && (
         <G clipPath={`url(#${id('glass')})`}>
           {/* reflections across the glass, and the shadow just inside the window recess */}
@@ -583,6 +603,36 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
           <Path d={glass} fill="none" stroke="#000" strokeOpacity={0.25} strokeWidth={4} />
         </G>
       )}
+      {!standsOnFloor && feature}
+    </>
+  );
+
+  // The room's light over everything: a pool of light at the podium and darker corners.
+  const light = (
+    <>
+      <Ellipse cx={cx} cy={floorY - H * 0.12} rx={W * 0.45} ry={H * 0.32} fill={`url(#${id('glow')})`} />
+      <Rect x={0} y={0} width={W} height={H} fill={`url(#${id('vignette')})`} />
+    </>
+  );
+
+  if (part === 'front') {
+    return (
+      <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
+        {defs}
+        {overGlass}
+        {light}
+      </Svg>
+    );
+  }
+
+  return (
+    <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
+      {defs}
+      <Rect x={0} y={0} width={W} height={floorY} fill={`url(#${id('wall')})`} />
+      {/* light from the window or fire spilling onto the wall around it */}
+      {!noFeature && <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />}
+      {view}
+      {part !== 'back' && overGlass}
 
       {/* wainscoting: raised panels under a chair rail, and a skirting board */}
       <Rect x={0} y={wainTop} width={W} height={floorY - wainTop} fill={shade(p.wallTrim, -0.15)} />
@@ -661,9 +711,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
         );
       })()}
 
-      {/* light pooling on the podium, darker corners */}
-      <Ellipse cx={cx} cy={floorY - H * 0.12} rx={W * 0.45} ry={H * 0.32} fill={`url(#${id('glow')})`} />
-      <Rect x={0} y={0} width={W} height={H} fill={`url(#${id('vignette')})`} />
+      {part !== 'back' && light}
     </Svg>
   );
 }
