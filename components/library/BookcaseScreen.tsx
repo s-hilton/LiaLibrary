@@ -1,6 +1,6 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
 import { bookcaseLook, KNICKKNACKS, PALETTES, shade, type Knickknack, type KnickknackKind } from '@/lib/design';
@@ -9,9 +9,11 @@ import { useLibrary } from '@/lib/library';
 import { shelfBooks, shelfLabel } from '@/lib/queries';
 import type { ShelfKey } from '@/lib/types';
 
-import { Atmosphere, Glow } from './Atmosphere';
-import { WallBackdrop } from './Backdrop';
-import { Bookcase, bookcaseFills, shelvesThatFit } from './Bookcase';
+import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+
+import { Atmosphere } from './Atmosphere';
+import { Backdrop } from './Backdrop';
+import { Bookcase, bookcaseFills, fitBookcase } from './Bookcase';
 import { BookScroll } from './BookScroll';
 import { Depth } from './Depth';
 import { FilmGrain } from './materials';
@@ -28,8 +30,11 @@ function Ctl({ icon, label, bg, color, onPress }: { icon: IconName; label: strin
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-const ROW_HEIGHT = 120;
-const CHROME = 250; // top bar, plaque and bottom tabs: the bookcase gets the rest of the screen
+const ROW_HEIGHT = 100; // until the space is measured
+const SHELVES = 5;
+const MAX_WIDTH = 1100; // how wide a bookcase grows on a big screen
+const FLOOR = 44; // floor showing in front of the bookcase
+const SINK = 34; // how far in front of the wall the bookcase stands: floor showing beside its feet
 const GUTTER = 26; // room beside the bookcase for the arrows
 
 function Arrow({ dir, disabled, onPress, bg, color }: { dir: -1 | 1; disabled: boolean; onPress: () => void; bg: string; color: string }) {
@@ -59,8 +64,10 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   }
   const [selected, setSelected] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
-  const { height: screenH } = useWindowDimensions();
   const [area, setArea] = useState({ width: 0, height: 0 });
+  const [caseTop, setCaseTop] = useState(0); // where the bookcase starts, below its plaque
+  const [caseBottom, setCaseBottom] = useState(0); // where the bookcase meets the floor, in the scroll content
+  const [contentH, setContentH] = useState(0);
   const palette = PALETTES[design.palette];
   const onShelf = shelfBooks(books, shelf);
   const label = shelfLabel(shelf, library?.custom_shelf_name);
@@ -68,8 +75,12 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
   // Each bookcase keeps a fixed number of shelves (as many as fit on screen). Books that don't
   // fit go onto the next fill: fresh empty shelves that slide in while the frame stays put.
-  const shelfCount = width ? shelvesThatFit(shelf, design, width, ROW_HEIGHT, screenH - CHROME) : 3;
-  const fills = width ? bookcaseFills(shelf, onShelf, design, width, ROW_HEIGHT, shelfCount) : [[]];
+  // Five shelves, sized so the bookcase reaches from under its plaque down to the floor.
+  const room = area.height - caseTop - FLOOR;
+  const fit = width && caseTop && room > 0 ? fitBookcase(shelf, design, width, room, SHELVES) : { rows: SHELVES, rowHeight: ROW_HEIGHT };
+  const shelfCount = fit.rows;
+  const rowHeight = fit.rowHeight;
+  const fills = width ? bookcaseFills(shelf, onShelf, design, width, rowHeight, shelfCount) : [[]];
   const last = fills.length - 1;
   const [picked, setPicked] = useState<number | null>(null); // null until the bookcase is measured: show the newest fill
   const fill = Math.min(picked ?? last, last);
@@ -134,18 +145,51 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.wall }}>
-      {/* The wall behind the bookcase: breathing light and drifting air. */}
-      {area.width > 0 && (
-        <Depth fill scale={1.08} arriveZoom={0.05}>
-          <WallBackdrop design={design} width={area.width} height={area.height + 120} />
-          <Glow x={area.width / 2} y={area.height * 0.45} r={Math.max(area.width, area.height) * 0.55} color="#ffe2a8" strength={0.14} />
-          <Atmosphere backdrop={design.backdrop} width={area.width} height={area.height + 120} floorY={area.height + 120} wall />
-        </Depth>
-      )}
       <TopBar />
       <View style={{ flex: 1 }} onLayout={(e) => setArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
       <Depth arriveZoom={0.04} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { minHeight: area.height }]} onContentSizeChange={(_, h) => setContentH(h)}>
+        {/* The room the bookcase stands in: the same wall and floor as the podium room. The bookcase
+            stands on the floor a little in front of the wall, so the skirting board meets the floor
+            behind it and floorboards show beside its feet. It scrolls with the bookcase. */}
+        {caseBottom > 0 && contentH > 0 && area.width > 0 && (() => {
+          const roomH = Math.max(contentH, area.height);
+          const wallLine = caseBottom - SINK; // where the wall meets the floor, behind the bookcase
+          const left = area.width / 2 - width / 2;
+          const shadowTop = caseTop + (wallLine - caseTop) * 0.3; // below any arched or carved top
+          return (
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: area.width, height: roomH }}>
+              <Backdrop design={design} width={area.width} height={roomH} floorY={wallLine} bare />
+              <Svg width={area.width} height={caseBottom + 30} style={StyleSheet.absoluteFill}>
+                <Defs>
+                  <RadialGradient id="caseShadow" cx="50%" cy="50%" r="50%">
+                    <Stop offset="0" stopColor="#000" stopOpacity={0.55} />
+                    <Stop offset="0.7" stopColor="#000" stopOpacity={0.2} />
+                    <Stop offset="1" stopColor="#000" stopOpacity={0} />
+                  </RadialGradient>
+                  <LinearGradient id="wallShadow" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor="#000" stopOpacity={0} />
+                    <Stop offset="1" stopColor="#000" stopOpacity={0.09} />
+                  </LinearGradient>
+                  <LinearGradient id="floorShadow" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor="#000" stopOpacity={0.45} />
+                    <Stop offset="1" stopColor="#000" stopOpacity={0.15} />
+                  </LinearGradient>
+                </Defs>
+                {/* the bookcase's shadow on the wall behind it, softest at the edges */}
+                {[18, 11, 5].map((spread) => (
+                  <Rect key={spread} x={left - spread} y={shadowTop} width={width + spread * 2} height={wallLine - shadowTop} rx={spread} fill="url(#wallShadow)" />
+                ))}
+                {/* the floor in its shade, between the wall and its feet */}
+                <Path d={`M${left - 6} ${wallLine} L${left + width + 6} ${wallLine} L${left + width + 2} ${caseBottom} L${left - 2} ${caseBottom} Z`} fill="url(#floorShadow)" />
+                {/* where it rests on the floor */}
+                <Ellipse cx={area.width / 2} cy={caseBottom} rx={width / 2 + 22} ry={12} fill="url(#caseShadow)" />
+                <Rect x={left + 2} y={caseBottom - 3} width={width - 4} height={5} rx={2.5} fill="#000" opacity={0.45} />
+              </Svg>
+              <Atmosphere backdrop={design.backdrop} width={area.width} height={wallLine} floorY={wallLine} wall />
+            </View>
+          );
+        })()}
         <View style={styles.titleRow}>
           <View style={[styles.plaque, { backgroundColor: shade(palette.wallTrim, -0.1), borderColor: '#d8aa36' }]}>
             <Text style={[styles.plaqueText, { color: palette.ink }]}>{label}</Text>
@@ -166,13 +210,16 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           </Pressable>
         </View>
 
-        <View style={styles.caseRow}>
+        <View style={styles.caseRow} onLayout={(e) => {
+          setCaseTop(e.nativeEvent.layout.y);
+          setCaseBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height);
+        }}>
           <View style={styles.case} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
           <Bookcase
             shelf={shelf}
             books={onShelf}
             design={design}
-            rowHeight={ROW_HEIGHT}
+            rowHeight={rowHeight}
             rows={shelfCount}
             fill={fill}
             onBookPress={decorating ? undefined : (b) => router.push({ pathname: '/book/[id]', params: { id: b.id } })}
@@ -233,13 +280,13 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingHorizontal: 8, paddingBottom: 40, alignItems: 'center' },
-  titleRow: { width: '100%', maxWidth: 820, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  content: { padding: 8, paddingHorizontal: 4, paddingBottom: FLOOR, alignItems: 'center' },
+  titleRow: { width: '100%', maxWidth: MAX_WIDTH, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   plaque: { borderWidth: 2, borderRadius: 6, paddingHorizontal: 14, paddingVertical: 6 },
   plaqueText: { fontFamily: serif, fontSize: 22, fontWeight: '700' },
   plaqueCount: { fontSize: 12, opacity: 0.75 },
   decorate: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  caseRow: { width: '100%', maxWidth: 820 + GUTTER * 2, paddingHorizontal: GUTTER, justifyContent: 'center' },
+  caseRow: { width: '100%', maxWidth: MAX_WIDTH + GUTTER * 2, paddingHorizontal: GUTTER, justifyContent: 'center' },
   case: { width: '100%' },
   arrow: { position: 'absolute', width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#d8aa36' },
   empty: { marginTop: 18, textAlign: 'center', opacity: 0.8, maxWidth: 420 },

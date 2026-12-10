@@ -15,9 +15,10 @@ function rng(seed: number) {
 /**
  * The room behind the podium. `floorY` is where the wall meets the floor (the podium stands there).
  * With `live`, the parts that RoomLife animates (the fire's flames, the forest's trees) are left out
- * so the moving copies drawn over the top are the only ones.
+ * so the moving copies drawn over the top are the only ones. With `bare`, it is just the room
+ * (wall, panelling and floor) with no window, fireplace or rug: the bookcase screens stand in it.
  */
-export function Backdrop({ design, width: W, height: H, floorY, live }: { design: Design; width: number; height: number; floorY: number; live?: boolean }) {
+export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { design: Design; width: number; height: number; floorY: number; live?: boolean; bare?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const id = (n: string) => `${n}${uid}`;
   const p = PALETTES[design.palette];
@@ -32,7 +33,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live }: { design
   let feature: ReactNode = null;
   let decoClip = '';
   let glass = ''; // the window's glass, for reflections and the shadow of its recess
-  switch (design.backdrop) {
+  switch (bare ? null : design.backdrop) {
     case 'hearth': {
       const w = Math.min(W * 0.78, 440);
       const h = Math.min((floorY - featureTop) * 0.62, 280);
@@ -621,7 +622,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live }: { design
       <Rect x={0} y={0} width={W} height={floorY} fill={`url(#${id('wall')})`} />
       <Texture name="plaster" x={0} y={0} width={W} height={floorY} opacity={0.45} />
       {/* light from the window or fire spilling onto the wall around it */}
-      <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />
+      {!bare && <Ellipse cx={cx} cy={(featureTop + featureBottom) / 2} rx={fw * 1.15} ry={(featureBottom - featureTop) * 0.85} fill={`url(#${id('spill')})`} />}
       {!standsOnFloor && feature}
       {glass !== '' && (
         <G clipPath={`url(#${id('glass')})`}>
@@ -667,7 +668,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live }: { design
       <Rect x={0} y={floorY} width={W} height={6} fill={`url(#${id('railShade')})`} />
 
       {/* a woven oval rug: border, field, medallion and fringe, with a soft shadow at its edge */}
-      {(() => {
+      {!bare && (() => {
         const rcx = cx;
         const rcy = floorY + (H - floorY) * 0.42;
         const rx = Math.min(W * 0.42, 300);
