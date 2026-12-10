@@ -6,6 +6,7 @@ import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
 
 import { Texture, texturePattern } from './materials';
 import { paintingScene } from './paintings';
+import { blossomLake, castleNight, countryside, forestDusk, harvestNight, moonlitSnow } from './windowViews';
 
 /** Seeded pseudo-random numbers so stars and stones stay put between renders. */
 function rng(seed: number) {
@@ -36,6 +37,13 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
   let feature: ReactNode = null;
   let decoClip = '';
   let glass = ''; // the window's glass, for reflections and the shadow of its recess
+  // A view painted behind the glass, clipped to it so nothing spills onto the wall.
+  const through = (v: { defs: ReactNode; body: ReactNode }) => (
+    <G clipPath={`url(#${id('glass')})`}>
+      <Defs>{v.defs}</Defs>
+      {v.body}
+    </G>
+  );
   switch (noFeature ? null : design.backdrop) {
     case 'hearth': {
       const w = Math.min(W * 0.78, 440);
@@ -98,19 +106,9 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const h = featureBottom - y;
       const arch = `M${x} ${y + h} L${x} ${y + w / 2} A ${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} L${x + w} ${y + h} Z`;
       glass = arch;
-      const r = rng(starry ? 3 : 11);
-      const stars = Array.from({ length: starry ? 46 : 18 }, (_, i) => (
-        <Circle key={i} cx={x + r() * w} cy={y + r() * h * 0.75} r={r() * (starry ? 1.8 : 1.2) + 0.4} fill="#fffbe8" opacity={0.5 + r() * 0.5} />
-      ));
       feature = (
         <G>
-          <Path d={arch} fill={`url(#${id('sky')})`} />
-          {stars}
-          <Circle cx={x + w * 0.7} cy={y + w * 0.35} r={w * 0.11} fill="#fff6d5" />
-          {starry && <Circle cx={x + w * 0.7 + w * 0.05} cy={y + w * 0.33} r={w * 0.1} fill="#2a2350" />}
-          {starry && (
-            <Path d={`M${x} ${y + h} L${x} ${y + h * 0.78} L${x + w * 0.15} ${y + h * 0.78} L${x + w * 0.15} ${y + h * 0.7} L${x + w * 0.22} ${y + h * 0.62} L${x + w * 0.29} ${y + h * 0.7} L${x + w * 0.29} ${y + h * 0.78} L${x + w * 0.62} ${y + h * 0.78} L${x + w * 0.62} ${y + h * 0.66} L${x + w * 0.7} ${y + h * 0.56} L${x + w * 0.78} ${y + h * 0.66} L${x + w * 0.78} ${y + h * 0.8} L${x + w} ${y + h * 0.8} L${x + w} ${y + h} Z`} fill="#1b1638" opacity={0.85} />
-          )}
+          {through(starry ? castleNight(x, y, w, h, id) : moonlitSnow(x, y, w, h, id))}
           {/* mullions */}
           <Line x1={cx} y1={y} x2={cx} y2={y + h} stroke={wood.dark} strokeWidth={5} />
           {[0.38, 0.62, 0.84].map((f) => (
@@ -158,15 +156,17 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const r = rng(5);
       feature = (
         <G>
-          <Circle cx={cx} cy={cy} r={rr} fill={`url(#${id('sky')})`} />
-          {!live &&
-            forestTrees(cx, cy, rr).map((t, i) => (
-              <Path key={i} d={`M${t.x} ${t.base - t.h} L${t.x + t.h * 0.32} ${t.base} L${t.x - t.h * 0.32} ${t.base} Z`} fill={t.color} />
-            ))}
-          {!live &&
-            Array.from({ length: 14 }, (_, i) => (
-              <Circle key={i} cx={cx - rr * 0.8 + r() * rr * 1.6} cy={cy - rr * 0.2 + r() * rr * 0.9} r={1.8} fill="#f7f39a" opacity={0.85} />
-            ))}
+          {through(forestDusk(cx - rr, cy - rr, rr * 2, rr * 2, id))}
+          {!live && (
+            <G clipPath={`url(#${id('glass')})`}>
+              {forestTrees(cx, cy, rr).map((t, i) => (
+                <Path key={i} d={`M${t.x} ${t.base - t.h} L${t.x + t.h * 0.32} ${t.base} L${t.x - t.h * 0.32} ${t.base} Z`} fill={t.color} />
+              ))}
+              {Array.from({ length: 14 }, (_, i) => (
+                <Circle key={i} cx={cx - rr * 0.8 + r() * rr * 1.6} cy={cy - rr * 0.2 + r() * rr * 0.9} r={1.8} fill="#f7f39a" opacity={0.85} />
+              ))}
+            </G>
+          )}
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.dark} strokeWidth={2} />
           {[0, 45, 90, 135].map((a) => (
@@ -235,10 +235,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       glass = `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
       feature = (
         <G>
-          <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('day')})`} />
-          <Path d={`M${x} ${y + h * 0.72} Q ${x + w * 0.25} ${y + h * 0.55} ${x + w * 0.5} ${y + h * 0.7} T ${x + w} ${y + h * 0.62} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#a4d090" />
-          <Path d={`M${x} ${y + h * 0.82} Q ${x + w * 0.3} ${y + h * 0.7} ${x + w * 0.6} ${y + h * 0.84} T ${x + w} ${y + h * 0.78} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#78b066" />
-          <Circle cx={x + w * 0.8} cy={y + h * 0.25} r={h * 0.08} fill="#fff7dc" opacity={0.9} />
+          {through(countryside(x, y, w, h, id))}
           {[1 / 3, 2 / 3].map((f) => (
             <Rect key={f} x={x + w * f - 3} y={y} width={6} height={h} fill="#e9e6df" />
           ))}
@@ -273,6 +270,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
               ))}
             </G>
           ))}
+          <G clipPath={`url(#${id('glass')})`}>
           <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('day')})`} />
           <Circle cx={x + w * 0.22} cy={y + h * 0.24} r={h * 0.09} fill="#fff3b0" />
           <Rect x={x} y={sea} width={w} height={sand - sea} fill={`url(#${id('sea')})`} />
@@ -296,6 +294,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
           {[[0.55, 0.18], [0.62, 0.26], [0.36, 0.3]].map(([gx, gy]) => (
             <Path key={gx} d={`M${x + w * gx - 7} ${y + h * gy} q 4 -5 7 0 q 3 -5 7 0`} stroke="#3a4a5a" strokeWidth={1.5} fill="none" />
           ))}
+          </G>
           {/* frame and mullions */}
           <Line x1={cx} y1={y} x2={cx} y2={y + h} stroke="#f6f2ea" strokeWidth={6} />
           <Line x1={x} y1={y + h * 0.45} x2={x + w} y2={y + h * 0.45} stroke="#f6f2ea" strokeWidth={6} />
@@ -315,21 +314,16 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       const r = rng(13);
       feature = (
         <G>
-          <Circle cx={cx} cy={cy} r={rr} fill={`url(#${id('dusk')})`} />
-          <Circle cx={cx + rr * 0.15} cy={cy - rr * 0.1} r={rr * 0.62} fill="#f8a848" opacity={0.18} />
-          <Circle cx={cx + rr * 0.15} cy={cy - rr * 0.1} r={rr * 0.42} fill="#f6b452" />
-          <Circle cx={cx + rr * 0.05} cy={cy - rr * 0.2} r={rr * 0.07} fill="#e09a3c" />
-          <Circle cx={cx + rr * 0.3} cy={cy + rr * 0.05} r={rr * 0.1} fill="#e09a3c" />
-          {/* bare branches */}
-          <Path d={`M${cx - rr} ${cy + rr * 0.5} Q ${cx - rr * 0.4} ${cy + rr * 0.3} ${cx - rr * 0.1} ${cy - rr * 0.15} M${cx - rr * 0.5} ${cy + rr * 0.36} Q ${cx - rr * 0.45} ${cy} ${cx - rr * 0.62} ${cy - rr * 0.3} M${cx - rr * 0.25} ${cy + rr * 0.12} Q ${cx - rr * 0.1} ${cy + rr * 0.05} ${cx + rr * 0.05} ${cy + rr * 0.2}`} stroke="#1a0e1c" strokeWidth={4} fill="none" strokeLinecap="round" />
-          <Path d={`M${cx - rr} ${cy + rr} L${cx - rr} ${cy + rr * 0.7} Q ${cx} ${cy + rr * 0.55} ${cx + rr} ${cy + rr * 0.75} L${cx + rr} ${cy + rr} Z`} fill="#1a0e1c" />
+          {through(harvestNight(cx - rr, cy - rr, rr * 2, rr * 2, id))}
           {/* bats */}
+          <G clipPath={`url(#${id('glass')})`}>
           {Array.from({ length: 4 }, (_, i) => {
             const bx = cx - rr * 0.5 + r() * rr * 1.2;
             const by = cy - rr * 0.6 + r() * rr * 0.4;
             const s = 0.7 + r() * 0.6;
             return <Path key={i} d={`M${bx} ${by} q ${-4 * s} ${-5 * s} ${-10 * s} ${-2 * s} q ${3 * s} ${1 * s} ${2 * s} ${4 * s} q ${4 * s} ${-2 * s} ${8 * s} ${-2 * s} q ${4 * s} 0 ${8 * s} ${2 * s} q ${-1 * s} ${-3 * s} ${2 * s} ${-4 * s} q ${-6 * s} ${-3 * s} ${-10 * s} ${2 * s} Z`} fill="#1a0e1c" />;
           })}
+          </G>
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.light} strokeWidth={1.5} strokeOpacity={0.5} />
           {/* beam with drying herbs */}
@@ -464,10 +458,7 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
       });
       feature = (
         <G>
-          <Circle cx={cx} cy={cy} r={rr} fill={`url(#${id('blush')})`} />
-          <Path d={`M${cx - rr} ${cy + rr * 0.35} L${cx - rr * 0.4} ${cy - rr * 0.15} L${cx - rr * 0.1} ${cy + rr * 0.1} L${cx + rr * 0.3} ${cy - rr * 0.3} L${cx + rr} ${cy + rr * 0.3} L${cx + rr} ${cy + rr} L${cx - rr} ${cy + rr} Z`} fill="#b8a6d0" opacity={0.7} />
-          <Path d={`M${cx + rr * 0.3} ${cy - rr * 0.3} l -${rr * 0.1} ${rr * 0.1} l ${rr * 0.12} -${rr * 0.02} Z`} fill="#fff" opacity={0.8} />
-          <Path d={`M${cx - rr} ${cy + rr * 0.6} Q ${cx} ${cy + rr * 0.4} ${cx + rr} ${cy + rr * 0.62} L${cx + rr} ${cy + rr} L${cx - rr} ${cy + rr} Z`} fill="#8ab06e" opacity={0.85} />
+          {through(blossomLake(cx - rr, cy - rr, rr * 2, rr * 2, id))}
           <Circle cx={cx} cy={cy} r={rr} fill="none" stroke={wood.base} strokeWidth={14} />
           <Circle cx={cx} cy={cy} r={rr - 7} fill="none" stroke={wood.light} strokeOpacity={0.5} strokeWidth={1.5} />
           {/* branch across the wall */}
