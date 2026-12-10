@@ -13,7 +13,7 @@ import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } 
 
 import { Atmosphere } from './Atmosphere';
 import { Backdrop } from './Backdrop';
-import { Bookcase, bookcaseFills, fitBookcase } from './Bookcase';
+import { Bookcase, bookcaseFills, fitBookcase, geometry } from './Bookcase';
 import { BookScroll } from './BookScroll';
 import { Depth } from './Depth';
 import { FilmGrain } from './materials';
@@ -34,6 +34,7 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const ROW_HEIGHT = 100; // until the space is measured
 const SHELVES = 5;
 const MAX_WIDTH = 1100; // how wide a bookcase grows on a big screen
+const MIN_ROW = 70; // the shortest a shelf gets before a tall bookcase stands further forward instead
 const SINK = 34; // how far in front of the wall the bookcase stands: floor showing beside its feet
 const GUTTER = 26; // room beside the bookcase for the arrows
 
@@ -81,8 +82,11 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   // other the floor runs on level; the bookcase stands a little in front of that line.
   const wallLine = screenH ? floorOnScreen(screenH) - area.y : 0; // in the scroll content, before scrolling
   const caseFloor = wallLine + SINK;
-  const room = caseFloor - caseTop;
-  const fit = width && caseTop && room > 0 ? fitBookcase(shelf, design, width, room, SHELVES) : { rows: SHELVES, rowHeight: ROW_HEIGHT };
+  // A tall bookcase (an arched or gothic top) that won't fit above that spot with shelves of a
+  // usable height stands further forward on the floor instead, so it never rides up over its plaque.
+  const shortest = width ? geometry(bookcaseLook(design, shelf).style, width, SHELVES, MIN_ROW).height : 0;
+  const room = caseTop ? Math.max(caseFloor - caseTop, shortest) : 0;
+  const fit = width && caseTop && room > 0 ? fitBookcase(shelf, design, width, room, SHELVES, MIN_ROW) : { rows: SHELVES, rowHeight: ROW_HEIGHT };
   const shelfCount = fit.rows;
   const rowHeight = fit.rowHeight;
   const fills = width ? bookcaseFills(shelf, onShelf, design, width, rowHeight, shelfCount) : [[]];

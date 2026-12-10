@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <!--
+      Every deploy gives the app's code a new file name and removes the old one, but a browser can
+      keep an older copy of this page for a few minutes. That copy asks for code that is no longer
+      there, and the app never starts. If the app's code fails to load, fetch a fresh copy of this
+      page instead (once: a second failure is shown as it is, rather than reloading forever).
+    -->
+    <script>
+      (function () {
+        var KEY = 'lore-fresh-reload';
+        var url = new URL(window.location.href);
+        if (url.searchParams.has('fresh')) {
+          url.searchParams.delete('fresh');
+          window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        }
+        window.addEventListener(
+          'error',
+          function (event) {
+            var el = event.target;
+            if (!el || el.tagName !== 'SCRIPT' || !/\/_expo\/static\/js\//.test(el.src || '')) return;
+            try {
+              var last = Number(window.sessionStorage.getItem(KEY) || 0);
+              if (Date.now() - last < 60000) return;
+              window.sessionStorage.setItem(KEY, String(Date.now()));
+            } catch (e) {
+              return;
+            }
+            var fresh = new URL(window.location.href);
+            fresh.searchParams.set('fresh', String(Date.now()));
+            window.location.replace(fresh.toString());
+          },
+          true
+        );
+      })();
+    </script>
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Use static rendering with Expo Router to support running without JavaScript. -->
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+  </body>
+</html>
