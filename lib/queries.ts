@@ -37,6 +37,7 @@ export type BookFilter = {
   tagIds?: string[]; // book must have ALL of these
   owned?: boolean | null;
   signed?: boolean; // only signed copies
+  multipleCopies?: boolean; // only books you have more than one copy of
   text?: string; // title or author
 };
 
@@ -51,7 +52,8 @@ export function filterBooks(books: Book[], f: BookFilter) {
       (!f.spice?.length || (b.spice != null && f.spice.includes(b.spice))) &&
       (!f.tagIds?.length || f.tagIds.every((t) => b.tagIds.includes(t))) &&
       (f.owned == null || b.owned === f.owned) &&
-      (!f.signed || b.signed)
+      (!f.signed || b.signed) &&
+      (!f.multipleCopies || b.multiple_copies)
   );
 }
 

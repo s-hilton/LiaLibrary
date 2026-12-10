@@ -62,9 +62,12 @@ export function formToColumns(v: BookFormValues) {
   let finished = v.finished_on.trim() || null;
   if (v.status === 'read' && !finished) finished = today();
   if (finished && !isValidDate(finished)) throw new Error('Finish date should look like 2026-12-08.');
-  const copies = v.multiple_copies && v.copy_count.trim() ? Number(v.copy_count) : null;
+  // Signed and several copies are about copies you own, so they go when it isn't owned.
+  const signed = v.owned && v.signed;
+  const multiple = v.owned && v.multiple_copies;
+  const copies = multiple && v.copy_count.trim() ? Number(v.copy_count) : null;
   if (copies != null && (!Number.isInteger(copies) || copies < 2 || copies > 999)) throw new Error('Number of copies should be a whole number, 2 or more.');
-  const links = v.multiple_copies ? copyLinks(v.copy_links) : [];
+  const links = multiple ? copyLinks(v.copy_links) : [];
   if (links.length > 20) throw new Error('A book can have up to 20 links for its copies.');
   if (links.some((l) => l.length > 500)) throw new Error('One of the links is too long.');
   return {
@@ -76,9 +79,9 @@ export function formToColumns(v: BookFormValues) {
     genre: v.genre,
     rating: v.rating,
     owned: v.owned,
-    signed: v.signed,
-    signed_where: (v.signed && v.signed_where.trim()) || null,
-    multiple_copies: v.multiple_copies,
+    signed,
+    signed_where: (signed && v.signed_where.trim()) || null,
+    multiple_copies: multiple,
     copy_count: copies,
     copy_links: links,
     finished_on: finished,
@@ -172,27 +175,31 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
         )}
         <Field label="Total pages (optional)" value={value.total_pages} onChangeText={(t) => set('total_pages', t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" placeholder="384" />
         <Toggle label="I own a physical copy" value={value.owned} onChange={(v) => set('owned', v)} />
-        <Toggle label="Signed copy" value={value.signed} onChange={(v) => set('signed', v)} />
-        {value.signed && (
-          <View style={{ marginLeft: 30, marginTop: 4 }}>
-            <Field label="Where was it signed? (optional)" value={value.signed_where} onChangeText={(t) => set('signed_where', t)} maxLength={120} placeholder="e.g. Book signing at Waterstones" />
-          </View>
-        )}
-        <Toggle label="I have more than one copy" value={value.multiple_copies} onChange={(v) => set('multiple_copies', v)} />
-        {value.multiple_copies && (
-          <View style={{ marginLeft: 30, marginTop: 4 }}>
-            <Field label="How many copies? (optional)" value={value.copy_count} onChangeText={(t) => set('copy_count', t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" maxLength={3} placeholder="2" />
-            <Field
-              label="Links for the copies (optional, one per line)"
-              value={value.copy_links}
-              onChangeText={(t) => set('copy_links', t)}
-              multiline
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              placeholder={'e.g. a shop page or a photo of the special edition'}
-              style={{ minHeight: 80, textAlignVertical: 'top' }}
-            />
+        {value.owned && (
+          <View style={{ marginLeft: 30 }}>
+            <Toggle label="Signed copy" value={value.signed} onChange={(v) => set('signed', v)} />
+            {value.signed && (
+              <View style={{ marginLeft: 30, marginTop: 4 }}>
+                <Field label="Where was it signed? (optional)" value={value.signed_where} onChangeText={(t) => set('signed_where', t)} maxLength={120} placeholder="e.g. Book signing at Waterstones" />
+              </View>
+            )}
+            <Toggle label="I have more than one copy" value={value.multiple_copies} onChange={(v) => set('multiple_copies', v)} />
+            {value.multiple_copies && (
+              <View style={{ marginLeft: 30, marginTop: 4 }}>
+                <Field label="How many copies? (optional)" value={value.copy_count} onChangeText={(t) => set('copy_count', t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" maxLength={3} placeholder="2" />
+                <Field
+                  label="Links for the copies (optional, one per line)"
+                  value={value.copy_links}
+                  onChangeText={(t) => set('copy_links', t)}
+                  multiline
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  placeholder={'e.g. a shop page or a photo of the special edition'}
+                  style={{ minHeight: 80, textAlignVertical: 'top' }}
+                />
+              </View>
+            )}
           </View>
         )}
       </Section>
