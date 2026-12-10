@@ -4,15 +4,16 @@
 // lamp's glow, the plant's leaves, the cat's breathing, the weather) run off looping clocks.
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, FeGaussianBlur, Filter, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { curtainColor, PALETTES, shade, WOODS, type Design, type RoomItemKind } from '@/lib/design';
+import { PALETTES, shade, WOODS, type Design, type RoomItem, type RoomItemKind } from '@/lib/design';
 
-import { curtains } from './Curtain';
 import { paintingScene } from './paintings';
+import { DRINK_SIZE, drinkItem, isDrinkKind } from './RoomDrinks';
 import { isMoreKind, MORE_ITEM_SIZE, moreItem } from './RoomItemsMore';
-import { countryside } from './windowViews';
-import { Fire, LiveFlame, SkyLife, useLoop, Weather } from './RoomLife';
+import { FramedPhoto, PHOTO_SIZE, photoSize } from './PhotoFrame';
+import { Fire, LiveFlame, useLoop } from './RoomLife';
+import { isWindowKind, WINDOW_SIZE, windowItem } from './RoomWindows';
 
 /** Each item's drawing box, in px at its usual size in a phone-wide room. */
 export const ROOM_ITEM_SIZE: Record<RoomItemKind, { w: number; h: number }> = {
@@ -21,7 +22,6 @@ export const ROOM_ITEM_SIZE: Record<RoomItemKind, { w: number; h: number }> = {
   seascape: { w: 104, h: 72 },
   mirror: { w: 62, h: 90 },
   wall_clock: { w: 56, h: 56 },
-  window: { w: 100, h: 132 },
   sconce: { w: 30, h: 64 },
   fireplace: { w: 170, h: 150 },
   armchair: { w: 110, h: 104 },
@@ -32,7 +32,14 @@ export const ROOM_ITEM_SIZE: Record<RoomItemKind, { w: number; h: number }> = {
   candelabra: { w: 54, h: 150 },
   cat: { w: 74, h: 40 },
   ...MORE_ITEM_SIZE,
+  ...DRINK_SIZE,
+  ...WINDOW_SIZE,
+  photo_frame: PHOTO_SIZE,
 };
+
+/** A placed item's drawing box (a framed photo may be turned on its side). */
+export const itemSize = (kind: RoomItemKind, item?: Pick<RoomItem, 'landscape'>) =>
+  kind === 'photo_frame' ? photoSize(item?.landscape) : ROOM_ITEM_SIZE[kind];
 
 const GOLD = '#d1a23e';
 const GOLD_DARK = '#8a6416';
@@ -51,19 +58,11 @@ function Framed({ kind, w, h }: { kind: 'landscape' | 'still_life' | 'seascape';
   );
 }
 
-/** The time of day outside the little window, by the reader's own clock. */
-function timeNow(): 'day' | 'dusk' | 'night' {
-  const hour = new Date().getHours();
-  if (hour >= 8 && hour < 17) return 'day';
-  if ((hour >= 17 && hour < 20) || (hour >= 6 && hour < 8)) return 'dusk';
-  return 'night';
-}
-
 /** A painting, mirror, clock, window, candle, fireplace or piece of furniture, `scale` times its usual size. */
-export function RoomItemArt({ kind, design, scale = 1 }: { kind: RoomItemKind; design: Design; scale?: number }) {
+export function RoomItemArt({ kind, design, scale = 1, item }: { kind: RoomItemKind; design: Design; scale?: number; item?: RoomItem }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const id = (n: string) => `${n}${uid}`;
-  const { w, h } = ROOM_ITEM_SIZE[kind];
+  const { w, h } = itemSize(kind, item);
   const W = w * scale;
   const H = h * scale;
   const p = PALETTES[design.palette];
@@ -113,52 +112,6 @@ export function RoomItemArt({ kind, design, scale = 1 }: { kind: RoomItemKind; d
         </G>
       );
       live = <ClockHands size={W} />;
-      break;
-    }
-    case 'window': {
-      const gx = 10;
-      const gy = 10;
-      const gw = w - 20;
-      const gh = h - 26;
-      const view = countryside(gx, gy, gw, gh, id, timeNow());
-      defs = (
-        <>
-          {view.defs}
-          <ClipPath id={id('pane')}>
-            <Rect x={gx} y={gy} width={gw} height={gh} />
-          </ClipPath>
-          <Filter id={id('soft')} x="-5%" y="-5%" width="110%" height="110%">
-            <FeGaussianBlur stdDeviation={0.45} />
-          </Filter>
-        </>
-      );
-      art = (
-        <G>
-          <Rect x={2} y={3} width={w - 2} height={h - 3} fill="#000" opacity={0.2} />
-          <Rect x={0} y={0} width={w - 2} height={h - 8} fill={wood.base} stroke={wood.dark} strokeWidth={1.2} />
-          <G clipPath={`url(#${id('pane')})`}>
-            <G filter={`url(#${id('soft')})`}>{view.body}</G>
-          </G>
-          <Line x1={gx + gw / 2} y1={gy} x2={gx + gw / 2} y2={gy + gh} stroke={wood.dark} strokeWidth={3.5} />
-          <Line x1={gx} y1={gy + gh * 0.48} x2={gx + gw} y2={gy + gh * 0.48} stroke={wood.dark} strokeWidth={3.5} />
-          <Rect x={gx} y={gy} width={gw} height={gh} fill="none" stroke="#000" strokeOpacity={0.3} strokeWidth={2} />
-          <Path d={`M${gx + gw * 0.1} ${gy + gh} L${gx + gw * 0.5} ${gy} L${gx + gw * 0.62} ${gy} L${gx + gw * 0.22} ${gy + gh} Z`} fill="#fff" opacity={0.08} />
-          <Rect x={-4} y={h - 14} width={w + 6} height={9} rx={1.5} fill={wood.light} stroke={wood.dark} strokeWidth={1} />
-          {/* the room's curtains, drawn at twice size and halved so the fabric's detail suits the small window */}
-          <G transform="scale(0.5)">
-            {curtains({ style: design.curtains.style, color: curtainColor(design), x: 0, y: 20, w: w * 2 - 4, h: h * 2 - 52, id: id('cu'), rod: wood, margin: 20 })}
-          </G>
-        </G>
-      );
-      {
-        const glass = { x: gx * scale, y: gy * scale, w: gw * scale, h: gh * scale, shape: 'rect' as const };
-        live =
-          design.weather !== 'clear' ? (
-            <Weather kind={design.weather} glass={glass} clock={clock} />
-          ) : (
-            <SkyLife scene={{ ...glass, sky: `country_${timeNow()}` }} glass={glass} clock={clock} />
-          );
-      }
       break;
     }
     case 'sconce':
@@ -319,6 +272,9 @@ export function RoomItemArt({ kind, design, scale = 1 }: { kind: RoomItemKind; d
       break;
     default:
       if (isMoreKind(kind)) ({ art, live, defs } = moreItem(kind, { id, p, wood, scale, clock }));
+      else if (isDrinkKind(kind)) ({ art, live, defs } = drinkItem(kind, { id, p, scale }));
+      else if (isWindowKind(kind)) ({ art, live, defs } = windowItem(kind, { id, wood, design, scale, clock }));
+      else if (kind === 'photo_frame') live = <FramedPhoto frame={item?.frame} photo={item?.photo} landscape={item?.landscape} wood={wood} scale={scale} />;
   }
 
   return (

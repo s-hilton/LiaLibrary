@@ -24,11 +24,13 @@ export type GemId = 'none' | 'ruby' | 'emerald' | 'sapphire' | 'amethyst';
 export type BackdropId = 'hearth' | 'arched_window' | 'forest' | 'rose_window' | 'gallery' | 'starry' | 'seaside' | 'harvest_moon' | 'chandelier' | 'blossom' | 'sunburst';
 export type RoomItemKind =
   | 'landscape' | 'still_life' | 'seascape' | 'mirror' | 'wall_clock' | 'window' | 'sconce'
+  | 'photo_frame' | 'arched_window' | 'round_window' | 'tall_window' | 'gothic_window' | 'stained_window'
   | 'fireplace' | 'armchair' | 'side_table' | 'plant' | 'globe' | 'book_stack' | 'candelabra' | 'cat'
   | 'portrait' | 'tapestry' | 'old_map' | 'wreath' | 'wall_shelf' | 'moon_phases' | 'fairy_lights' | 'hanging_plant' | 'sun_mirror'
   | 'floor_lamp' | 'grandfather_clock' | 'desk' | 'chaise' | 'pouf' | 'trunk' | 'harp' | 'telescope' | 'birdcage'
-  | 'fern' | 'fiddle_fig' | 'monstera' | 'pampas' | 'dog' | 'gramophone' | 'cauldron' | 'pillar_candles';
-export type RoomItemGroup = 'wall' | 'furniture' | 'plants' | 'lights' | 'curios';
+  | 'fern' | 'fiddle_fig' | 'monstera' | 'pampas' | 'dog' | 'gramophone' | 'cauldron' | 'pillar_candles'
+  | 'coffee' | 'tea' | 'teapot' | 'latte' | 'hot_chocolate' | 'matcha_latte' | 'iced_coffee' | 'coffee_to_go' | 'french_press' | 'wine';
+export type RoomItemGroup = 'wall' | 'furniture' | 'plants' | 'lights' | 'curios' | 'drinks';
 export type RugId =
   | 'none' | 'persian' | 'oushak' | 'braided' | 'sheepskin' | 'kilim' | 'moroccan'
   | 'celestial' | 'aubusson' | 'checker' | 'deco_fan' | 'moss' | 'shell';
@@ -45,6 +47,22 @@ export type RoomItem = {
   /** 1 = the item's usual size. */
   scale: number;
   flip?: boolean;
+  /** A framed photo's picture: its path in the room-photos storage bucket. */
+  photo?: string;
+  /** A framed photo's frame. */
+  frame?: PhotoFrameId;
+  /** A framed photo turned on its side, wider than it is tall. */
+  landscape?: boolean;
+};
+
+export type PhotoFrameId = 'gilded' | 'wood' | 'black' | 'white' | 'silver' | 'oval';
+export const PHOTO_FRAMES: Record<PhotoFrameId, string> = {
+  gilded: 'Gilded',
+  wood: 'Wooden',
+  black: 'Black',
+  white: 'White',
+  silver: 'Silver',
+  oval: 'Gold oval',
 };
 
 export type WeatherId = 'clear' | 'rain' | 'snow';
@@ -308,6 +326,12 @@ export const ROOM_ITEMS: Record<RoomItemKind, { name: string; place: 'wall' | 'f
   sun_mirror: { name: 'Sunburst mirror', place: 'wall', group: 'wall' },
   wall_clock: { name: 'Clock', place: 'wall', group: 'wall' },
   window: { name: 'Window', place: 'wall', group: 'wall' },
+  arched_window: { name: 'Arched window', place: 'wall', group: 'wall' },
+  round_window: { name: 'Round window', place: 'wall', group: 'wall' },
+  tall_window: { name: 'Tall window', place: 'wall', group: 'wall' },
+  gothic_window: { name: 'Gothic window', place: 'wall', group: 'wall' },
+  stained_window: { name: 'Stained glass', place: 'wall', group: 'wall' },
+  photo_frame: { name: 'Framed photo', place: 'wall', group: 'wall' },
   wreath: { name: 'Wreath', place: 'wall', group: 'wall' },
   moon_phases: { name: 'Moon phases', place: 'wall', group: 'wall' },
   wall_shelf: { name: 'Wall shelf', place: 'wall', group: 'wall' },
@@ -339,6 +363,16 @@ export const ROOM_ITEMS: Record<RoomItemKind, { name: string; place: 'wall' | 'f
   cauldron: { name: 'Cauldron', place: 'floor', group: 'curios' },
   cat: { name: 'Sleeping cat', place: 'floor', group: 'curios' },
   dog: { name: 'Sleeping dog', place: 'floor', group: 'curios' },
+  coffee: { name: 'Coffee', place: 'floor', group: 'drinks' },
+  tea: { name: 'Cup of tea', place: 'floor', group: 'drinks' },
+  teapot: { name: 'Teapot', place: 'floor', group: 'drinks' },
+  latte: { name: 'Latte', place: 'floor', group: 'drinks' },
+  hot_chocolate: { name: 'Hot chocolate', place: 'floor', group: 'drinks' },
+  matcha_latte: { name: 'Matcha latte', place: 'floor', group: 'drinks' },
+  iced_coffee: { name: 'Iced coffee', place: 'floor', group: 'drinks' },
+  coffee_to_go: { name: 'Coffee to go', place: 'floor', group: 'drinks' },
+  french_press: { name: 'French press', place: 'floor', group: 'drinks' },
+  wine: { name: 'Glass of wine', place: 'floor', group: 'drinks' },
 };
 export const ROOM_ITEM_GROUPS: Record<RoomItemGroup, string> = {
   wall: 'Wall',
@@ -346,6 +380,7 @@ export const ROOM_ITEM_GROUPS: Record<RoomItemGroup, string> = {
   plants: 'Plants',
   lights: 'Lights & fire',
   curios: 'Curios & pets',
+  drinks: 'Drinks',
 };
 
 export const RUGS: Record<RugId, string> = {

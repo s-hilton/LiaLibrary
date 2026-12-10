@@ -5,9 +5,11 @@ import { useRef, useState } from 'react';
 import { type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
-import { BACKDROPS, PALETTES, ROOM_ITEM_GROUPS, ROOM_ITEMS, shade, type Design, type RoomItem, type RoomItemGroup, type RoomItemKind } from '@/lib/design';
+import { useAuth } from '@/lib/auth';
+import { BACKDROPS, PALETTES, PHOTO_FRAMES, ROOM_ITEM_GROUPS, ROOM_ITEMS, shade, type Design, type PhotoFrameId, type RoomItem, type RoomItemGroup, type RoomItemKind } from '@/lib/design';
+import { deleteRoomPhoto, pickRoomPhoto } from '@/lib/roomPhotos';
 
-import { ROOM_ITEM_SIZE, RoomItemArt } from './RoomItems';
+import { itemSize, RoomItemArt } from './RoomItems';
 import { CurtainPicker, RugPicker } from './RoomPickers';
 
 /** How big items are drawn in a room `width` wide: their usual size on a phone, a little larger on big screens. */
@@ -42,7 +44,7 @@ export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, se
 
 function PlacedItem({ item, design, width, height, decorating, zoom = 1, selected, onSelect, onMove }: { item: RoomItem } & Omit<LayerProps, 'selected'> & { selected: boolean }) {
   const scale = roomUnit(width) * item.scale;
-  const { w, h } = ROOM_ITEM_SIZE[item.kind];
+  const { w, h } = itemSize(item.kind, item);
   const [drag, setDrag] = useState({ dx: 0, dy: 0 });
   // Where the current drag started, in page coordinates.
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -83,7 +85,7 @@ function PlacedItem({ item, design, width, height, decorating, zoom = 1, selecte
         height: h * scale,
         transform: item.flip ? [{ scaleX: -1 }] : undefined,
       }}>
-      <RoomItemArt kind={item.kind} design={design} scale={scale} />
+      <RoomItemArt kind={item.kind} design={design} scale={scale} item={item} />
       {decorating && <View pointerEvents="none" style={[styles.outline, selected ? styles.outlineOn : null]} />}
     </View>
   );
@@ -131,6 +133,9 @@ type TrayProps = {
 export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorFraction, visibleRange, onDone }: TrayProps) {
   const p = PALETTES[design.palette];
   const [tab, setTab] = useState<Tab>('wall');
+  const { session } = useAuth();
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const chosen = design.roomItems.find((it) => it.id === selected) ?? null;
   const change = (fn: (it: RoomItem) => RoomItem | null) =>
     updateDesign((d) => ({ ...d, roomItems: d.roomItems.flatMap((it) => (it.id === selected ? (fn(it) ?? []) : [it])) }));
@@ -155,6 +160,7 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
             icon="trash-can-outline"
             label="Remove"
             onPress={() => {
+              deleteRoomPhoto(chosen.photo);
               change(() => null);
               onSelect(null);
             }}
@@ -165,6 +171,42 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
         <Text style={{ color: p.paperInk, opacity: 0.75, marginBottom: 6 }}>
           {tab === 'rugs' ? 'Pick a rug for the floor:' : tab === 'curtains' ? 'Hang curtains at the windows, in any fabric:' : 'Drag things to move them, tap one to resize or remove it, or add more:'}
         </Text>
+      )}
+      {chosen?.kind === 'photo_frame' && (
+        <View style={{ marginBottom: 8 }}>
+          <View style={styles.ctlRow}>
+            <Pill
+              label={photoBusy ? 'Saving photo…' : chosen.photo ? 'Change photo' : 'Choose a photo'}
+              icon="image-outline"
+              color={p.paperInk}
+              border={p.accent}
+              onPress={async () => {
+                if (photoBusy || !session) return;
+                setPhotoError(null);
+                setPhotoBusy(true);
+                try {
+                  const path = await pickRoomPhoto(session.user.id);
+                  if (path) {
+                    const old = chosen.photo;
+                    change((it) => ({ ...it, photo: path }));
+                    deleteRoomPhoto(old);
+                  }
+                } catch (e) {
+                  setPhotoError((e as Error).message);
+                } finally {
+                  setPhotoBusy(false);
+                }
+              }}
+            />
+            <Pill label={chosen.landscape ? 'Stand it up' : 'Turn it sideways'} icon="phone-rotate-landscape" color={p.paperInk} border={p.wallTrim} onPress={() => change((it) => ({ ...it, landscape: !it.landscape }))} />
+          </View>
+          <View style={styles.ctlRow}>
+            {(Object.keys(PHOTO_FRAMES) as PhotoFrameId[]).map((f) => (
+              <Pill key={f} label={PHOTO_FRAMES[f]} icon={(chosen.frame ?? 'gilded') === f ? 'check-circle' : 'circle-outline'} color={p.paperInk} border={(chosen.frame ?? 'gilded') === f ? p.accent : p.wallTrim} onPress={() => change((it) => ({ ...it, frame: f }))} />
+            ))}
+          </View>
+          {photoError && <Text style={{ color: '#b3261e', fontSize: 12 }}>{photoError}</Text>}
+        </View>
       )}
       <View style={styles.ctlRow}>
         <Pill label="Done decorating" icon="check" color={p.paperInk} border={p.accent} onPress={onDone} />
@@ -187,7 +229,7 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
       ) : (
         <ScrollView horizontal contentContainerStyle={styles.kinds} showsHorizontalScrollIndicator={false}>
           {(Object.keys(ROOM_ITEMS) as RoomItemKind[]).filter((kind) => ROOM_ITEMS[kind].group === tab).map((kind) => {
-            const { w, h } = ROOM_ITEM_SIZE[kind];
+            const { w, h } = itemSize(kind);
             const fit = Math.min(52 / w, 52 / h);
             return (
               <Pressable key={kind} onPress={() => add(kind)} style={[styles.kind, { borderColor: p.wallTrim, backgroundColor: shade(p.wall, -0.1) }]} accessibilityLabel={`Add ${ROOM_ITEMS[kind].name}`}>
