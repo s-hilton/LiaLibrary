@@ -5,8 +5,9 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, FeGaussianBlur, Filter, G, Line, 
 import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
 
 import { Texture, texturePattern } from './materials';
+import { drape } from './Curtain';
 import { paintingScene } from './paintings';
-import { blossomLake, castleNight, countryside, forestDusk, harvestNight, moonlitSnow, seasideCove } from './windowViews';
+import { blossomLake, castleNight, countryside, forestDusk, harvestNight, moonlitSnow, seasideCove, sprucePath, type SkyName } from './windowViews';
 
 /** Seeded pseudo-random numbers so stars and stones stay put between renders. */
 function rng(seed: number) {
@@ -123,28 +124,17 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
           <Path d={arch} fill="none" stroke={wood.base} strokeWidth={12} />
           <Path d={arch} fill="none" stroke={wood.light} strokeWidth={2} strokeOpacity={0.6} />
           <Rect x={x - 14} y={y + h - 4} width={w + 28} height={12} rx={2} fill={wood.base} stroke={wood.dark} />
-          {/* curtains */}
-          {[-1, 1].map((side) => (
-            <Path
-              key={side}
-              d={side < 0
-                ? `M${x - 30} ${y - 8} Q ${x + w * 0.12} ${y + h * 0.4} ${x - 6} ${y + h} L${x - 40} ${y + h} Q ${x - 46} ${y + h * 0.5} ${x - 30} ${y - 8} Z`
-                : `M${x + w + 30} ${y - 8} Q ${x + w - w * 0.12} ${y + h * 0.4} ${x + w + 6} ${y + h} L${x + w + 40} ${y + h} Q ${x + w + 46} ${y + h * 0.5} ${x + w + 30} ${y - 8} Z`}
-              fill={p.accent}
-              opacity={0.95}
-            />
-          ))}
-          {/* the curtains' folds catching the light */}
-          {[-1, 1].map((side) => (
-            <Path
-              key={`f${side}`}
-              d={side < 0
-                ? `M${x - 30} ${y - 8} Q ${x + w * 0.12} ${y + h * 0.4} ${x - 6} ${y + h} L${x - 40} ${y + h} Q ${x - 46} ${y + h * 0.5} ${x - 30} ${y - 8} Z`
-                : `M${x + w + 30} ${y - 8} Q ${x + w - w * 0.12} ${y + h * 0.4} ${x + w + 6} ${y + h} L${x + w + 40} ${y + h} Q ${x + w + 46} ${y + h * 0.5} ${x + w + 30} ${y - 8} Z`}
-              fill={`url(#${id('folds')})`}
-            />
-          ))}
+          {/* curtains, tied back */}
+          {drape({ outer: x - 44, dir: 1, width: 44 + w * 0.2, top: y - 10, bottom: y + h + 6, color: p.accent, id: id('cl') })}
+          {drape({ outer: x + w + 44, dir: -1, width: 44 + w * 0.2, top: y - 10, bottom: y + h + 6, color: p.accent, id: id('cr') })}
           <Rect x={x - 48} y={y - 14} width={w + 96} height={8} rx={4} fill={wood.dark} />
+          <Rect x={x - 48} y={y - 13} width={w + 96} height={2} rx={1} fill={wood.light} opacity={0.5} />
+          {[x - 54, x + w + 54].map((fx) => (
+            <G key={fx}>
+              <Circle cx={fx} cy={y - 10} r={7} fill={wood.dark} />
+              <Circle cx={fx - 2} cy={y - 12} r={2.5} fill={wood.light} opacity={0.6} />
+            </G>
+          ))}
           {starry &&
             Array.from({ length: 9 }, (_, i) => {
               const bx = x - 40 + ((w + 80) / 9) * i;
@@ -166,7 +156,10 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
           {!live && (
             <G clipPath={`url(#${id('glass')})`}>
               {forestTrees(cx, cy, rr).map((t, i) => (
-                <Path key={i} d={`M${t.x} ${t.base - t.h} L${t.x + t.h * 0.32} ${t.base} L${t.x - t.h * 0.32} ${t.base} Z`} fill={t.color} />
+                <G key={i}>
+                  <Path d={sprucePath(t.x, t.base, t.h * 0.56, t.h)} fill={t.color} />
+                  <Path d={sprucePath(t.x, t.base, t.h * 0.56, t.h, true)} fill="#000" opacity={0.22} />
+                </G>
               ))}
               {Array.from({ length: 14 }, (_, i) => (
                 <Circle key={i} cx={cx - rr * 0.8 + r() * rr * 1.6} cy={cy - rr * 0.2 + r() * rr * 0.9} r={1.8} fill="#f7f39a" opacity={0.85} />
@@ -525,11 +518,6 @@ export function Backdrop({ design, width: W, height: H, floorY, live, bare }: { 
           <Stop offset="0" stopColor="#fde4ec" />
           <Stop offset="1" stopColor="#cfe8f6" />
         </LinearGradient>
-        <LinearGradient id={id('folds')} x1="0" y1="0" x2="1" y2="0">
-          {[0, 0.12, 0.22, 0.36, 0.48, 0.6, 0.72, 0.86, 1].map((o, i) => (
-            <Stop key={o} offset={o} stopColor={i % 2 ? '#fff6e0' : '#000'} stopOpacity={i % 2 ? 0.22 : 0.3} />
-          ))}
-        </LinearGradient>
         <ClipPath id={id('glass')}>
           <Path d={glass || 'M0 0'} />
         </ClipPath>
@@ -697,6 +685,8 @@ export function forestTrees(cx: number, cy: number, rr: number) {
 }
 
 export type Flame = { x: number; y: number; size: number };
+/** The box a window's view is painted into, and which view it is (for its sparkle and shine). */
+export type Scene = { x: number; y: number; w: number; h: number; sky: SkyName };
 export type RoomWindow = { x: number; y: number; w: number; h: number; shape: 'round' | 'arch' | 'rect' };
 
 /**
@@ -713,6 +703,7 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
   let fire: { cx: number; floorY: number; ow: number } | null = null;
   let glassArea: RoomWindow | null = null;
   let forest: { cx: number; cy: number; rr: number } | null = null;
+  let scene: Scene | null = null; // the box the window's view is painted into
   const sconces = (x: number, x2: number, y: number, tall?: boolean) => {
     for (const sx of [x, x2]) for (const dx of tall ? [-10, 0, 10] : [0]) flames.push({ x: sx + dx, y: y - 10 - (dx === 0 && tall ? 6 : 0), size: 12 });
   };
@@ -736,6 +727,7 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
       const y = featureTop;
       const h = featureBottom - y;
       glassArea = { x: x + 6, y: y + 6, w: w - 12, h: h - 10, shape: 'arch' };
+      scene = { x, y, w, h, sky: starry ? 'castle' : 'moonlit' };
       if (!starry) sconces(x - 70, x + w + 70, y + h * 0.45);
       break;
     }
@@ -744,6 +736,7 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
       const cy = featureTop + rr + 6;
       glassArea = round(cx, cy, rr);
       forest = { cx, cy, rr };
+      scene = { x: cx - rr, y: cy - rr, w: rr * 2, h: rr * 2, sky: 'forest' };
       break;
     }
     case 'rose_window': {
@@ -759,6 +752,7 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
       const y = featureTop + 20;
       const h = Math.min(featureBottom - y - 10, w * 0.6);
       glassArea = { x: cx - w / 2 + 5, y: y + 5, w: w - 10, h: h - 10, shape: 'rect' };
+      scene = { x: cx - w / 2, y, w, h, sky: 'country_day' };
       break;
     }
     case 'seaside': {
@@ -766,12 +760,14 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
       const y = featureTop + 10;
       const h = Math.min(featureBottom - y - 8, w * 0.72);
       glassArea = { x: cx - w / 2 + 5, y: y + 5, w: w - 10, h: h - 10, shape: 'rect' };
+      scene = { x: cx - w / 2, y, w, h, sky: 'seaside' };
       break;
     }
     case 'harvest_moon': {
       const rr = Math.min(fw * 0.46, (featureBottom - featureTop) * 0.46);
       const cy = featureTop + rr + 14;
       glassArea = round(cx, cy, rr);
+      scene = { x: cx - rr, y: cy - rr, w: rr * 2, h: rr * 2, sky: 'harvest' };
       sconces(cx - rr - 60, cx + rr + 60, cy + rr * 0.2, true);
       break;
     }
@@ -784,10 +780,11 @@ export function roomSpots(backdrop: Design['backdrop'], W: number, H: number, fl
     case 'blossom': {
       const rr = Math.min(fw * 0.5, (featureBottom - featureTop) * 0.48);
       glassArea = round(cx, featureTop + rr + 10, rr);
+      scene = { x: cx - rr, y: featureTop + 10, w: rr * 2, h: rr * 2, sky: 'blossom' };
       break;
     }
   }
-  return { flames, fire, glass: glassArea, forest };
+  return { flames, fire, glass: glassArea, forest, scene: scene as Scene | null };
 }
 
 function circlePath(x: number, y: number, r: number) {

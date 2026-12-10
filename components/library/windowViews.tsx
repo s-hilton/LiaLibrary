@@ -1,7 +1,7 @@
 // The views through the room's windows, each painted into a box (x, y, w, h). The caller clips
 // them to the window's shape. Each returns its gradients (`defs`) and its picture (`body`).
 import type { ReactNode } from 'react';
-import { Circle, ClipPath, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Circle, ClipPath, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { shade } from '@/lib/design';
 
@@ -35,44 +35,156 @@ function ridge(x: number, y: number, w: number, h: number, at: number, bumps: nu
   return `${d} L${x + w} ${y + h} Z`;
 }
 
-/** A jagged mountain range with snow on its peaks: `peaks` are [x fraction, height fraction] pairs. */
-function range(x: number, y: number, w: number, h: number, base: number, peaks: [number, number][], rock: string, snow: string) {
+/** A jagged mountain range with snow on its peaks: `peaks` are [x fraction, height fraction] pairs.
+ *  With `shadow`, the flank of each peak away from the light is shaded. */
+function range(x: number, y: number, w: number, h: number, base: number, peaks: [number, number][], rock: string, snow: string, shadow?: string) {
   const pts = peaks.map(([fx, fh]) => [x + w * fx, y + h * (base - fh)] as const);
   const d = `M${x} ${y + h} L${x} ${y + h * base} ${pts.map(([px, py]) => `L${px} ${py}`).join(' ')} L${x + w} ${y + h * base} L${x + w} ${y + h} Z`;
+  const shades = shadow
+    ? pts.slice(0, -1).map(([px, py], i) => {
+        const [nx, ny] = pts[i + 1];
+        if (ny <= py) return null;
+        return <Path key={`f${i}`} d={`M${px} ${py} L${nx} ${ny} L${px + (nx - px) * 0.25} ${y + h * (base + 0.04)} Z`} fill={shadow} opacity={0.75} />;
+      })
+    : null;
   const caps = pts
     .filter((_, i) => peaks[i][1] > 0.12)
     .map(([px, py], i) => {
       const c = h * 0.05;
-      return <Path key={i} d={`M${px} ${py} L${px + c * 1.1} ${py + c} L${px + c * 0.4} ${py + c * 0.8} L${px} ${py + c * 1.2} L${px - c * 0.5} ${py + c * 0.8} L${px - c * 1.1} ${py + c} Z`} fill={snow} />;
+      return <Path key={i} d={`M${px} ${py} L${px + c * 1.1} ${py + c} L${px + c * 0.6} ${py + c * 0.8} L${px + c * 0.3} ${py + c * 1.4} L${px} ${py + c * 0.9} L${px - c * 0.4} ${py + c * 1.3} L${px - c * 0.6} ${py + c * 0.8} L${px - c * 1.1} ${py + c} Z`} fill={snow} />;
     });
   return (
     <G>
       <Path d={d} fill={rock} />
+      {shades}
       {caps}
     </G>
   );
 }
 
-/** A fir tree standing on (tx, base), `th` tall. */
-function fir(tx: number, base: number, th: number, color: string, snow?: string) {
-  const tiers = [0, 0.3, 0.55];
+/** A vertical gradient of one colour, from clear to `peak` opacity at `at` and back to clear. */
+function veil(id: string, color: string, peak: number, at = 0.5) {
   return (
-    <G key={`${tx}-${base}`}>
-      <Rect x={tx - th * 0.04} y={base - th * 0.12} width={th * 0.08} height={th * 0.12} fill="#2a1c14" />
-      {tiers.map((t, i) => {
-        const top = base - th + t * th * 0.9;
-        const half = th * (0.2 + i * 0.07);
-        const bot = base - th * 0.1 - (2 - i) * th * 0.14;
-        return (
-          <G key={i}>
-            <Path d={`M${tx} ${top} L${tx + half} ${bot} L${tx - half} ${bot} Z`} fill={color} />
-            {snow && <Path d={`M${tx} ${top} L${tx + half * 0.45} ${top + (bot - top) * 0.45} L${tx - half * 0.45} ${top + (bot - top) * 0.45} Z`} fill={snow} />}
-          </G>
-        );
-      })}
+    <LinearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
+      <Stop offset="0" stopColor={color} stopOpacity={0} />
+      <Stop offset={at} stopColor={color} stopOpacity={peak} />
+      <Stop offset="1" stopColor={color} stopOpacity={0} />
+    </LinearGradient>
+  );
+}
+
+/**
+ * The outline of a spruce: tiers of drooping boughs, widest at the bottom, on a short trunk.
+ * `half` draws only the right side (for shading the side away from the light).
+ */
+export function sprucePath(cx: number, base: number, w: number, h: number, half = false) {
+  const n = 7;
+  const top = base - h;
+  const foot = base - h * 0.08;
+  const step = (foot - top) / n;
+  const tip = (i: number) => (i === 0 ? 0 : (w / 2) * Math.pow(i / n, 0.8));
+  const tierY = (i: number) => top + step * i;
+  let right = `M${cx} ${top}`;
+  for (let i = 1; i <= n; i++) {
+    const hw = tip(i);
+    const inner = hw * 0.42;
+    const yy = tierY(i);
+    right += ` L${cx + inner} ${yy - step * 0.55} Q ${cx + hw * 0.75} ${yy - step * 0.15} ${cx + hw} ${yy + step * 0.12}`;
+  }
+  const tw = Math.max(0.8, w * 0.05);
+  if (half) return `${right} Q ${cx + tip(n) * 0.5} ${foot} ${cx} ${foot} Z`;
+  let left = '';
+  for (let i = n; i >= 1; i--) {
+    const hw = tip(i);
+    const inner = hw * 0.42;
+    const yy = tierY(i);
+    left += ` Q ${cx - hw * 0.75} ${yy - step * 0.15} ${cx - inner} ${yy - step * 0.55} L${cx - tip(i - 1)} ${yy - step + (i > 1 ? step * 0.12 : 0)}`;
+  }
+  return `${right} Q ${cx + tip(n) * 0.5} ${foot} ${cx + tw} ${foot} L${cx + tw} ${base} L${cx - tw} ${base} L${cx - tw} ${foot} Q ${cx - tip(n) * 0.5} ${foot} ${cx - tip(n)} ${tierY(n) + step * 0.12}${left} Z`;
+}
+
+/** A spruce, lit from the left, with snow on its boughs if `snow` is given. */
+export function spruce(cx: number, base: number, w: number, h: number, color: string, key: string | number, snow?: string) {
+  const n = 7;
+  const step = (h * 0.92) / n;
+  return (
+    <G key={key}>
+      <Path d={sprucePath(cx, base, w, h)} fill={color} />
+      <Path d={sprucePath(cx, base, w, h, true)} fill="#000" opacity={0.22} />
+      {snow &&
+        Array.from({ length: n }, (_, k) => {
+          const i = k + 1;
+          const hw = (w / 2) * Math.pow(i / n, 0.8);
+          const yy = base - h + step * i;
+          return <Path key={i} d={`M${cx - hw * 0.85} ${yy} Q ${cx - hw * 0.3} ${yy - step * 0.75} ${cx} ${yy - step * 0.8} Q ${cx + hw * 0.3} ${yy - step * 0.7} ${cx + hw * 0.8} ${yy + step * 0.05} Q ${cx} ${yy - step * 0.35} ${cx - hw * 0.85} ${yy} Z`} fill={snow} />;
+        })}
     </G>
   );
 }
+
+/** A row of little spruces along a ridge line, for a far-off forest. */
+function treeLine(x: number, w: number, baseAt: (fx: number) => number, size: number, color: string, count: number, seed: number) {
+  const r = rng(seed);
+  return Array.from({ length: count }, (_, i) => {
+    const fx = (i + r() * 0.8) / count;
+    const th = size * (0.7 + r() * 0.6);
+    return <Path key={i} d={sprucePath(x + w * fx, baseAt(fx) + th * 0.08, th * 0.5, th)} fill={color} />;
+  });
+}
+
+/** A crescent moon, horns to the right, with its glow. */
+function crescent(cx: number, cy: number, r: number, light: string) {
+  return <Path d={`M${cx} ${cy - r} A ${r} ${r} 0 1 0 ${cx} ${cy + r} A ${r * 0.72} ${r} 0 1 1 ${cx} ${cy - r} Z`} fill={light} />;
+}
+
+/** A full moon with soft grey seas on its face. */
+function fullMoon(cx: number, cy: number, r: number, light: string, seas: string, key = 'moon') {
+  return (
+    <G key={key}>
+      <Circle cx={cx} cy={cy} r={r} fill={light} />
+      <Ellipse cx={cx - r * 0.3} cy={cy - r * 0.2} rx={r * 0.3} ry={r * 0.22} fill={seas} opacity={0.55} />
+      <Ellipse cx={cx + r * 0.25} cy={cy + r * 0.1} rx={r * 0.22} ry={r * 0.3} fill={seas} opacity={0.45} />
+      <Ellipse cx={cx - r * 0.1} cy={cy + r * 0.42} rx={r * 0.18} ry={r * 0.12} fill={seas} opacity={0.4} />
+      <Circle cx={cx + r * 0.42} cy={cy - r * 0.38} r={r * 0.08} fill={seas} opacity={0.4} />
+      <Circle cx={cx} cy={cy} r={r * 0.96} fill="none" stroke="#ffffff" strokeWidth={r * 0.06} opacity={0.35} />
+    </G>
+  );
+}
+
+/** Brighter stars drawn as four-pointed glints. */
+function glints(x: number, y: number, w: number, h: number, n: number, seed: number, size: number) {
+  const r = rng(seed);
+  return Array.from({ length: n }, (_, i) => {
+    const gx = x + r() * w;
+    const gy = y + r() * h;
+    const k = size * (0.6 + r() * 0.8);
+    return <Path key={i} d={`M${gx} ${gy - k} Q ${gx} ${gy} ${gx + k} ${gy} Q ${gx} ${gy} ${gx} ${gy + k} Q ${gx} ${gy} ${gx - k} ${gy} Q ${gx} ${gy} ${gx} ${gy - k} Z`} fill="#fffbe8" opacity={0.85} />;
+  });
+}
+
+/** Where the live overlay makes things sparkle and shine in each view, as fractions of its box. */
+export type SkySpec = {
+  twinkles: [number, number, number][]; // fx, fy, size (fraction of the box's width)
+  shine?: { fx: number; fy: number; r: number; kind: 'sun' | 'moon'; color: string };
+};
+
+function scatter(seed: number, n: number, x0: number, x1: number, y0: number, y1: number, size: number): [number, number, number][] {
+  const r = rng(seed);
+  return Array.from({ length: n }, () => [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0), size * (0.6 + r() * 0.8)]);
+}
+
+export const SKY = {
+  moonlit: { twinkles: [...scatter(61, 12, 0.05, 0.95, 0.04, 0.38, 0.03), ...scatter(62, 6, 0.1, 0.9, 0.8, 0.97, 0.018)], shine: { fx: 0.7, fy: 0.15, r: 0.1, kind: 'moon', color: '#fff6d5' } },
+  castle: { twinkles: scatter(63, 14, 0.05, 0.95, 0.03, 0.45, 0.035), shine: { fx: 0.22, fy: 0.13, r: 0.075, kind: 'moon', color: '#fff2c8' } },
+  forest: { twinkles: [...scatter(64, 5, 0.2, 0.8, 0.06, 0.22, 0.03), ...scatter(65, 6, 0.3, 0.7, 0.72, 0.78, 0.02)], shine: { fx: 0.52, fy: 0.47, r: 0.08, kind: 'sun', color: '#ffe0a0' } },
+  harvest: { twinkles: scatter(66, 8, 0.1, 0.9, 0.06, 0.3, 0.03), shine: { fx: 0.58, fy: 0.4, r: 0.22, kind: 'moon', color: '#ffc060' } },
+  blossom: { twinkles: scatter(67, 9, 0.25, 0.85, 0.72, 0.92, 0.022), shine: { fx: 0.8, fy: 0.18, r: 0.05, kind: 'sun', color: '#fffbe0' } },
+  seaside: { twinkles: scatter(68, 12, 0.18, 0.44, 0.56, 0.78, 0.018), shine: { fx: 0.3, fy: 0.4, r: 0.04, kind: 'sun', color: '#fff6d0' } },
+  country_day: { twinkles: scatter(69, 4, 0.4, 0.6, 0.66, 0.9, 0.012), shine: { fx: 0.74, fy: 0.2, r: 0.05, kind: 'sun', color: '#fffbe6' } },
+  country_dusk: { twinkles: scatter(70, 4, 0.4, 0.6, 0.66, 0.9, 0.012), shine: { fx: 0.3, fy: 0.5, r: 0.05, kind: 'sun', color: '#ffe0a0' } },
+  country_night: { twinkles: scatter(71, 12, 0.03, 0.97, 0.03, 0.45, 0.025), shine: { fx: 0.74, fy: 0.2, r: 0.05, kind: 'moon', color: '#f6f0d4' } },
+} satisfies Record<string, SkySpec>;
+export type SkyName = keyof typeof SKY;
 
 /** A small cottage with a lit window and a chimney. */
 function cottage(cx: number, base: number, s: number, wall: string, roof: string, lit: boolean, snow?: boolean) {
@@ -92,102 +204,6 @@ function cottage(cx: number, base: number, s: number, wall: string, roof: string
 function stars(x: number, y: number, w: number, h: number, n: number, seed: number) {
   const r = rng(seed);
   return Array.from({ length: n }, (_, i) => <Circle key={i} cx={x + r() * w} cy={y + r() * h} r={0.4 + r() * 1.3} fill="#fffbe8" opacity={0.45 + r() * 0.55} />);
-}
-
-/** A winter night: moon over snowy hills, firs and a cottage with its window lit. */
-export function moonlitSnow(x: number, y: number, w: number, h: number, id: (n: string) => string): View {
-  const r = rng(11);
-  return {
-    defs: [vgrad(id('wvSky'), [[0, '#0b1230'], [0.55, '#23306a'], [1, '#5b6fa8']]), vgrad(id('wvSnow'), [[0, '#dfe8f6'], [1, '#9fb2d4']])],
-    body: (
-      <G>
-        <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('wvSky')})`} />
-        {stars(x, y, w, h * 0.5, 40, 3)}
-        <Circle cx={x + w * 0.7} cy={y + h * 0.2} r={w * 0.2} fill="#fff6d5" opacity={0.08} />
-        <Circle cx={x + w * 0.7} cy={y + h * 0.2} r={w * 0.1} fill="#fff6d5" />
-        <Circle cx={x + w * 0.67} cy={y + h * 0.18} r={w * 0.018} fill="#e8dfb8" />
-        <Circle cx={x + w * 0.73} cy={y + h * 0.23} r={w * 0.025} fill="#e8dfb8" />
-        {range(x, y, w, h, 0.66, [[0.08, 0.1], [0.22, 0.24], [0.34, 0.14], [0.5, 0.3], [0.64, 0.16], [0.8, 0.26], [0.94, 0.1]], '#5a6ca4', '#e4ecf8')}
-        <Path d={ridge(x, y, w, h, 0.74, [0.04, 0.1, 0.06, 0.12, 0.03])} fill={`url(#${id('wvSnow')})`} />
-        {Array.from({ length: 7 }, (_, i) => fir(x + w * (0.05 + i * 0.15 + r() * 0.04), y + h * (0.7 + r() * 0.04), h * (0.1 + r() * 0.05), '#1d3a3a', '#dfe8f6'))}
-        <Path d={ridge(x, y, w, h, 0.88, [0.02, 0.06, 0.03, 0.05])} fill="#eef3fb" />
-        {cottage(x + w * 0.32, y + h * 0.86, Math.max(0.6, w / 160), '#7a5a46', '#4a3040', true, true)}
-        {[0.72, 0.88].map((f) => fir(x + w * f, y + h * 0.9, h * 0.16, '#16302f', '#eef3fb'))}
-      </G>
-    ),
-  };
-}
-
-/** A starry night over a castle on a hill, with a little town below, its windows lit. */
-export function castleNight(x: number, y: number, w: number, h: number, id: (n: string) => string): View {
-  const s = w / 160;
-  const cx = x + w * 0.62;
-  const hill = y + h * 0.7;
-  const stone = '#15102c';
-  return {
-    defs: [vgrad(id('wvSky'), [[0, '#120d34'], [0.5, '#3a2a78'], [1, '#8a6ab0']])],
-    body: (
-      <G>
-        <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('wvSky')})`} />
-        {stars(x, y, w, h * 0.6, 60, 5)}
-        <Circle cx={x + w * 0.24} cy={y + h * 0.16} r={w * 0.08} fill="#fff6d5" />
-        <Circle cx={x + w * 0.28} cy={y + h * 0.145} r={w * 0.075} fill="#1a1440" />
-        <Path d={ridge(x, y, w, h, 0.72, [0.06, 0.14, 0.08, 0.12, 0.04])} fill="#6a58a8" />
-        <Path d={ridge(x, y, w, h, 0.78, [0.02, 0.08, 0.12, 0.08, 0.02])} fill="#3c3072" />
-        {/* the castle: curtain wall, two towers with pointed roofs and a tall keep */}
-        <Rect x={cx - 26 * s} y={hill - 18 * s} width={52 * s} height={22 * s} fill={stone} />
-        {Array.from({ length: 7 }, (_, i) => <Rect key={i} x={cx - 26 * s + i * 8 * s} y={hill - 22 * s} width={4.5 * s} height={4 * s} fill={stone} />)}
-        {[-30, 24].map((dx) => (
-          <G key={dx}>
-            <Rect x={cx + dx * s} y={hill - 40 * s} width={9 * s} height={44 * s} fill={stone} />
-            <Path d={`M${cx + (dx - 2) * s} ${hill - 40 * s} L${cx + (dx + 4.5) * s} ${hill - 56 * s} L${cx + (dx + 11) * s} ${hill - 40 * s} Z`} fill="#2a1a48" />
-            <Rect x={cx + (dx + 3) * s} y={hill - 32 * s} width={3 * s} height={5 * s} fill="#ffd66b" />
-          </G>
-        ))}
-        <Rect x={cx - 8 * s} y={hill - 52 * s} width={16 * s} height={36 * s} fill={stone} />
-        <Path d={`M${cx - 10 * s} ${hill - 52 * s} L${cx} ${hill - 74 * s} L${cx + 10 * s} ${hill - 52 * s} Z`} fill="#2a1a48" />
-        <Path d={`M${cx} ${hill - 74 * s} L${cx} ${hill - 82 * s} L${cx + 6 * s} ${hill - 79 * s} L${cx} ${hill - 77 * s}`} stroke="#c8a0e0" strokeWidth={0.8 * s} fill="#e04a6a" />
-        {[[-4, -44], [2, -44], [-1, -32], [-18, -10], [10, -10]].map(([dx, dy], i) => (
-          <Rect key={i} x={cx + dx * s} y={hill + dy * s} width={3 * s} height={4.5 * s} fill="#ffd66b" />
-        ))}
-        {/* the town at the foot of the hill */}
-        <Path d={ridge(x, y, w, h, 0.9, [0.02, 0.05, 0.03, 0.04])} fill="#1a1436" />
-        {Array.from({ length: 6 }, (_, i) => {
-          const hx = x + w * (0.04 + i * 0.16);
-          const hb = y + h * 0.92;
-          const hw = 16 * s;
-          return (
-            <G key={i}>
-              <Rect x={hx} y={hb - 12 * s} width={hw} height={14 * s} fill="#1a1436" />
-              <Path d={`M${hx - 2 * s} ${hb - 12 * s} L${hx + hw / 2} ${hb - 22 * s} L${hx + hw + 2 * s} ${hb - 12 * s} Z`} fill="#1a1436" />
-              <Rect x={hx + 4 * s} y={hb - 8 * s} width={3 * s} height={3.5 * s} fill="#ffcf5a" />
-              {i % 2 === 0 && <Rect x={hx + 10 * s} y={hb - 8 * s} width={3 * s} height={3.5 * s} fill="#ffcf5a" />}
-            </G>
-          );
-        })}
-      </G>
-    ),
-  };
-}
-
-/** Dusk behind layered blue mountains, with mist drifting low. The firs are drawn over this. */
-export function forestDusk(x: number, y: number, w: number, h: number, id: (n: string) => string): View {
-  return {
-    defs: [vgrad(id('wvSky'), [[0, '#3b4a86'], [0.45, '#c07aa0'], [0.75, '#f4b07a'], [1, '#fbd9a0']])],
-    body: (
-      <G>
-        <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('wvSky')})`} />
-        {stars(x, y, w, h * 0.25, 10, 7)}
-        <Circle cx={x + w * 0.5} cy={y + h * 0.56} r={w * 0.12} fill="#ffe3a8" opacity={0.95} />
-        <Circle cx={x + w * 0.5} cy={y + h * 0.56} r={w * 0.22} fill="#ffe3a8" opacity={0.18} />
-        <Path d={`M${x} ${y + h * 0.6} L${x + w * 0.18} ${y + h * 0.4} L${x + w * 0.3} ${y + h * 0.5} L${x + w * 0.46} ${y + h * 0.33} L${x + w * 0.62} ${y + h * 0.48} L${x + w * 0.78} ${y + h * 0.36} L${x + w} ${y + h * 0.55} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#7a6a9e" />
-        <Path d={`M${x + w * 0.42} ${y + h * 0.36} L${x + w * 0.46} ${y + h * 0.33} L${x + w * 0.51} ${y + h * 0.38} L${x + w * 0.48} ${y + h * 0.37} L${x + w * 0.46} ${y + h * 0.39} Z M${x + w * 0.75} ${y + h * 0.38} L${x + w * 0.78} ${y + h * 0.36} L${x + w * 0.82} ${y + h * 0.39} Z`} fill="#f6eef6" opacity={0.85} />
-        <Path d={ridge(x, y, w, h, 0.66, [0.06, 0.12, 0.04, 0.1, 0.05])} fill="#4e5a86" />
-        <Rect x={x} y={y + h * 0.6} width={w} height={h * 0.08} fill="#fbe0c0" opacity={0.25} />
-        <Path d={ridge(x, y, w, h, 0.82, [0.02, 0.05, 0.03, 0.04])} fill="#2c4a3a" />
-      </G>
-    ),
-  };
 }
 
 /** A radial glow, from `color` at the centre fading to nothing. */
@@ -224,7 +240,7 @@ function cloud(cx: number, cy: number, size: number, lit: string, shadow: string
 }
 
 /** A broad-leaved tree: trunk, a shadowed crown and sunlit clumps on one side. */
-function tree(tx: number, base: number, r: number, dark: string, mid: string, light: string, key: string | number) {
+export function tree(tx: number, base: number, r: number, dark: string, mid: string, light: string, key: string | number) {
   return (
     <G key={key}>
       <Path d={`M${tx - r * 0.12} ${base} L${tx - r * 0.06} ${base - r * 1.2} L${tx + r * 0.06} ${base - r * 1.2} L${tx + r * 0.12} ${base} Z`} fill="#3a2a1c" />
@@ -533,70 +549,483 @@ export function seasideCove(x: number, y: number, w: number, h: number, id: (n: 
   };
 }
 
-/** Harvest night: a huge moon over the hills, a bare tree, a fence and pumpkins. */
-export function harvestNight(x: number, y: number, w: number, h: number, id: (n: string) => string): View {
-  const dark = '#1a0e1c';
-  const s = w / 160;
+/** A winter night: northern lights and a full moon over snowy peaks, a spruce wood, a frozen pond
+ *  and a cottage with its window lit and smoke rising from the chimney. */
+export function moonlitSnow(x: number, y: number, w: number, h: number, id: (n: string) => string): View {
+  const s = w / 200;
+  const r = rng(11);
+  const X = (f: number) => x + w * f;
+  const Y = (f: number) => y + h * f;
+  const m = SKY.moonlit.shine;
+  const ground = (fx: number) => Y(0.74 - Math.sin(fx * Math.PI * 1.6) * 0.015);
   return {
-    defs: [vgrad(id('wvSky'), [[0, '#2a1640'], [0.5, '#7a2e5a'], [1, '#e8843a']])],
+    defs: [
+      vgrad(id('wvSky'), [[0, '#060a22'], [0.4, '#16225a'], [0.62, '#33498a'], [0.75, '#5a74b0']]),
+      vgrad(id('wvSnow'), [[0, '#e8eef9'], [1, '#a4b6da']]),
+      glow(id('wvMoon'), '#e8eeff', 0.7),
+      veil(id('wvAurora'), '#5ef0b0', 0.5, 0.65),
+      veil(id('wvAurora2'), '#7ab8ff', 0.35, 0.6),
+      glow(id('wvLamp'), '#ffcf6a', 0.8),
+      vgrad(id('wvIce'), [[0, '#9ab0dc'], [1, '#6a82b8']]),
+    ],
     body: (
       <G>
         <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('wvSky')})`} />
-        {stars(x, y, w, h * 0.3, 14, 13)}
-        <Circle cx={x + w * 0.58} cy={y + h * 0.42} r={w * 0.32} fill="#f8a848" opacity={0.16} />
-        <Circle cx={x + w * 0.58} cy={y + h * 0.42} r={w * 0.22} fill="#f6b452" />
-        <Circle cx={x + w * 0.52} cy={y + h * 0.36} r={w * 0.035} fill="#e09a3c" />
-        <Circle cx={x + w * 0.65} cy={y + h * 0.47} r={w * 0.05} fill="#e09a3c" />
-        <Path d={ridge(x, y, w, h, 0.72, [0.02, 0.07, 0.04, 0.08, 0.03])} fill="#3a1a2e" />
-        <Path d={ridge(x, y, w, h, 0.82, [0.03, 0.06, 0.02, 0.05])} fill={dark} />
-        {/* a bare tree */}
-        <Path
-          d={`M${x + w * 0.2} ${y + h * 0.84} L${x + w * 0.22} ${y + h * 0.5} M${x + w * 0.215} ${y + h * 0.6} L${x + w * 0.1} ${y + h * 0.42} M${x + w * 0.218} ${y + h * 0.55} L${x + w * 0.34} ${y + h * 0.4} M${x + w * 0.22} ${y + h * 0.5} L${x + w * 0.18} ${y + h * 0.34} M${x + w * 0.29} ${y + h * 0.46} L${x + w * 0.33} ${y + h * 0.33} M${x + w * 0.14} ${y + h * 0.48} L${x + w * 0.07} ${y + h * 0.47}`}
-          stroke={dark}
-          strokeWidth={3 * s}
-          strokeLinecap="round"
-          fill="none"
-        />
-        {/* a fence along the field */}
-        <Path d={`M${x + w * 0.4} ${y + h * 0.8} L${x + w} ${y + h * 0.78}`} stroke={dark} strokeWidth={1.6 * s} />
-        {Array.from({ length: 6 }, (_, i) => <Rect key={i} x={x + w * (0.42 + i * 0.11)} y={y + h * 0.76} width={2 * s} height={h * 0.07} fill={dark} />)}
-        {[[0.45, 1], [0.6, 1.3], [0.78, 0.9]].map(([f, k], i) => (
+        {/* northern lights: soft curtains with fine vertical rays */}
+        <Path d={`M${x} ${Y(0.32)} C ${X(0.3)} ${Y(0.18)} ${X(0.55)} ${Y(0.36)} ${X(1)} ${Y(0.16)} L${X(1)} ${Y(0.3)} C ${X(0.55)} ${Y(0.48)} ${X(0.3)} ${Y(0.3)} ${x} ${Y(0.44)} Z`} fill={`url(#${id('wvAurora')})`} />
+        <Path d={`M${x} ${Y(0.2)} C ${X(0.25)} ${Y(0.12)} ${X(0.6)} ${Y(0.26)} ${X(1)} ${Y(0.08)} L${X(1)} ${Y(0.18)} C ${X(0.6)} ${Y(0.34)} ${X(0.25)} ${Y(0.2)} ${x} ${Y(0.3)} Z`} fill={`url(#${id('wvAurora2')})`} />
+        {Array.from({ length: 30 }, (_, i) => {
+          const fx = i / 29;
+          const top = 0.22 - fx * 0.1 + Math.sin(fx * 7) * 0.03;
+          return <Line key={i} x1={X(fx)} y1={Y(top)} x2={X(fx)} y2={Y(top + 0.12)} stroke="#a8ffd8" strokeWidth={1.2 * s} opacity={0.12 + r() * 0.12} />;
+        })}
+        {stars(x, y, w, h * 0.55, 90, 3)}
+        {glints(x, y, w, h * 0.4, 8, 4, 3 * s)}
+        <Circle cx={X(m.fx)} cy={Y(m.fy)} r={w * 0.4} fill={`url(#${id('wvMoon')})`} />
+        {fullMoon(X(m.fx), Y(m.fy), w * m.r, '#fff8e2', '#dcd2b0')}
+        {/* far peaks, then nearer, with moonlit snow and shadowed flanks */}
+        {range(x, y, w, h, 0.62, [[0.04, 0.1], [0.18, 0.22], [0.3, 0.14], [0.46, 0.28], [0.6, 0.16], [0.78, 0.25], [0.94, 0.12]], '#4a5a92', '#dfe8f8', '#33406e')}
+        <Rect x={x} y={Y(0.56)} width={w} height={h * 0.08} fill="#c8d8ff" opacity={0.12} />
+        {range(x, y, w, h, 0.7, [[0.0, 0.06], [0.14, 0.12], [0.32, 0.07], [0.56, 0.11], [0.74, 0.06], [0.9, 0.1]], '#3c4c80', '#cfdcf2', '#2c3862')}
+        {treeLine(x, w, ground, h * 0.06, '#1c2e48', 26, 12)}
+        <Path d={`M${x} ${ground(0)} ${Array.from({ length: 11 }, (_, i) => `L${X(i / 10)} ${ground(i / 10)}`).join(' ')} L${X(1)} ${Y(1)} L${x} ${Y(1)} Z`} fill={`url(#${id('wvSnow')})`} />
+        {/* the frozen pond, the moon caught in it */}
+        <Ellipse cx={X(0.64)} cy={Y(0.85)} rx={w * 0.22} ry={h * 0.04} fill={`url(#${id('wvIce')})`} />
+        <Ellipse cx={X(0.64)} cy={Y(0.85)} rx={w * 0.22} ry={h * 0.04} fill="none" stroke="#f0f6ff" strokeWidth={1.2 * s} opacity={0.7} />
+        <Ellipse cx={X(m.fx - 0.04)} cy={Y(0.85)} rx={w * 0.03} ry={h * 0.022} fill="#fff6d5" opacity={0.45} />
+        <Path d={`M${X(0.46)} ${Y(0.86)} L${X(0.56)} ${Y(0.84)} M${X(0.66)} ${Y(0.87)} L${X(0.8)} ${Y(0.85)}`} stroke="#ffffff" strokeWidth={0.6 * s} opacity={0.5} />
+        {/* blue shadows on the snow */}
+        <Path d={`M${x} ${Y(0.8)} Q ${X(0.2)} ${Y(0.78)} ${X(0.4)} ${Y(0.81)}`} stroke="#8a9ccc" strokeWidth={3 * s} fill="none" opacity={0.4} />
+        {/* the cottage, smoke curling up, its light on the snow */}
+        <Ellipse cx={X(0.26)} cy={Y(0.85)} rx={w * 0.14} ry={h * 0.03} fill={`url(#${id('wvLamp')})`} />
+        {cottage(X(0.26), Y(0.84), Math.max(0.6, s * 1.3), '#6a4a3a', '#3a2a3a', true, true)}
+        <Path d={`M${X(0.26) + 9 * s * 1.3} ${Y(0.84) - 32 * s * 1.3} c ${-4 * s} ${-8 * s} ${6 * s} ${-12 * s} ${2 * s} ${-20 * s} c ${-4 * s} ${-8 * s} ${8 * s} ${-12 * s} ${4 * s} ${-22 * s}`} stroke="#c8d0e8" strokeWidth={3.5 * s} strokeLinecap="round" fill="none" opacity={0.35} />
+        {/* a fence half-buried in the drift */}
+        {Array.from({ length: 6 }, (_, i) => (
+          <Rect key={i} x={X(0.02 + i * 0.07)} y={Y(0.9 - i * 0.008)} width={1.8 * s} height={h * 0.05} fill="#4a3a36" />
+        ))}
+        <Path d={`M${X(0.02)} ${Y(0.915)} L${X(0.38)} ${Y(0.875)}`} stroke="#4a3a36" strokeWidth={1.2 * s} />
+        {spruce(X(0.86), Y(0.93), w * 0.16, h * 0.3, '#16302e', 'n1', '#e8f0fa')}
+        {spruce(X(0.97), Y(0.96), w * 0.12, h * 0.22, '#122a28', 'n2', '#e8f0fa')}
+        {spruce(X(0.46), Y(0.79), w * 0.07, h * 0.12, '#1a3434', 'n3', '#e8f0fa')}
+        {spruce(X(0.52), Y(0.8), w * 0.05, h * 0.09, '#1a3434', 'n4', '#e8f0fa')}
+        <Path d={`M${x} ${Y(0.95)} Q ${X(0.35)} ${Y(0.9)} ${X(0.7)} ${Y(0.96)} T ${X(1)} ${Y(0.95)} L${X(1)} ${Y(1)} L${x} ${Y(1)} Z`} fill="#f2f6fd" />
+        <Path d={`M${x} ${Y(0.95)} Q ${X(0.35)} ${Y(0.9)} ${X(0.7)} ${Y(0.96)}`} stroke="#9aacd4" strokeWidth={1.5 * s} fill="none" opacity={0.6} />
+      </G>
+    ),
+  };
+}
+
+/** A castle on its hill under the Milky Way: towers and pennants, lit windows, lanterns up the
+ *  winding road, and a little town below with smoke rising from its chimneys. */
+export function castleNight(x: number, y: number, w: number, h: number, id: (n: string) => string): View {
+  const s = w / 160;
+  const r = rng(5);
+  const X = (f: number) => x + w * f;
+  const Y = (f: number) => y + h * f;
+  const m = SKY.castle.shine;
+  const cx = X(0.62);
+  const hill = Y(0.62);
+  const stone = '#1c1538';
+  const rim = '#6a58a0';
+  const roof = '#2e1e50';
+  const win = '#ffd66b';
+  const tower = (dx: number, tw: number, th: number, key: string) => (
+    <G key={key}>
+      <Rect x={cx + dx * s} y={hill - th * s} width={tw * s} height={th * s + 4 * s} fill={stone} />
+      <Rect x={cx + dx * s} y={hill - th * s} width={1.2 * s} height={th * s} fill={rim} opacity={0.7} />
+      <Path d={`M${cx + (dx - 2) * s} ${hill - th * s} L${cx + (dx + tw / 2) * s} ${hill - (th + tw * 1.8) * s} L${cx + (dx + tw + 2) * s} ${hill - th * s} Z`} fill={roof} />
+      <Path d={`M${cx + (dx - 2) * s} ${hill - th * s} L${cx + (dx + tw / 2) * s} ${hill - (th + tw * 1.8) * s}`} stroke={rim} strokeWidth={0.8 * s} opacity={0.8} />
+      <Path d={`M${cx + (dx + tw / 2) * s} ${hill - (th + tw * 1.8) * s} l 0 ${-6 * s} l ${5 * s} ${2 * s} l ${-5 * s} ${1.6 * s}`} stroke="#8a7ab0" strokeWidth={0.5 * s} fill="#e04a6a" />
+      <Path d={`M${cx + (dx + tw / 2 - 1) * s} ${hill - (th - 6) * s} a ${1 * s} ${1 * s} 0 0 1 ${2 * s} 0 l 0 ${3 * s} l ${-2 * s} 0 Z`} fill={win} />
+      <Circle cx={cx + (dx + tw / 2) * s} cy={hill - (th - 7.5) * s} r={4 * s} fill={win} opacity={0.15} />
+    </G>
+  );
+  const road = (t: number) => {
+    const u = 1 - t;
+    return [u * u * X(0.3) + 2 * u * t * X(0.85) + t * t * (cx - 4 * s), u * u * Y(0.92) + 2 * u * t * Y(0.78) + t * t * (hill + 2 * s)] as const;
+  };
+  const band = Array.from({ length: 90 }, (_, i) => {
+    const t = r();
+    const off = (r() - 0.5) * (r() - 0.5) * 0.5;
+    return <Circle key={i} cx={X(t)} cy={Y(0.45 - t * 0.4 + off)} r={(0.3 + r() * 0.7) * s} fill="#fff6ff" opacity={0.3 + r() * 0.6} />;
+  });
+  return {
+    defs: [
+      vgrad(id('wvSky'), [[0, '#080620'], [0.4, '#22185a'], [0.7, '#4e3486'], [0.92, '#9a6aa8']]),
+      glow(id('wvMoon'), '#fff2c8', 0.6),
+      glow(id('wvMilky'), '#d8c8ff', 0.35),
+      vgrad(id('wvHill'), [[0, '#2e2458'], [1, '#140f2a']]),
+      veil(id('wvMist'), '#c8b0e8', 0.35),
+    ],
+    body: (
+      <G>
+        <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('wvSky')})`} />
+        {/* the Milky Way, a hazy band thick with stars */}
+        <Ellipse cx={X(0.5)} cy={Y(0.25)} rx={w * 0.75} ry={h * 0.07} fill={`url(#${id('wvMilky')})`} transform={`rotate(${(-Math.atan2(h * 0.4, w) * 180) / Math.PI} ${X(0.5)} ${Y(0.25)})`} />
+        {band}
+        {stars(x, y, w, h * 0.6, 70, 5)}
+        {glints(x, y, w, h * 0.45, 7, 6, 3 * s)}
+        <Circle cx={X(m.fx)} cy={Y(m.fy)} r={w * 0.25} fill={`url(#${id('wvMoon')})`} />
+        {crescent(X(m.fx), Y(m.fy), w * m.r, '#fff6d8')}
+        <Path d={ridge(x, y, w, h, 0.74, [0.06, 0.12, 0.07, 0.1, 0.04])} fill="#4a3a7e" />
+        {treeLine(x, w, (fx) => Y(0.7 - Math.sin(fx * Math.PI) * 0.06), h * 0.035, '#3a2c68', 30, 14)}
+        <Rect x={x} y={Y(0.66)} width={w} height={h * 0.14} fill={`url(#${id('wvMist')})`} />
+        {/* the castle's hill, moonlight catching its left shoulder */}
+        <Path d={`M${X(0.22)} ${Y(1)} Q ${X(0.4)} ${Y(0.7)} ${cx - 34 * s} ${hill + 2 * s} L${cx + 34 * s} ${hill + 2 * s} Q ${X(0.9)} ${Y(0.68)} ${X(1)} ${Y(0.76)} L${X(1)} ${Y(1)} Z`} fill={`url(#${id('wvHill')})`} />
+        <Path d={`M${X(0.3)} ${Y(0.86)} Q ${X(0.42)} ${Y(0.7)} ${cx - 34 * s} ${hill + 2 * s}`} stroke={rim} strokeWidth={1.2 * s} fill="none" opacity={0.5} />
+        {[[0.36, 0.86], [0.42, 0.8], [0.88, 0.74], [0.95, 0.78]].map(([fx, fy], i) => (
           <G key={i}>
-            <Ellipse cx={x + w * f} cy={y + h * 0.9} rx={7 * s * k} ry={5 * s * k} fill="#d8742a" />
-            <Ellipse cx={x + w * f} cy={y + h * 0.9} rx={3 * s * k} ry={5 * s * k} fill="#e8883a" />
-            <Rect x={x + w * f - 0.8 * s} y={y + h * 0.9 - 7 * s * k} width={1.6 * s} height={3 * s} fill="#3a5a2a" />
+            <Circle cx={X(fx)} cy={Y(fy) - 5 * s} r={5 * s} fill="#160f2c" />
+            <Circle cx={X(fx) + 4 * s} cy={Y(fy) - 3 * s} r={4 * s} fill="#160f2c" />
+            <Circle cx={X(fx) - 2 * s} cy={Y(fy) - 8 * s} r={2.5 * s} fill="#2a2052" />
           </G>
+        ))}
+        {/* curtain wall, towers and the keep */}
+        <Rect x={cx - 30 * s} y={hill - 16 * s} width={60 * s} height={20 * s} fill={stone} />
+        {Array.from({ length: 8 }, (_, i) => <Rect key={i} x={cx - 30 * s + i * 8 * s} y={hill - 20 * s} width={4.5 * s} height={4 * s} fill={stone} />)}
+        <Path d={`M${cx - 4 * s} ${hill + 4 * s} L${cx - 4 * s} ${hill - 6 * s} a ${4 * s} ${4 * s} 0 0 1 ${8 * s} 0 L${cx + 4 * s} ${hill + 4 * s} Z`} fill="#ffb84a" opacity={0.85} />
+        {tower(-36, 10, 40, 't1')}
+        {tower(26, 10, 46, 't2')}
+        {tower(-20, 8, 30, 't3')}
+        {tower(14, 8, 34, 't4')}
+        <Rect x={cx - 9 * s} y={hill - 56 * s} width={18 * s} height={42 * s} fill={stone} />
+        <Rect x={cx - 9 * s} y={hill - 56 * s} width={1.4 * s} height={42 * s} fill={rim} opacity={0.7} />
+        <Path d={`M${cx - 11 * s} ${hill - 56 * s} L${cx} ${hill - 80 * s} L${cx + 11 * s} ${hill - 56 * s} Z`} fill={roof} />
+        <Path d={`M${cx} ${hill - 80 * s} L${cx} ${hill - 88 * s} L${cx + 7 * s} ${hill - 85 * s} L${cx} ${hill - 83 * s}`} stroke="#8a7ab0" strokeWidth={0.6 * s} fill="#e04a6a" />
+        {[[-5, -48], [2, -48], [-5, -38], [2, -38], [-1.5, -28]].map(([dx, dy], i) => (
+          <G key={i}>
+            <Circle cx={cx + (dx + 1.5) * s} cy={hill + (dy + 2) * s} r={4 * s} fill={win} opacity={0.14} />
+            <Path d={`M${cx + dx * s} ${hill + (dy + 4) * s} L${cx + dx * s} ${hill + (dy + 1.5) * s} a ${1.5 * s} ${1.5 * s} 0 0 1 ${3 * s} 0 L${cx + (dx + 3) * s} ${hill + (dy + 4) * s} Z`} fill={win} />
+          </G>
+        ))}
+        {/* the road up, lanterns along it */}
+        <Path d={`M${road(0)[0]} ${road(0)[1]} Q ${X(0.85)} ${Y(0.78)} ${road(1)[0]} ${road(1)[1]}`} stroke="#4a3a6a" strokeWidth={2.2 * s} fill="none" opacity={0.8} />
+        {[0.15, 0.35, 0.55, 0.75, 0.9].map((t) => (
+          <G key={t}>
+            <Circle cx={road(t)[0]} cy={road(t)[1] - 2 * s} r={4 * s} fill={win} opacity={0.18} />
+            <Circle cx={road(t)[0]} cy={road(t)[1] - 2 * s} r={0.9 * s} fill="#ffe8a0" />
+          </G>
+        ))}
+        <Rect x={x} y={Y(0.84)} width={w} height={h * 0.1} fill={`url(#${id('wvMist')})`} />
+        {/* the town below: two rows of roofs, chimneys and lit windows */}
+        {[0, 1].map((row) =>
+          Array.from({ length: 8 }, (_, i) => {
+            const hx = x + w * (i / 7.5 - 0.03 + row * 0.06);
+            const hb = Y(0.93 + row * 0.06);
+            const hw = (12 + ((i * 7) % 5) * 2) * s;
+            const hh = (9 + ((i * 3) % 4) * 3) * s;
+            const col = row ? '#120d26' : '#1e1740';
+            return (
+              <G key={`${row}-${i}`}>
+                <Rect x={hx} y={hb - hh} width={hw} height={hh + 8 * s} fill={col} />
+                <Path d={`M${hx - 2 * s} ${hb - hh} L${hx + hw / 2} ${hb - hh - 8 * s} L${hx + hw + 2 * s} ${hb - hh} Z`} fill={col} />
+                <Rect x={hx + hw * 0.7} y={hb - hh - 8 * s} width={2.4 * s} height={6 * s} fill={col} />
+                {i % 3 === 0 && <Path d={`M${hx + hw * 0.7 + 1.2 * s} ${hb - hh - 9 * s} c ${-3 * s} ${-4 * s} ${3 * s} ${-6 * s} ${0} ${-11 * s}`} stroke="#8a7aa8" strokeWidth={2 * s} fill="none" opacity={0.3} strokeLinecap="round" />}
+                <Rect x={hx + 3 * s} y={hb - hh + 3 * s} width={2.5 * s} height={3 * s} fill={win} opacity={(i + row) % 3 === 2 ? 0.3 : 1} />
+                {i % 2 === 0 && <Rect x={hx + hw - 6 * s} y={hb - hh + 3 * s} width={2.5 * s} height={3 * s} fill={win} />}
+              </G>
+            );
+          }),
+        )}
+      </G>
+    ),
+  };
+}
+
+/** Sunset over the mountains and a still lake, with mist on the water and birds heading home.
+ *  The window's swaying spruces are drawn over this. */
+export function forestDusk(x: number, y: number, w: number, h: number, id: (n: string) => string): View {
+  const s = w / 200;
+  const X = (f: number) => x + w * f;
+  const Y = (f: number) => y + h * f;
+  const sun = SKY.forest.shine;
+  return {
+    defs: [
+      vgrad(id('wvSky'), [[0, '#2a3474'], [0.3, '#7a5296'], [0.5, '#e47e7e'], [0.62, '#fbb072'], [0.72, '#fdd8a0']]),
+      glow(id('wvSun'), '#ffd890', 0.95),
+      vgrad(id('wvLake'), [[0, '#f8c48a'], [0.4, '#d88a8a'], [1, '#5a4a7e']]),
+      veil(id('wvMist'), '#ffe8e0', 0.45),
+    ],
+    body: (
+      <G>
+        <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('wvSky')})`} />
+        {stars(x, y, w, h * 0.22, 14, 7)}
+        <Circle cx={X(sun.fx)} cy={Y(sun.fy)} r={w * 0.45} fill={`url(#${id('wvSun')})`} />
+        <Circle cx={X(sun.fx)} cy={Y(sun.fy)} r={w * sun.r} fill="#fff2c4" />
+        {/* long sunset clouds, lit from beneath */}
+        {[[0.3, 0.3, 0.22], [0.72, 0.24, 0.18], [0.5, 0.42, 0.26], [0.2, 0.48, 0.14], [0.82, 0.46, 0.16]].map(([fx, fy, rx], i) => (
+          <G key={i}>
+            <Ellipse cx={X(fx)} cy={Y(fy)} rx={w * rx} ry={h * 0.018} fill="#8a5a8e" opacity={0.7} />
+            <Ellipse cx={X(fx) + w * 0.02} cy={Y(fy) + h * 0.008} rx={w * rx * 0.8} ry={h * 0.008} fill="#ffc890" opacity={0.85} />
+          </G>
+        ))}
+        {range(x, y, w, h, 0.62, [[0.02, 0.12], [0.16, 0.24], [0.3, 0.14], [0.4, 0.2], [0.62, 0.12], [0.76, 0.26], [0.92, 0.14]], '#8a6a9e', '#fbe0e4', '#6a5080')}
+        <Rect x={x} y={Y(0.54)} width={w} height={h * 0.12} fill={`url(#${id('wvMist')})`} />
+        {range(x, y, w, h, 0.68, [[0.0, 0.08], [0.2, 0.12], [0.38, 0.06], [0.6, 0.1], [0.8, 0.07], [1, 0.1]], '#5a4a7e', '#c8a8c8', '#463a68')}
+        {treeLine(x, w, (fx) => Y(0.7 - Math.sin(fx * Math.PI * 2) * 0.01), h * 0.05, '#2e2a52', 36, 21)}
+        {/* the lake, the sun's path across it */}
+        <Rect x={x} y={Y(0.7)} width={w} height={h * 0.12} fill={`url(#${id('wvLake')})`} />
+        {Array.from({ length: 9 }, (_, i) => (
+          <Rect key={i} x={X(sun.fx) - w * (0.02 + i * 0.006)} y={Y(0.705 + i * 0.012)} width={w * (0.04 + i * 0.012)} height={h * 0.004} fill="#fff2c4" opacity={0.75 - i * 0.06} />
+        ))}
+        {[0.73, 0.76, 0.79].map((f, i) => (
+          <Path key={i} d={`M${X(0.08 + i * 0.1)} ${Y(f)} l ${w * 0.12} 0 M${X(0.66 - i * 0.05)} ${Y(f + 0.01)} l ${w * 0.14} 0`} stroke="#fde0c0" strokeWidth={0.6 * s} opacity={0.5} />
+        ))}
+        <Rect x={x} y={Y(0.66)} width={w} height={h * 0.12} fill={`url(#${id('wvMist')})`} />
+        <Path d={ridge(x, y, w, h, 0.84, [0.03, 0.06, 0.02, 0.05])} fill="#1e3430" />
+        {/* birds */}
+        {[[0.32, 0.34, 1], [0.38, 0.31, 0.8], [0.42, 0.35, 0.7], [0.66, 0.38, 0.6]].map(([fx, fy, k], i) => (
+          <Path key={i} d={`M${X(fx) - 5 * s * k} ${Y(fy)} q ${2.5 * s * k} ${-3 * s * k} ${5 * s * k} 0 q ${2.5 * s * k} ${-3 * s * k} ${5 * s * k} 0`} stroke="#3a2a4a" strokeWidth={1 * s} fill="none" />
         ))}
       </G>
     ),
   };
 }
 
-/** Spring: a snow-capped mountain over a still lake, blossom trees on the shore. */
-export function blossomLake(x: number, y: number, w: number, h: number, id: (n: string) => string): View {
-  const peakX = x + w * 0.5;
+/** A gnarled branch and its twigs, splitting as it goes. */
+function branch(x0: number, y0: number, angle: number, len: number, width: number, depth: number, r: () => number, color: string, out: ReactNode[]) {
+  const x1 = x0 + Math.cos(angle) * len;
+  const y1 = y0 - Math.sin(angle) * len;
+  const bend = (r() - 0.5) * len * 0.5;
+  out.push(<Path key={out.length} d={`M${x0} ${y0} Q ${(x0 + x1) / 2 + bend} ${(y0 + y1) / 2 - bend * 0.3} ${x1} ${y1}`} stroke={color} strokeWidth={width} strokeLinecap="round" fill="none" />);
+  if (depth <= 0) return;
+  const spread = 0.35 + r() * 0.35;
+  branch(x1, y1, angle + spread, len * (0.62 + r() * 0.15), width * 0.62, depth - 1, r, color, out);
+  branch(x1, y1, angle - spread * (0.8 + r() * 0.4), len * (0.58 + r() * 0.15), width * 0.6, depth - 1, r, color, out);
+}
+
+/** A ribbed pumpkin sitting on (cx, base). */
+function pumpkin(cx: number, base: number, k: number, key: string | number, carved = false) {
+  const cy = base - k * 0.55;
+  return (
+    <G key={key}>
+      <Ellipse cx={cx} cy={base} rx={k * 1.1} ry={k * 0.18} fill="#000" opacity={0.3} />
+      <Ellipse cx={cx - k * 0.45} cy={cy} rx={k * 0.55} ry={k * 0.55} fill="#c8601e" />
+      <Ellipse cx={cx + k * 0.45} cy={cy} rx={k * 0.55} ry={k * 0.55} fill="#c8601e" />
+      <Ellipse cx={cx} cy={cy} rx={k * 0.6} ry={k * 0.6} fill="#e07a2a" />
+      <Ellipse cx={cx - k * 0.15} cy={cy - k * 0.15} rx={k * 0.18} ry={k * 0.35} fill="#f09a48" opacity={0.6} />
+      <Path d={`M${cx} ${cy - k * 0.55} q ${k * 0.05} ${-k * 0.25} ${k * 0.22} ${-k * 0.32}`} stroke="#4a5a2a" strokeWidth={k * 0.14} strokeLinecap="round" fill="none" />
+      {carved && (
+        <G>
+          <Circle cx={cx} cy={cy} r={k * 1.4} fill="#ffb040" opacity={0.15} />
+          <Path d={`M${cx - k * 0.45} ${cy - k * 0.05} l ${k * 0.15} ${-k * 0.25} l ${k * 0.15} ${k * 0.25} Z M${cx + k * 0.15} ${cy - k * 0.05} l ${k * 0.15} ${-k * 0.25} l ${k * 0.15} ${k * 0.25} Z`} fill="#ffd860" />
+          <Path d={`M${cx - k * 0.45} ${cy + k * 0.15} q ${k * 0.45} ${k * 0.35} ${k * 0.9} 0 l ${-k * 0.15} ${k * 0.08} l ${-k * 0.1} ${-k * 0.06} l ${-k * 0.12} ${k * 0.08} l ${-k * 0.12} ${-k * 0.08} l ${-k * 0.12} ${k * 0.08} Z`} fill="#ffd860" />
+        </G>
+      )}
+    </G>
+  );
+}
+
+/** Harvest night: a great amber moon over stubble fields, haystacks and corn shocks, an old tree
+ *  with an owl in it, a scarecrow, a rail fence and pumpkins, one of them carved and glowing. */
+export function harvestNight(x: number, y: number, w: number, h: number, id: (n: string) => string): View {
+  const s = w / 160;
+  const X = (f: number) => x + w * f;
+  const Y = (f: number) => y + h * f;
+  const m = SKY.harvest.shine;
+  const dark = '#1a0e1c';
+  const limbs: ReactNode[] = [];
+  const rb = rng(17);
+  branch(X(0.18), Y(0.86), Math.PI / 2 + 0.08, h * 0.2, 5 * s, 5, rb, dark, limbs);
   return {
-    defs: [vgrad(id('wvSky'), [[0, '#9ec8ec'], [0.6, '#fde4ec'], [1, '#fff3e8']]), vgrad(id('wvLake'), [[0, '#a8cfe8'], [1, '#6a9ec8']])],
+    defs: [
+      vgrad(id('wvSky'), [[0, '#160c2c'], [0.4, '#4e1c4c'], [0.68, '#b44a3a'], [0.85, '#ec9a4a']]),
+      glow(id('wvMoon'), '#ffb860', 0.8),
+      <RadialGradient key="md" id={id('wvMoonDisc')} cx="45%" cy="40%" r="60%">
+        <Stop offset="0" stopColor="#ffe8a8" />
+        <Stop offset="0.7" stopColor="#f6b452" />
+        <Stop offset="1" stopColor="#e08a34" />
+      </RadialGradient>,
+      vgrad(id('wvField'), [[0, '#3a1a2a'], [1, '#1e0e18']]),
+    ],
     body: (
       <G>
         <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('wvSky')})`} />
-        <Ellipse cx={x + w * 0.25} cy={y + h * 0.2} rx={w * 0.14} ry={h * 0.035} fill="#fff" opacity={0.85} />
-        <Path d={`M${x} ${y + h * 0.62} L${peakX} ${y + h * 0.22} L${x + w} ${y + h * 0.62} Z`} fill="#8a98c0" />
-        <Path d={`M${peakX - w * 0.12} ${y + h * 0.315} L${peakX} ${y + h * 0.22} L${peakX + w * 0.12} ${y + h * 0.315} L${peakX + w * 0.06} ${y + h * 0.3} L${peakX + w * 0.02} ${y + h * 0.33} L${peakX - w * 0.04} ${y + h * 0.3} Z`} fill="#ffffff" />
-        <Path d={ridge(x, y, w, h, 0.64, [0.02, 0.06, 0.03, 0.05, 0.02])} fill="#7aa86a" />
-        <Rect x={x} y={y + h * 0.64} width={w} height={h * 0.36} fill={`url(#${id('wvLake')})`} />
-        <Path d={`M${x} ${y + h * 0.64} L${peakX} ${y + h * 0.95} L${x + w} ${y + h * 0.64} Z`} fill="#8a98c0" opacity={0.3} />
-        {[0.72, 0.8, 0.88].map((f) => (
-          <Rect key={f} x={x + w * (0.2 + f * 0.2)} y={y + h * f} width={w * 0.18} height={1.2} fill="#ffffff" opacity={0.6} />
+        {stars(x, y, w, h * 0.3, 30, 13)}
+        <Circle cx={X(m.fx)} cy={Y(m.fy)} r={w * 0.55} fill={`url(#${id('wvMoon')})`} />
+        <Circle cx={X(m.fx)} cy={Y(m.fy)} r={w * m.r} fill={`url(#${id('wvMoonDisc')})`} />
+        <Ellipse cx={X(m.fx - 0.06)} cy={Y(m.fy - 0.05)} rx={w * 0.06} ry={w * 0.045} fill="#d88a3a" opacity={0.45} />
+        <Ellipse cx={X(m.fx + 0.07)} cy={Y(m.fy + 0.04)} rx={w * 0.05} ry={w * 0.07} fill="#d88a3a" opacity={0.4} />
+        <Ellipse cx={X(m.fx - 0.02)} cy={Y(m.fy + 0.1)} rx={w * 0.04} ry={w * 0.025} fill="#d88a3a" opacity={0.35} />
+        {/* wisps of cloud drifting over the moon */}
+        <Ellipse cx={X(0.5)} cy={Y(0.36)} rx={w * 0.3} ry={h * 0.012} fill="#4a1c3c" opacity={0.6} />
+        <Ellipse cx={X(0.7)} cy={Y(0.47)} rx={w * 0.22} ry={h * 0.01} fill="#4a1c3c" opacity={0.5} />
+        <Ellipse cx={X(0.52)} cy={Y(0.37)} rx={w * 0.26} ry={h * 0.004} fill="#ffb070" opacity={0.5} />
+        <Path d={ridge(x, y, w, h, 0.7, [0.02, 0.06, 0.04, 0.07, 0.03])} fill="#5a2438" />
+        {treeLine(x, w, (fx) => Y(0.68 - Math.sin(fx * Math.PI * 1.3) * 0.03), h * 0.035, '#3a1428', 22, 31)}
+        <Path d={ridge(x, y, w, h, 0.78, [0.03, 0.05, 0.02, 0.05])} fill={`url(#${id('wvField')})`} />
+        {Array.from({ length: 12 }, (_, i) => (
+          <Path key={i} d={`M${X(0.5)} ${Y(0.76)} L${X(-0.6 + i * 0.2)} ${Y(1)}`} stroke="#5a2a32" strokeWidth={0.8 * s} opacity={0.5} />
         ))}
-        {[[0.12, 0.66, 1], [0.24, 0.67, 0.8], [0.86, 0.66, 1.1]].map(([fx, fy, k], i) => (
+        {/* haystacks and corn shocks, rimmed with moonlight */}
+        {[[0.66, 0.79, 1], [0.84, 0.8, 0.75]].map(([fx, fy, k], i) => (
           <G key={i}>
-            <Rect x={x + w * fx - 1.5} y={y + h * fy - h * 0.06 * k} width={3} height={h * 0.07 * k} fill="#5a3226" />
-            <Circle cx={x + w * fx} cy={y + h * fy - h * 0.08 * k} r={h * 0.05 * k} fill="#f8b4cc" />
-            <Circle cx={x + w * fx - h * 0.03 * k} cy={y + h * fy - h * 0.06 * k} r={h * 0.035 * k} fill="#fbc8d8" />
-            <Circle cx={x + w * fx + h * 0.03 * k} cy={y + h * fy - h * 0.065 * k} r={h * 0.035 * k} fill="#f4a0bc" />
+            <Path d={`M${X(fx) - 14 * s * k} ${Y(fy)} Q ${X(fx) - 13 * s * k} ${Y(fy) - 16 * s * k} ${X(fx)} ${Y(fy) - 17 * s * k} Q ${X(fx) + 13 * s * k} ${Y(fy) - 16 * s * k} ${X(fx) + 14 * s * k} ${Y(fy)} Z`} fill="#4a2420" />
+            <Path d={`M${X(fx) - 13 * s * k} ${Y(fy) - 4 * s * k} Q ${X(fx) - 11 * s * k} ${Y(fy) - 15 * s * k} ${X(fx)} ${Y(fy) - 17 * s * k}`} stroke="#d88a4a" strokeWidth={1.2 * s} fill="none" opacity={0.7} />
+            {[-8, -3, 2, 7].map((d) => (
+              <Path key={d} d={`M${X(fx) + d * s * k} ${Y(fy)} q ${1 * s} ${-6 * s * k} ${2 * s} ${-10 * s * k}`} stroke="#6a3428" strokeWidth={0.6 * s} fill="none" />
+            ))}
           </G>
         ))}
+        {[0.42, 0.52].map((fx, i) => (
+          <G key={i}>
+            <Path d={`M${X(fx) - 6 * s} ${Y(0.8)} L${X(fx)} ${Y(0.8) - 18 * s} L${X(fx) + 6 * s} ${Y(0.8)} Z`} fill="#3a1c1c" />
+            {[-4, -2, 0, 2, 4].map((d) => (
+              <Path key={d} d={`M${X(fx)} ${Y(0.8) - 18 * s} L${X(fx) + d * s * 1.5} ${Y(0.8)}`} stroke="#7a3e2a" strokeWidth={0.5 * s} />
+            ))}
+            <Path d={`M${X(fx) - 3 * s} ${Y(0.8) - 9 * s} L${X(fx) + 3 * s} ${Y(0.8) - 9 * s}`} stroke="#c87a3a" strokeWidth={0.8 * s} />
+          </G>
+        ))}
+        {/* the scarecrow */}
+        {(() => {
+          const sx = X(0.76);
+          const sb = Y(0.86);
+          return (
+            <G>
+              <Path d={`M${sx} ${sb} L${sx} ${sb - 30 * s} M${sx - 13 * s} ${sb - 22 * s} L${sx + 13 * s} ${sb - 22 * s}`} stroke={dark} strokeWidth={1.6 * s} />
+              <Path d={`M${sx - 12 * s} ${sb - 23 * s} L${sx - 6 * s} ${sb - 25 * s} L${sx + 6 * s} ${sb - 25 * s} L${sx + 12 * s} ${sb - 23 * s} L${sx + 9 * s} ${sb - 19 * s} L${sx + 5 * s} ${sb - 21 * s} L${sx + 6 * s} ${sb - 10 * s} L${sx + 2 * s} ${sb - 12 * s} L${sx} ${sb - 9 * s} L${sx - 3 * s} ${sb - 12 * s} L${sx - 6 * s} ${sb - 10 * s} L${sx - 5 * s} ${sb - 21 * s} L${sx - 9 * s} ${sb - 19 * s} Z`} fill={dark} />
+              <Circle cx={sx} cy={sb - 29 * s} r={3.5 * s} fill={dark} />
+              <Path d={`M${sx - 7 * s} ${sb - 31 * s} L${sx + 7 * s} ${sb - 31 * s} L${sx + 3 * s} ${sb - 32 * s} L${sx + 1 * s} ${sb - 38 * s} L${sx - 3 * s} ${sb - 32 * s} Z`} fill={dark} />
+            </G>
+          );
+        })()}
+        {/* the old tree, an owl on its bough */}
+        {limbs}
+        <Path d={`M${X(0.18) - 6 * s} ${Y(0.87)} Q ${X(0.18) - 2 * s} ${Y(0.8)} ${X(0.18)} ${Y(0.76)} Q ${X(0.18) + 3 * s} ${Y(0.8)} ${X(0.18) + 7 * s} ${Y(0.87)} Z`} fill={dark} />
+        {(() => {
+          const ox = X(0.27);
+          const oy = Y(0.62);
+          return (
+            <G>
+              <Ellipse cx={ox} cy={oy} rx={4 * s} ry={5.5 * s} fill={dark} />
+              <Path d={`M${ox - 4 * s} ${oy - 4 * s} l ${1 * s} ${-4 * s} l ${2 * s} ${3 * s} Z M${ox + 4 * s} ${oy - 4 * s} l ${-1 * s} ${-4 * s} l ${-2 * s} ${3 * s} Z`} fill={dark} />
+              <Circle cx={ox - 1.6 * s} cy={oy - 2 * s} r={1.1 * s} fill="#ffd040" />
+              <Circle cx={ox + 1.6 * s} cy={oy - 2 * s} r={1.1 * s} fill="#ffd040" />
+            </G>
+          );
+        })()}
+        {/* the rail fence */}
+        {Array.from({ length: 5 }, (_, i) => (
+          <Rect key={i} x={X(0.36 + i * 0.13)} y={Y(0.84 + i * 0.008)} width={2 * s} height={h * 0.08} fill={dark} transform={`rotate(${(i % 2 ? 4 : -3)} ${X(0.36 + i * 0.13)} ${Y(0.88)})`} />
+        ))}
+        <Path d={`M${X(0.34)} ${Y(0.86)} L${X(1)} ${Y(0.9)} M${X(0.34)} ${Y(0.895)} L${X(1)} ${Y(0.935)}`} stroke={dark} strokeWidth={1.4 * s} />
+        <Path d={ridge(x, y, w, h, 0.92, [0.02, 0.04, 0.01, 0.03])} fill={dark} />
+        {pumpkin(X(0.42), Y(0.96), 7 * s, 'p1')}
+        {pumpkin(X(0.56), Y(0.95), 9 * s, 'p2', true)}
+        {pumpkin(X(0.7), Y(0.97), 6 * s, 'p3')}
+        {pumpkin(X(0.82), Y(0.96), 5 * s, 'p4')}
+      </G>
+    ),
+  };
+}
+
+/** A cherry tree in full bloom: a dark crooked trunk under heaped clouds of blossom. */
+function cherry(tx: number, base: number, k: number, key: string | number, lean = 0) {
+  const r = rng(Math.round(tx * 7 + base));
+  const top = base - k * 1.2;
+  const crown: ReactNode[] = [];
+  const pinks = ['#f6a8c4', '#f9bfd4', '#fcd6e2', '#ee90b0', '#fde8ee'];
+  for (let i = 0; i < 22; i++) {
+    const a = r() * Math.PI;
+    const d = r();
+    const px = tx + lean * k * 0.4 + Math.cos(a) * k * 0.9 * d * 1.2;
+    const py = top - Math.sin(a) * k * 0.5 * d;
+    crown.push(<Circle key={i} cx={px} cy={py} r={k * (0.18 + r() * 0.16)} fill={pinks[i % 5]} opacity={0.92} />);
+  }
+  return (
+    <G key={key}>
+      <Path d={`M${tx - k * 0.08} ${base} Q ${tx - k * 0.02} ${base - k * 0.6} ${tx + lean * k * 0.4} ${top} M${tx} ${base - k * 0.6} Q ${tx + k * 0.3} ${base - k * 0.8} ${tx + k * 0.55} ${top + k * 0.1} M${tx - k * 0.04} ${base - k * 0.45} Q ${tx - k * 0.4} ${base - k * 0.7} ${tx - k * 0.6} ${top + k * 0.15}`} stroke="#4a2a26" strokeWidth={k * 0.09} strokeLinecap="round" fill="none" />
+      <Ellipse cx={tx + lean * k * 0.4} cy={top + k * 0.05} rx={k * 1.05} ry={k * 0.4} fill="#d87a9e" opacity={0.6} />
+      {crown}
+    </G>
+  );
+}
+
+/** Spring: a snow-capped volcano over a mirror-still lake, a vermilion gate standing in the water,
+ *  cherry trees in bloom on the shore, a rowing boat and petals drifting on the surface. */
+export function blossomLake(x: number, y: number, w: number, h: number, id: (n: string) => string): View {
+  const s = w / 200;
+  const r = rng(23);
+  const X = (f: number) => x + w * f;
+  const Y = (f: number) => y + h * f;
+  const sun = SKY.blossom.shine;
+  const shore = Y(0.64);
+  const peak = (flip: boolean) => {
+    const f = (v: number) => (flip ? shore + (shore - Y(v)) * 0.9 : Y(v));
+    return `M${X(0.02)} ${f(0.64)} Q ${X(0.28)} ${f(0.56)} ${X(0.42)} ${f(0.28)} L${X(0.46)} ${f(0.24)} L${X(0.54)} ${f(0.24)} L${X(0.58)} ${f(0.28)} Q ${X(0.72)} ${f(0.56)} ${X(0.98)} ${f(0.64)} Z`;
+  };
+  const cap = (flip: boolean) => {
+    const f = (v: number) => (flip ? shore + (shore - Y(v)) * 0.9 : Y(v));
+    return `M${X(0.4)} ${f(0.31)} L${X(0.46)} ${f(0.24)} L${X(0.54)} ${f(0.24)} L${X(0.6)} ${f(0.31)} L${X(0.57)} ${f(0.33)} L${X(0.55)} ${f(0.3)} L${X(0.53)} ${f(0.36)} L${X(0.5)} ${f(0.31)} L${X(0.47)} ${f(0.37)} L${X(0.45)} ${f(0.31)} L${X(0.43)} ${f(0.34)} Z`;
+  };
+  return {
+    defs: [
+      vgrad(id('wvSky'), [[0, '#6aa8e0'], [0.35, '#b4d4f0'], [0.55, '#f6dce8'], [0.64, '#fff0ea']]),
+      glow(id('wvSun'), '#fffbe0', 0.9),
+      vgrad(id('wvLake'), [[0, '#d8e4f4'], [0.3, '#9ec0e0'], [1, '#5a8ab8']]),
+      vgrad(id('wvMount'), [[0, '#7a86b8'], [1, '#a4a4cc']]),
+      veil(id('wvMist'), '#ffffff', 0.55),
+    ],
+    body: (
+      <G>
+        <Rect x={x} y={y} width={w} height={h} fill={`url(#${id('wvSky')})`} />
+        <Circle cx={X(sun.fx)} cy={Y(sun.fy)} r={w * 0.3} fill={`url(#${id('wvSun')})`} />
+        <Circle cx={X(sun.fx)} cy={Y(sun.fy)} r={w * sun.r} fill="#fffdf0" />
+        {cloud(X(0.2), Y(0.18), w * 0.09, '#ffffff', '#d8d4e8', 'c1', 0.9)}
+        {cloud(X(0.62), Y(0.1), w * 0.06, '#ffffff', '#dcd8ec', 'c2', 0.8)}
+        {/* the mountain, shadowed on its right flank, snow streaking down from the crater */}
+        <Path d={peak(false)} fill={`url(#${id('wvMount')})`} />
+        <Path d={`M${X(0.54)} ${Y(0.24)} L${X(0.58)} ${Y(0.28)} Q ${X(0.72)} ${Y(0.56)} ${X(0.98)} ${Y(0.64)} L${X(0.6)} ${Y(0.64)} Q ${X(0.56)} ${Y(0.4)} ${X(0.54)} ${Y(0.24)} Z`} fill="#5a6494" opacity={0.35} />
+        <Path d={cap(false)} fill="#ffffff" />
+        {[0.44, 0.48, 0.52, 0.56].map((fx, i) => (
+          <Path key={i} d={`M${X(fx)} ${Y(0.32)} l ${(fx - 0.5) * w * 0.06} ${h * (0.05 + (i % 2) * 0.03)}`} stroke="#ffffff" strokeWidth={1.2 * s} strokeLinecap="round" opacity={0.8} />
+        ))}
+        <Rect x={x} y={Y(0.46)} width={w} height={h * 0.1} fill={`url(#${id('wvMist')})`} />
+        {/* the far shore, a band of woods */}
+        <Path d={ridge(x, y, w, h, 0.645, [0.01, 0.025, 0.015, 0.03, 0.01])} fill="#6a8a70" />
+        {Array.from({ length: 34 }, (_, i) => (
+          <Circle key={i} cx={X(i / 33)} cy={Y(0.625 + (r() - 0.5) * 0.01)} r={(2 + r() * 2) * s} fill={i % 4 === 0 ? '#e8a8c0' : '#5a7a62'} />
+        ))}
+        {/* the lake, the mountain upside down in it */}
+        <Rect x={x} y={shore} width={w} height={Y(1) - shore} fill={`url(#${id('wvLake')})`} />
+        <Path d={peak(true)} fill="#8a96c4" opacity={0.3} />
+        <Path d={cap(true)} fill="#ffffff" opacity={0.22} />
+        {Array.from({ length: 16 }, (_, i) => {
+          const ly = shore + (Y(1) - shore) * (0.1 + r() * 0.9);
+          const lx = X(r());
+          return <Path key={i} d={`M${lx} ${ly} l ${w * (0.04 + r() * 0.08)} 0`} stroke="#ffffff" strokeWidth={0.7 * s} opacity={0.5} />;
+        })}
+        {/* the gate in the water, and its reflection */}
+        {[false, true].map((flip) => {
+          const gx = X(0.3);
+          const gb = Y(0.82);
+          const g = (v: number) => (flip ? gb + v * 0.8 : gb - v);
+          const red = '#c8382a';
+          return (
+            <G key={String(flip)} opacity={flip ? 0.35 : 1}>
+              <Rect x={gx - 12 * s} y={Math.min(g(0), g(26 * s))} width={2.4 * s} height={26 * s * (flip ? 0.8 : 1)} fill={red} />
+              <Rect x={gx + 10 * s} y={Math.min(g(0), g(26 * s))} width={2.4 * s} height={26 * s * (flip ? 0.8 : 1)} fill={red} />
+              <Rect x={gx - 15 * s} y={g(flip ? 20 * s : 22 * s)} width={30 * s} height={2 * s} fill={red} />
+              <Path d={`M${gx - 19 * s} ${g(27 * s)} Q ${gx} ${g(25 * s)} ${gx + 19 * s} ${g(27 * s)} L${gx + 17 * s} ${g(29.5 * s)} Q ${gx} ${g(28 * s)} ${gx - 17 * s} ${g(29.5 * s)} Z`} fill="#2a1a1a" />
+            </G>
+          );
+        })}
+        <Path d={`M${X(0.3) - 16 * s} ${Y(0.82)} l ${32 * s} 0`} stroke="#ffffff" strokeWidth={0.8 * s} opacity={0.6} />
+        {/* a rowing boat */}
+        <Path d={`M${X(0.62) - 10 * s} ${Y(0.86)} L${X(0.62) + 10 * s} ${Y(0.86)} L${X(0.62) + 7 * s} ${Y(0.88)} L${X(0.62) - 8 * s} ${Y(0.88)} Z`} fill="#7a4a30" />
+        <Path d={`M${X(0.62) - 4 * s} ${Y(0.86)} l ${-8 * s} ${4 * s}`} stroke="#5a3a28" strokeWidth={0.7 * s} />
+        <Path d={`M${X(0.62) - 8 * s} ${Y(0.89)} L${X(0.62) + 7 * s} ${Y(0.89)}`} stroke="#5a4a6a" strokeWidth={1.2 * s} opacity={0.3} />
+        {/* petals on the water */}
+        {Array.from({ length: 24 }, (_, i) => (
+          <Ellipse key={i} cx={X(r())} cy={Y(0.7 + r() * 0.3)} rx={1.3 * s} ry={0.7 * s} fill="#fbc8d8" opacity={0.85} />
+        ))}
+        {/* the near shore and the blossom trees */}
+        <Path d={`M${x} ${Y(0.9)} Q ${X(0.1)} ${Y(0.86)} ${X(0.22)} ${Y(0.94)} L${X(0.22)} ${Y(1)} L${x} ${Y(1)} Z`} fill="#6a8a50" />
+        <Path d={`M${X(0.76)} ${Y(0.95)} Q ${X(0.9)} ${Y(0.84)} ${X(1)} ${Y(0.86)} L${X(1)} ${Y(1)} L${X(0.76)} ${Y(1)} Z`} fill="#6a8a50" />
+        {cherry(X(0.1), Y(0.92), w * 0.16, 'k1', 0.3)}
+        {cherry(X(0.9), Y(0.88), w * 0.14, 'k2', -0.3)}
+        {cherry(X(0.8), Y(0.92), w * 0.08, 'k3')}
       </G>
     ),
   };

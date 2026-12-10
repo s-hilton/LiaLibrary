@@ -8,9 +8,10 @@ import Svg, { Circle, ClipPath, Defs, FeGaussianBlur, Filter, Ellipse, G, Line, 
 
 import { PALETTES, shade, WOODS, type Design, type RoomItemKind } from '@/lib/design';
 
+import { drape } from './Curtain';
 import { paintingScene } from './paintings';
 import { countryside } from './windowViews';
-import { Fire, LiveFlame, useLoop, Weather } from './RoomLife';
+import { Fire, LiveFlame, SkyLife, useLoop, Weather } from './RoomLife';
 
 /** Each item's drawing box, in px at its usual size in a phone-wide room. */
 export const ROOM_ITEM_SIZE: Record<RoomItemKind, { w: number; h: number }> = {
@@ -141,13 +142,22 @@ export function RoomItemArt({ kind, design, scale = 1 }: { kind: RoomItemKind; d
           <Rect x={gx} y={gy} width={gw} height={gh} fill="none" stroke="#000" strokeOpacity={0.3} strokeWidth={2} />
           <Path d={`M${gx + gw * 0.1} ${gy + gh} L${gx + gw * 0.5} ${gy} L${gx + gw * 0.62} ${gy} L${gx + gw * 0.22} ${gy + gh} Z`} fill="#fff" opacity={0.08} />
           <Rect x={-4} y={h - 14} width={w + 6} height={9} rx={1.5} fill={wood.light} stroke={wood.dark} strokeWidth={1} />
-          {/* tied-back curtains */}
-          <Path d={`M-2 0 Q ${w * 0.2} ${h * 0.3} 4 ${h * 0.55} Q -6 ${h * 0.75} -2 ${h - 14} L-10 ${h - 14} L-10 0 Z`} fill={p.accent} opacity={0.95} />
-          <Path d={`M${w} 0 Q ${w * 0.8} ${h * 0.3} ${w - 6} ${h * 0.55} Q ${w + 4} ${h * 0.75} ${w} ${h - 14} L${w + 8} ${h - 14} L${w + 8} 0 Z`} fill={p.accent} opacity={0.95} />
+          {/* tied-back curtains, drawn at twice size and halved so the fabric's detail suits the small window */}
+          <G transform="scale(0.5)">
+            {drape({ outer: -20, dir: 1, width: 20 + w * 0.56, top: 0, bottom: (h - 12) * 2, color: p.accent, id: id('cl') })}
+            {drape({ outer: w * 2 + 16, dir: -1, width: 20 + w * 0.56, top: 0, bottom: (h - 12) * 2, color: p.accent, id: id('cr') })}
+          </G>
         </G>
       );
-      if (design.weather !== 'clear')
-        live = <Weather kind={design.weather} glass={{ x: gx * scale, y: gy * scale, w: gw * scale, h: gh * scale, shape: 'rect' }} clock={clock} />;
+      {
+        const glass = { x: gx * scale, y: gy * scale, w: gw * scale, h: gh * scale, shape: 'rect' as const };
+        live =
+          design.weather !== 'clear' ? (
+            <Weather kind={design.weather} glass={glass} clock={clock} />
+          ) : (
+            <SkyLife scene={{ ...glass, sky: `country_${timeNow()}` }} glass={glass} clock={clock} />
+          );
+      }
       break;
     }
     case 'sconce':

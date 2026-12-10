@@ -2,6 +2,8 @@
 import type { ReactNode } from 'react';
 import { Circle, Ellipse, G, Line, Path, Rect } from 'react-native-svg';
 
+import { sprucePath, tree } from './windowViews';
+
 /**
  * The picture inside a painting's frame, drawn into the box (x, y, w, h). Plain shapes only, so it
  * can go inside any Svg (the room's backdrop uses it for the paintings in the chandelier hall).
@@ -19,8 +21,15 @@ export function paintingScene(kind: 'landscape' | 'still_life' | 'seascape', x: 
         <Path d={`M${x} ${y + h * 0.64} Q ${x + w * 0.3} ${y + h * 0.54} ${x + w * 0.62} ${y + h * 0.64} T ${x + w} ${y + h * 0.6} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#6f9c55" />
         <Path d={`M${x + w * 0.35} ${y + h * 0.74} Q ${x + w * 0.62} ${y + h * 0.7} ${x + w * 0.9} ${y + h * 0.76} Q ${x + w * 0.66} ${y + h * 0.84} ${x + w * 0.38} ${y + h * 0.8} Z`} fill="#7fb6da" />
         <Path d={`M${x} ${y + h * 0.84} Q ${x + w * 0.4} ${y + h * 0.78} ${x + w} ${y + h * 0.9} L${x + w} ${y + h} L${x} ${y + h} Z`} fill="#4c7a38" />
-        {[0.08, 0.16, 0.24].map((f, i) => (
-          <Path key={f} d={`M${x + w * f} ${y + h * (0.5 + i * 0.03)} L${x + w * (f + 0.06)} ${y + h * 0.84} L${x + w * (f - 0.06)} ${y + h * 0.84} Z`} fill={i === 1 ? '#2f5a2a' : '#3d6b30'} />
+        {[0.06, 0.15, 0.24].map((f, i) => (
+          <G key={f}>
+            <Path d={sprucePath(x + w * f, y + h * 0.86, w * 0.11, h * (0.3 + (i % 2) * 0.06))} fill={i === 1 ? '#2a4e28' : '#355f2e'} />
+            <Path d={sprucePath(x + w * f, y + h * 0.86, w * 0.11, h * (0.3 + (i % 2) * 0.06), true)} fill="#000" opacity={0.2} />
+          </G>
+        ))}
+        {tree(x + w * 0.82, y + h * 0.84, Math.min(w, h) * 0.1, '#2e5426', '#4a7a36', '#7aa84a', 'oak')}
+        {[0.5, 0.58, 0.66].map((f, i) => (
+          <Ellipse key={i} cx={x + w * f} cy={y + h * (0.88 + (i % 2) * 0.03)} rx={Math.max(0.8, w * 0.012)} ry={Math.max(0.6, w * 0.008)} fill={['#e04a3a', '#f6f0e0', '#f4d040'][i]} />
         ))}
       </G>
     );
