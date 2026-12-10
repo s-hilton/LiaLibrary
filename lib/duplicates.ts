@@ -69,6 +69,17 @@ export function planMerge(group: Book[], podiumId: string | null) {
     patch.signed = true;
     patch.signed_where = signed.signed_where;
   }
+  const all = [keep, ...drop];
+  if (all.some((b) => b.multiple_copies)) {
+    const counts = all.map((b) => b.copy_count).filter((n): n is number => n != null);
+    const links = [...new Set(all.flatMap((b) => b.copy_links))].slice(0, 20);
+    const count = counts.length ? Math.max(...counts) : null;
+    if (!keep.multiple_copies || count !== keep.copy_count || links.length !== keep.copy_links.length) {
+      patch.multiple_copies = true;
+      patch.copy_count = count;
+      patch.copy_links = links;
+    }
+  }
   // Reading progress: whichever copy was read most recently.
   const latest = [keep, ...drop].filter((b) => b.progress_updated_at).sort((a, b) => b.progress_updated_at!.localeCompare(a.progress_updated_at!))[0];
   if (latest && latest.id !== keep.id) {

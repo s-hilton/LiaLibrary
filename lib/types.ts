@@ -22,6 +22,12 @@ export type Book = {
   signed: boolean;
   /** Where it was signed, if you said. */
   signed_where: string | null;
+  /** You have more than one copy. */
+  multiple_copies: boolean;
+  /** How many copies, if you said (2 or more). */
+  copy_count: number | null;
+  /** Links for the copies: shop pages, photos, anything. */
+  copy_links: string[];
   finished_on: string | null; // YYYY-MM-DD
   total_pages: number | null;
   progress_page: number | null;

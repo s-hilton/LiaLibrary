@@ -11,27 +11,29 @@ import type { BookStatus } from '@/lib/types';
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 export default function CollectionScreen() {
-  const params = useLocalSearchParams<{ status?: string; owned?: string; signed?: string; year?: string }>();
+  const params = useLocalSearchParams<{ status?: string; owned?: string; signed?: string; copies?: string; year?: string }>();
   const { books, tags, library } = useLibrary();
   const [text, setText] = useState('');
   const [author, setAuthor] = useState('');
   const [statuses, setStatuses] = useState<BookStatus[]>(params.status ? [params.status as BookStatus] : []);
   const [spice, setSpice] = useState<number[]>([]);
   const [tagIds, setTagIds] = useState<string[]>([]);
-  const [owned, setOwned] = useState<boolean | null>(params.owned === '1' ? true : params.owned === '0' ? false : null);
+  const [owned, setOwned] = useState<boolean | null>(params.owned === '1' || params.signed === '1' || params.copies === '1' ? true : params.owned === '0' ? false : null);
   const [signed, setSigned] = useState(params.signed === '1');
+  // Multiple copies and Signed are only offered once Owned is picked: they're about copies you own.
+  const [multipleCopies, setMultipleCopies] = useState(params.copies === '1');
   const [year, setYear] = useState<string | null>(params.year ?? null);
 
   const results = useMemo(() => {
-    const list = filterBooks(books, { text, author, statuses, spice, tagIds, owned, signed }).filter(
+    const list = filterBooks(books, { text, author, statuses, spice, tagIds, owned, signed: owned === true && signed, multipleCopies: owned === true && multipleCopies }).filter(
       (b) => !year || (year === 'No date' ? !b.finished_on : b.finished_on?.startsWith(year))
     );
     return list.sort((a, b) => a.title.localeCompare(b.title));
-  }, [books, text, author, statuses, spice, tagIds, owned, signed, year]);
+  }, [books, text, author, statuses, spice, tagIds, owned, signed, multipleCopies, year]);
 
   const allStatuses: BookStatus[] = ['reading', 'tbr', 'read', 'dnf', ...customShelves(library).map((c) => c.shelf)];
   const clear = () => {
-    setText(''); setAuthor(''); setStatuses([]); setSpice([]); setTagIds([]); setOwned(null); setSigned(false); setYear(null);
+    setText(''); setAuthor(''); setStatuses([]); setSpice([]); setTagIds([]); setOwned(null); setSigned(false); setMultipleCopies(false); setYear(null);
   };
 
   return (
@@ -71,7 +73,8 @@ export default function CollectionScreen() {
           <Chip label="Any" selected={owned === null} onPress={() => setOwned(null)} />
           <Chip label="Owned" icon="bookshelf" selected={owned === true} onPress={() => setOwned(true)} />
           <Chip label="Not owned" selected={owned === false} onPress={() => setOwned(false)} />
-          <Chip label="Signed" icon="signature-freehand" selected={signed} onPress={() => setSigned((s) => !s)} />
+          {owned === true && <Chip label="Multiple copies" icon="book-multiple" selected={multipleCopies} onPress={() => setMultipleCopies((m) => !m)} />}
+          {owned === true && <Chip label="Signed" icon="signature-freehand" selected={signed} onPress={() => setSigned((s) => !s)} />}
           {year && <Chip label={`Finished: ${year} ✕`} selected onPress={() => setYear(null)} />}
         </ChipRow>
       </Section>
