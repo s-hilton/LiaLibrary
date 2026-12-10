@@ -99,6 +99,15 @@ export default function BookScreen() {
               {!!book.genre && <Body muted>{book.genre}</Body>}
               <Body muted>{book.owned ? 'You own a physical copy' : 'Not owned'}{book.total_pages ? ` · ${book.total_pages} pages` : ''}</Body>
               {book.signed && <Body muted>Signed{book.signed_where ? ` · ${book.signed_where}` : ''}</Body>}
+              {book.multiple_copies && <Body muted>{book.copy_count ? `You have ${book.copy_count} copies` : 'You have more than one copy'}</Body>}
+              {book.multiple_copies &&
+                book.copy_links.map((url) => (
+                  <Body muted key={url} style={{ fontSize: 13 }}>
+                    <Text style={{ textDecorationLine: 'underline' }} numberOfLines={1} onPress={() => /^https?:\/\//i.test(url) && Linking.openURL(url)} accessibilityRole="link">
+                      {url.replace(/^https?:\/\/(www\.)?/i, '')}
+                    </Text>
+                  </Body>
+                ))}
               {reading && pct != null && <Body muted>Progress: {book.progress_page != null ? `page ${book.progress_page}` : `${Math.round(pct)}%`}</Body>}
             </View>
           </View>

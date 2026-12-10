@@ -5,6 +5,6 @@ export const SAMPLE_BOOKS: Book[] = [
   'A Court of Ink', 'The Ivy Gate', 'Moth & Ember', 'Sixth Letter', 'The Glass Orchard', 'Small Gods of Rain',
   'Crown of Hollow', 'Night Library', 'Saltwater Vows', 'Wren', 'The Clockmaker’s Daughter', 'Ashes',
 ].map((title, i) => ({
-  id: `sample-${i}`, title, author: '', edition: null, status: 'tbr', spice: null, spice_source: null, spice_checked_at: null, genre: null, rating: null, owned: false, signed: false, signed_where: null, finished_on: null, total_pages: null,
+  id: `sample-${i}`, title, author: '', edition: null, status: 'tbr', spice: null, spice_source: null, spice_checked_at: null, genre: null, rating: null, owned: false, signed: false, signed_where: null, multiple_copies: false, copy_count: null, copy_links: [], finished_on: null, total_pages: null,
   progress_page: null, progress_percent: null, progress_updated_at: null, cover_url: null, cover_checked_at: null, source_key: null, created_at: '', tagIds: [],
 }));
