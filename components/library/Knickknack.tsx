@@ -294,7 +294,7 @@ function CandleFlame({ cx, y, size }: { cx: number; y: number; size: number }) {
 }
 
 /** Wisps of steam curling up out of a hot cup and fading. (x, y) is the surface of the drink. */
-function Steam({ x, y, scale }: { x: number; y: number; scale: number }) {
+export function Steam({ x, y, scale }: { x: number; y: number; scale: number }) {
   const clock = useLoop(4200);
   const ww = 8 * scale;
   const wh = 18 * scale;
