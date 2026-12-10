@@ -1,4 +1,5 @@
-// Discover search, backed by the free Open Library catalog (https://openlibrary.org/developers/api).
+// Discover and book search, backed by two catalogues side by side: Open Library
+// (https://openlibrary.org/developers/api) and Google Books, which has far more indie and ebook-only titles.
 export const GENRES = [
   'Romance', 'Fantasy', 'Romantasy', 'Contemporary', 'Historical fiction', 'Paranormal',
   'Thriller', 'Mystery', 'Horror', 'Science fiction', 'Young adult', 'Literary fiction',
@@ -27,17 +28,13 @@ export function buildQuery(subjects: string[], text: string) {
   return parts.join(' AND ');
 }
 
-export async function searchBooks(subjects: string[], text: string, signal?: AbortSignal): Promise<DiscoverResult[]> {
-  const q = buildQuery(subjects, text);
-  if (!q) return [];
-  const url =
-    'https://openlibrary.org/search.json?limit=40&fields=key,title,author_name,first_publish_year,number_of_pages_median,cover_i&q=' +
-    encodeURIComponent(q);
-  const res = await fetch(url, { signal });
+type OpenLibrarySearchDoc = { key: string; title: string; author_name?: string[]; first_publish_year?: number; number_of_pages_median?: number; cover_i?: number; subject?: string[] };
+
+async function openLibraryBooks(q: string, limit: number, signal?: AbortSignal): Promise<FoundBook[]> {
+  const params = new URLSearchParams({ q, limit: String(limit), fields: 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject' });
+  const res = await fetch(`https://openlibrary.org/search.json?${params}`, { signal });
   if (!res.ok) throw new Error(`Search failed (${res.status})`);
-  const json = (await res.json()) as {
-    docs: { key: string; title: string; author_name?: string[]; first_publish_year?: number; number_of_pages_median?: number; cover_i?: number }[];
-  };
+  const json = (await res.json()) as { docs: OpenLibrarySearchDoc[] };
   return json.docs.map((d) => ({
     key: d.key,
     title: d.title,
@@ -45,7 +42,94 @@ export async function searchBooks(subjects: string[], text: string, signal?: Abo
     year: d.first_publish_year ?? null,
     pages: d.number_of_pages_median ?? null,
     coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null,
+    genre: genreFromSubjects(d.subject ?? []),
   }));
+}
+
+type GoogleVolume = {
+  id: string;
+  volumeInfo?: { title?: string; subtitle?: string; authors?: string[]; publishedDate?: string; pageCount?: number; categories?: string[]; imageLinks?: { thumbnail?: string; smallThumbnail?: string } };
+};
+
+/** Google's cover links come over http with a page-curl effect; ask for https and a flat cover. */
+const googleCoverUrl = (links?: { thumbnail?: string; smallThumbnail?: string }) => {
+  const url = links?.thumbnail ?? links?.smallThumbnail;
+  return url ? url.replace(/^http:/, 'https:').replace(/&edge=curl/, '') : null;
+};
+
+async function googleBooks(q: string, limit: number, signal?: AbortSignal): Promise<FoundBook[]> {
+  if (Date.now() < googleBusyUntil) throw new Error('Google Books is busy');
+  const params = new URLSearchParams({
+    q,
+    maxResults: String(Math.min(limit, 40)),
+    printType: 'books',
+    fields: 'items(id,volumeInfo(title,authors,publishedDate,pageCount,categories,imageLinks))',
+  });
+  if (GOOGLE_KEY) params.set('key', GOOGLE_KEY);
+  const res = await fetch(`https://www.googleapis.com/books/v1/volumes?${params}`, { signal });
+  if (res.status === 429 || res.status === 403) googleBusyUntil = Date.now() + GOOGLE_REST_MS;
+  if (!res.ok) throw new Error(`Search failed (${res.status})`);
+  const json = (await res.json()) as { items?: GoogleVolume[] };
+  return (json.items ?? [])
+    .filter((i) => i.volumeInfo?.title)
+    .map((i) => {
+      const v = i.volumeInfo!;
+      const year = parseInt(v.publishedDate ?? '', 10);
+      return {
+        key: `google:${i.id}`,
+        title: v.title!,
+        author: v.authors?.join(', ') ?? '',
+        year: year > 0 ? year : null,
+        pages: v.pageCount && v.pageCount > 0 ? v.pageCount : null,
+        coverUrl: googleCoverUrl(v.imageLinks),
+        // "Fiction / Romance / Paranormal" reads as three subjects.
+        genre: genreFromSubjects((v.categories ?? []).flatMap((c) => c.split('/'))),
+      };
+    });
+}
+
+/** The same book from either catalogue: its title (without subtitle) and its first author's surname. */
+const sameBookKey = (r: { title: string; author: string }) =>
+  `${plain(shortTitle(r.title))}|${plain(r.author.split(',')[0] ?? '').split(' ').pop() ?? ''}`;
+
+/**
+ * Asks both catalogues at once and takes turns between their answers, so the best of each comes
+ * first, leaving out books the other already gave. If one can't be reached, the other's answers
+ * still come back; only when both fail is it an error.
+ */
+async function searchBoth(fromOpenLibrary: Promise<FoundBook[]>, fromGoogle: Promise<FoundBook[]>, limit: number): Promise<FoundBook[]> {
+  const [ol, gb] = await Promise.allSettled([fromOpenLibrary, fromGoogle]);
+  if (ol.status === 'rejected' && gb.status === 'rejected') throw ol.reason;
+  const lists = [ol.status === 'fulfilled' ? ol.value : [], gb.status === 'fulfilled' ? gb.value : []];
+  const seen = new Set<string>();
+  const out: FoundBook[] = [];
+  for (let i = 0; out.length < limit && i < Math.max(lists[0].length, lists[1].length); i++) {
+    for (const list of lists) {
+      const r = list[i];
+      if (!r) continue;
+      const k = sameBookKey(r);
+      if (seen.has(k)) {
+        // One book from both: fill in whatever the first answer was missing (cover, genre, pages, year).
+        const j = out.findIndex((o) => sameBookKey(o) === k);
+        if (j >= 0) {
+          const o = out[j];
+          out[j] = { ...o, coverUrl: o.coverUrl ?? r.coverUrl, genre: o.genre ?? r.genre, pages: o.pages ?? r.pages, year: o.year ?? r.year };
+        }
+        continue;
+      }
+      seen.add(k);
+      out.push(r);
+    }
+  }
+  return out.slice(0, limit);
+}
+
+/** Every selected genre, trope and tag must match; free text narrows further. */
+export async function searchBooks(subjects: string[], text: string, signal?: AbortSignal): Promise<DiscoverResult[]> {
+  const q = buildQuery(subjects, text);
+  if (!q) return [];
+  const googleQuery = [...subjects.map((s) => `subject:${quote(s.toLowerCase().replace('/', ' '))}`), text.trim()].filter(Boolean).join(' ');
+  return searchBoth(openLibraryBooks(q, 40, signal), googleBooks(googleQuery, 40, signal), 60);
 }
 
 export type FoundBook = DiscoverResult & {
@@ -75,25 +159,8 @@ export async function findBooks(text: string, signal?: AbortSignal): Promise<Fou
   const q = text.trim();
   if (!q) return [];
   const isbn = q.replace(/[-\s]/g, '');
-  const params = new URLSearchParams({
-    q: /^(\d{9}[\dxX]|\d{13})$/.test(isbn) ? `isbn:${isbn}` : q,
-    limit: '20',
-    fields: 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject',
-  });
-  const res = await fetch(`https://openlibrary.org/search.json?${params}`, { signal });
-  if (!res.ok) throw new Error(`Search failed (${res.status})`);
-  const json = (await res.json()) as {
-    docs: { key: string; title: string; author_name?: string[]; first_publish_year?: number; number_of_pages_median?: number; cover_i?: number; subject?: string[] }[];
-  };
-  return json.docs.map((d) => ({
-    key: d.key,
-    title: d.title,
-    author: d.author_name?.join(', ') ?? '',
-    year: d.first_publish_year ?? null,
-    pages: d.number_of_pages_median ?? null,
-    coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null,
-    genre: genreFromSubjects(d.subject ?? []),
-  }));
+  const byIsbn = /^(\d{9}[\dxX]|\d{13})$/.test(isbn);
+  return searchBoth(openLibraryBooks(byIsbn ? `isbn:${isbn}` : q, 20, signal), googleBooks(byIsbn ? `isbn:${isbn}` : q, 20, signal), 30);
 }
 
 const COVER_TIMEOUT_MS = 8000;
@@ -222,10 +289,8 @@ async function googleBooksCover(title: string, author: string): Promise<CoverLoo
     return 'busy';
   }
   if (json === 'failed') return 'failed';
-  const links = json.items?.find((i) => i.volumeInfo?.imageLinks && sameBook(i.volumeInfo, title, author))?.volumeInfo?.imageLinks;
-  const url = links?.thumbnail ?? links?.smallThumbnail;
-  // Served over http with a page-curl effect; ask for https and a flat cover.
-  return url ? { url: url.replace(/^http:/, 'https:').replace(/&edge=curl/, '') } : 'none';
+  const url = googleCoverUrl(json.items?.find((i) => i.volumeInfo?.imageLinks && sameBook(i.volumeInfo, title, author))?.volumeInfo?.imageLinks);
+  return url ? { url } : 'none';
 }
 
 /**
