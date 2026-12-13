@@ -198,10 +198,21 @@ function measure(design: Design, rowH: number): Measure {
 
 const fillOf = (k: Knickknack) => k.fill ?? 0;
 
-/** Put books (from `start`) on one shelf `w` wide, around its decorations. */
+/**
+ * Put decorations, then books (from `start`), on one shelf `w` wide. `here` is in the order to try them:
+ * decorations that don't fit come back in `spill`, to go on the next shelf, so nothing ever runs past the
+ * edge of the shelf. (A shelf with no other decoration takes one, however wide.)
+ */
 function fillRow(w: number, books: Book[], start: number, here: Knickknack[], m: Measure) {
-  const sorted = [...here].sort((a, b) => a.slot - b.slot);
-  let free = w - PAD * 2 - sorted.reduce((sum, k) => sum + m.kWidth(k), 0);
+  let free = w - PAD * 2;
+  const placed: Knickknack[] = [];
+  const spill: Knickknack[] = [];
+  for (const k of here) {
+    if (m.kWidth(k) <= free || !placed.length) {
+      placed.push(k);
+      free -= m.kWidth(k);
+    } else spill.push(k);
+  }
   const items: Item[] = [];
   let bi = start;
   while (bi < books.length && m.bWidth(books[bi]) <= free) {
@@ -209,20 +220,26 @@ function fillRow(w: number, books: Book[], start: number, here: Knickknack[], m:
     items.push({ type: 'book', book: books[bi], width: m.bWidth(books[bi]) });
     bi++;
   }
-  for (const k of sorted) items.splice(Math.min(k.slot, items.length), 0, { type: 'knick', k, width: m.kWidth(k) });
-  return { items, next: bi };
+  for (const k of placed) items.splice(Math.min(k.slot, items.length), 0, { type: 'knick', k, width: m.kWidth(k) });
+  return { items, next: bi, spill };
 }
+
+const bySlot = (a: Knickknack, b: Knickknack) => a.slot - b.slot;
+/** Decorations that spilled off the shelf above go first, at the left end, then this shelf's own. */
+const shelfDecor = (carried: Knickknack[], own: Knickknack[]) => [...carried.map((k) => ({ ...k, slot: -1 })), ...[...own].sort(bySlot)];
 
 /** Put books (from `start`) on the shelves of a bookcase, around their decorations. */
 function fillShelves(geo: Geometry, books: Book[], start: number, knicks: Knickknack[], m: Measure) {
   const rows: Item[][] = [];
   let bi = start;
+  let carry: Knickknack[] = [];
   geo.rows.forEach((box, r) => {
-    const { items, next } = fillRow(box.w, books, bi, knicks.filter((k) => k.row === r), m);
+    const { items, next, spill } = fillRow(box.w, books, bi, shelfDecor(carry, knicks.filter((k) => k.row === r)), m);
     rows.push(items);
     bi = next;
+    carry = spill;
   });
-  return { rows, next: bi };
+  return { rows, next: bi, leftover: carry.length };
 }
 
 /** Growing layout (previews): add shelves until every book fits. Shows the first fill's decorations. */
@@ -232,8 +249,8 @@ function layout(style: BookcaseStyleId, width: number, books: Book[], knicks: Kn
   const maxKnickRow = first.reduce((mx, k) => Math.max(mx, k.row), -1);
   for (let count = Math.max(minRows, maxKnickRow + 1); ; count++) {
     const geo = geometry(style, width, count, rowH);
-    const { rows, next } = fillShelves(geo, books, 0, first, m);
-    if (next >= books.length || count > 400 || width < 60) return { geo, rows, scale: m.scale };
+    const { rows, next, leftover } = fillShelves(geo, books, 0, first, m);
+    if ((next >= books.length && !leftover) || count > 400 || width < 60) return { geo, rows, scale: m.scale };
   }
 }
 
@@ -267,11 +284,13 @@ function scrollLayout(style: BookcaseStyleId, width: number, books: Book[], knic
   const lastDecorated = knicks.reduce((mx, k) => Math.max(mx, shelfIndexOf(k, rowCount)), -1);
   const shelves: Item[][] = [];
   let bi = 0;
-  for (let r = 0; r < rowCount || bi < books.length || r <= lastDecorated; r++) {
-    const { items, next } = fillRow(win.w, books, bi, knicks.filter((k) => shelfIndexOf(k, rowCount) === r), m);
+  let carry: Knickknack[] = [];
+  for (let r = 0; r < rowCount || bi < books.length || r <= lastDecorated || carry.length; r++) {
+    const { items, next, spill } = fillRow(win.w, books, bi, shelfDecor(carry, knicks.filter((k) => shelfIndexOf(k, rowCount) === r)), m);
     shelves.push(items);
+    carry = spill;
     // A shelf too narrow for even one book would run on forever; stop once nothing more fits.
-    if (next === bi && bi < books.length && r >= lastDecorated && r >= rowCount) break;
+    if (next === bi && bi < books.length && r >= lastDecorated && r >= rowCount && !carry.length) break;
     bi = next;
     if (r > 5000) break;
   }
@@ -290,7 +309,16 @@ export function bookcaseShelves(shelf: ShelfKey, books: Book[], design: Design, 
   return scrollLayout(bookcaseLook(design, shelf).style, width, books, knicks, rowHeight, rowCount, design).shelves;
 }
 
-/** How many shelves a fill can have so the whole bookcase fits in `maxHeight`. */
+/**
+ * How much room decorations have on each shelf of a scrolling bookcase, and how wide one of a kind is,
+ * so a new or moved decoration can go on a shelf it fits on.
+ */
+export function decorationRoom(shelf: ShelfKey, design: Design, width: number, rowHeight: number, rowCount: number) {
+  const m = measure(design, rowHeight);
+  const win = shelfWindow(geometry(bookcaseLook(design, shelf).style, width, rowCount, rowHeight));
+  return { shelfWidth: win.w - PAD * 2, widthOf: (kind: Knickknack['kind']) => KNICKKNACK_WIDTH[kind] * m.scale + 6 };
+}
+
 /**
  * The row height at which a bookcase of `rows` shelves is as tall as `maxHeight`, so the bookcase
  * fills the space exactly. Kept between `minRow` and `maxRow` so the books stay a sensible size.
