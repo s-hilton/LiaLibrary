@@ -11,6 +11,8 @@ import { RoomPreview } from '@/components/library/RoomPicture';
 import { CurtainPicker, RugPicker } from '@/components/library/RoomPickers';
 import { Cover } from '@/components/library/Cover';
 import { Body, Button, entries, ErrorText, Field, Heading, Icon, OptionPicker, Page, Section, usePalette } from '@/components/ui';
+import { deleteAccount } from '@/lib/account';
+import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { WEATHER, DAGGER_STYLES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
 import { useLibrary } from '@/lib/library';
@@ -193,8 +195,42 @@ export default function CustomizeScreen() {
 
       <Section title="Account">
         <Button label="Sign out" kind="ghost" icon="logout" onPress={() => supabase.auth.signOut()} style={{ alignSelf: 'flex-start' }} />
+        <DeleteAccount bookTotal={books.length} />
       </Section>
     </Page>
+  );
+}
+
+/** Deletes your account for good, after a popup asking whether you're sure. */
+function DeleteAccount({ bookTotal }: { bookTotal: number }) {
+  const { session } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const remove = async () => {
+    const userId = session?.user.id;
+    if (!userId) return;
+    const sure = await confirm(
+      'Delete your account?',
+      `This permanently deletes your account and your library: ${bookCount(bookTotal)}, your tags, bookcases and room photos. It can’t be undone.`,
+      'Delete account'
+    );
+    if (!sure) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAccount(userId); // signs out, which takes you back to the sign-in screen
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={{ marginTop: 16 }}>
+      <Button label="Delete account" kind="danger" icon="delete-outline" onPress={remove} busy={busy} style={{ alignSelf: 'flex-start' }} />
+      <ErrorText>{error}</ErrorText>
+    </View>
   );
 }
 
