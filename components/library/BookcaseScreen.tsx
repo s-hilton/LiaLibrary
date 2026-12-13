@@ -3,9 +3,12 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
+import { notify } from '@/lib/confirm';
 import { bookcaseLook, KNICKKNACK_GROUPS, KNICKKNACKS, PALETTES, shade, type Knickknack, type KnickknackGroup, type KnickknackKind } from '@/lib/design';
 import { serif } from '@/lib/fonts';
+import { useDecoratingTray } from '@/lib/decoratingNow';
 import { useLibrary } from '@/lib/library';
+import { useDecorUndo } from '@/lib/useDecorUndo';
 import { shelfBooks, shelfLabel } from '@/lib/queries';
 import type { ShelfKey } from '@/lib/types';
 
@@ -78,8 +81,14 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const [topShelf, setTopShelf] = useState(0); // the shelf at the top of the frame, as the shelves scroll
   const chosen = design.knickknacks.find((k) => k.id === selected) ?? null;
 
+  const decor = useDecorUndo(design, updateDesign, ['knickknacks']);
+  useDecoratingTray(decorating);
   const save = (change: (all: Knickknack[]) => Knickknack[]) =>
-    updateDesign((d) => ({ ...d, knickknacks: change(d.knickknacks) }));
+    decor.save((d) => ({ ...d, knickknacks: change(d.knickknacks) })).catch((e) => notify('Couldn’t save the decorations', (e as Error).message));
+  const undo = () => {
+    setSelected(null);
+    decor.undo().catch((e) => notify('Couldn’t undo', (e as Error).message));
+  };
 
   /** A decoration's stored position for shelf `index`, counting down from the top. */
   const at = (index: number) => shelfPosition(index, shelfCount);
@@ -195,7 +204,8 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           </View>
           <Pressable
             onPress={() => {
-              setDecorating((v) => !v);
+              if (decorating) decor.finish();
+              setDecorating(!decorating);
               setSelected(null);
             }}
             style={[styles.decorate, { borderColor: palette.ink }]}
@@ -246,18 +256,32 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
       {decorating && (
         <View style={[styles.tray, { backgroundColor: shade(palette.paper, -0.03), borderTopColor: palette.wallTrim }]}>
-          {chosen ? (
-            <View style={styles.ctlRow}>
-              <Text style={{ color: palette.paperInk, fontWeight: '700', marginRight: 6 }}>{KNICKKNACKS[chosen.kind].name}</Text>
-              <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-left" label="Move left" onPress={() => move(-1, 0)} />
-              <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-right" label="Move right" onPress={() => move(1, 0)} />
-              <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-up" label="Move up a shelf" onPress={() => move(0, -1)} />
-              <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-down" label="Move down a shelf" onPress={() => move(0, 1)} />
-              <Ctl bg={palette.paper} color={palette.paperInk} icon="trash-can-outline" label="Remove" onPress={remove} />
+          <View style={styles.trayHead}>
+            <View style={{ flex: 1 }}>
+              {chosen ? (
+                <View style={styles.ctlRow}>
+                  <Text style={{ color: palette.paperInk, fontWeight: '700', marginRight: 6 }}>{KNICKKNACKS[chosen.kind].name}</Text>
+                  <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-left" label="Move left" onPress={() => move(-1, 0)} />
+                  <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-right" label="Move right" onPress={() => move(1, 0)} />
+                  <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-up" label="Move up a shelf" onPress={() => move(0, -1)} />
+                  <Ctl bg={palette.paper} color={palette.paperInk} icon="arrow-down" label="Move down a shelf" onPress={() => move(0, 1)} />
+                  <Ctl bg={palette.paper} color={palette.paperInk} icon="trash-can-outline" label="Remove" onPress={remove} />
+                </View>
+              ) : (
+                <Text style={{ color: palette.paperInk, opacity: 0.7, marginBottom: 6 }}>Tap a decoration on the shelves to move it, or add one:</Text>
+              )}
             </View>
-          ) : (
-            <Text style={{ color: palette.paperInk, opacity: 0.7, marginBottom: 6 }}>Tap a decoration on the shelves to move it, or add one:</Text>
-          )}
+            <Pressable
+              onPress={undo}
+              disabled={!decor.canUndo}
+              style={[styles.undo, { borderColor: palette.wallTrim }, !decor.canUndo && { opacity: 0.4 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Undo"
+              accessibilityState={{ disabled: !decor.canUndo }}>
+              <Icon name="undo" size={16} color={palette.paperInk} />
+              <Text style={{ color: palette.paperInk, fontWeight: '600', fontSize: 13 }}>Undo</Text>
+            </Pressable>
+          </View>
           <ScrollView horizontal contentContainerStyle={styles.tabs} showsHorizontalScrollIndicator={false}>
             {(Object.keys(KNICKKNACK_GROUPS) as KnickknackGroup[]).map((g) => {
               const on = g === group;
@@ -296,6 +320,8 @@ const styles = StyleSheet.create({
   case: { width: '100%' },
   empty: { marginTop: 18, textAlign: 'center', opacity: 0.8, maxWidth: 420 },
   tray: { borderTopWidth: 2, padding: 10 },
+  trayHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  undo: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 8 },
   ctlRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' },
   ctl: { padding: 8, borderRadius: 8 },
   kinds: { gap: 8 },

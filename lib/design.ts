@@ -53,6 +53,11 @@ export type RoomItem = {
   frame?: PhotoFrameId;
   /** A framed photo turned on its side, wider than it is tall. */
   landscape?: boolean;
+  /**
+   * Where it's drawn among the others, if it's been brought forward or sent back: in the same units
+   * as `y`, which sets the order otherwise (lower in the room is nearer).
+   */
+  z?: number;
 };
 
 export type PhotoFrameId = 'gilded' | 'wood' | 'black' | 'white' | 'silver' | 'oval';
