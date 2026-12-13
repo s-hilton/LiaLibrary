@@ -16,7 +16,7 @@ import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } 
 
 import { Atmosphere } from './Atmosphere';
 import { Backdrop } from './Backdrop';
-import { Bookcase, bookcaseShelves, fitBookcase, geometry, shelfIndexOf, shelfPosition } from './Bookcase';
+import { Bookcase, bookcaseShelves, decorationRoom, fitBookcase, geometry, shelfIndexOf, shelfPosition } from './Bookcase';
 import { BookScroll } from './BookScroll';
 import { Depth } from './Depth';
 import { FilmGrain } from './materials';
@@ -92,10 +92,28 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
   /** A decoration's stored position for shelf `index`, counting down from the top. */
   const at = (index: number) => shelfPosition(index, shelfCount);
+  /** The shelf a decoration is drawn on: one that didn't fit on its own shelf is drawn on the next one down. */
+  const drawnShelf = (k: Knickknack) => {
+    const i = shelves.findIndex((items) => items.some((it) => it.type === 'knick' && it.k.id === k.id));
+    return i >= 0 ? i : shelfIndexOf(k, shelfCount);
+  };
+  const decorRoom = width ? decorationRoom(shelf, design, width, rowHeight, shelfCount) : null;
+  /** Whether a decoration of `kind` fits on shelf `index` beside the ones already there (leaving out `except`). */
+  const fitsOn = (index: number, kind: KnickknackKind, except?: string) => {
+    if (!decorRoom) return true;
+    const used = (shelves[index] ?? []).reduce((sum, it) => sum + (it.type === 'knick' && it.k.id !== except ? it.width : 0), 0);
+    return used + decorRoom.widthOf(kind) <= decorRoom.shelfWidth;
+  };
+  /** The nearest shelf from `from` going `step` (1 down, -1 up) with room; past the last shelf there's always an empty one. */
+  const shelfWithRoom = (from: number, step: 1 | -1, kind: KnickknackKind, except?: string) => {
+    for (let i = from; i >= 0 && i < shelves.length; i += step) if (fitsOn(i, kind, except)) return i;
+    return step === 1 ? Math.max(from, shelves.length) : null;
+  };
 
   const add = (kind: KnickknackKind) => {
-    // On the shelf at the top of the frame, so it appears where you're looking.
-    const index = Math.min(topShelf, Math.max(0, shelves.length - 1));
+    // On the shelf at the top of the frame, so it appears where you're looking; if that one is full of
+    // decorations, on the next shelf down with room (the shelves scroll to it).
+    const index = shelfWithRoom(Math.min(topShelf, Math.max(0, shelves.length - 1)), 1, kind)!;
     const k: Knickknack = { id: newId(), kind, shelf, ...at(index), slot: shelves[index]?.length ?? 0 };
     save((all) => [...all, k]);
     setSelected(k.id);
@@ -103,7 +121,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
   const move = (dx: number, dy: number) => {
     if (!chosen) return;
-    const index = shelfIndexOf(chosen, shelfCount);
+    const index = drawnShelf(chosen);
     const rowItems = shelves[index] ?? [];
     const current = Math.max(0, rowItems.findIndex((it) => it.type === 'knick' && it.k.id === chosen.id));
     // Pin every decoration on this shelf to where it is drawn now, so positions stay unambiguous.
@@ -117,13 +135,18 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
       const neighbour = rowItems[target];
       save((all) =>
         all.map((k) => {
-          if (k.id === chosen.id) return { ...k, slot: target };
+          if (k.id === chosen.id) return { ...k, ...at(index), slot: target };
           if (neighbour.type === 'knick' && k.id === neighbour.k.id) return { ...k, slot: current };
           return pin(k);
         })
       );
     } else {
-      const to = Math.max(0, Math.min(shelves.length - 1, index + dy));
+      // Skip shelves already full of decorations, so it never runs off the edge of one.
+      const to = shelfWithRoom(index + dy, dy > 0 ? 1 : -1, chosen.kind, chosen.id);
+      if (to == null) {
+        notify('No room above', 'The shelves above are full of decorations. Move or remove one to make room.');
+        return;
+      }
       if (to === index) return;
       save((all) => all.map((k) => (k.id === chosen.id ? { ...k, ...at(to), slot: current } : pin(k))));
     }
@@ -229,7 +252,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
             rowHeight={rowHeight}
             rows={shelfCount}
             onTopShelfChange={setTopShelf}
-            revealShelf={chosen ? shelfIndexOf(chosen, shelfCount) : null}
+            revealShelf={chosen ? drawnShelf(chosen) : null}
             onBookPress={decorating ? undefined : (b) => router.push({ pathname: '/book/[id]', params: { id: b.id } })}
             selectedKnickknack={selected}
             onKnickknackPress={decorating ? (k) => setSelected(k.id === selected ? null : k.id) : undefined}

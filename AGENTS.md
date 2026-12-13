@@ -43,3 +43,7 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Database migrations
 
 The web app deploys automatically on push to `main`, but the Supabase database does not. When you add a file to `supabase/migrations/`, also apply it to the live Supabase project (with the Supabase MCP `apply_migration` tool if available), or tell the user plainly that it must be run before the change goes live. Otherwise the app fails with errors like "column books.genre does not exist".
+
+## Pull requests
+
+After opening a pull request, always watch it until it is merged or closed, without asking first: subscribe to its activity, fix failing checks, merge conflicts and review comments, and check back on it while it waits. Do this for every pull request you open.
