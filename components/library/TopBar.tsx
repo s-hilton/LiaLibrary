@@ -7,6 +7,8 @@ import { PALETTES } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
 
+import { PodiumIcon } from './Podium';
+
 function IconButton({ name, label, color, onPress }: { name: IconName; label: string; color: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}>
@@ -15,7 +17,7 @@ function IconButton({ name, label, color, onPress }: { name: IconName; label: st
   );
 }
 
-/** Home door (left) · Discover star (centre) · add book + customize (right). */
+/** Back to the podium (left) · Discover star (centre) · add book + settings (right). */
 export function TopBar({ showHome = true }: { showHome?: boolean }) {
   const { design } = useLibrary();
   const insets = useSafeAreaInsets();
@@ -24,7 +26,12 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
   return (
     <View style={[styles.bar, { paddingTop: insets.top + 6 }]}>
       <View style={styles.side}>
-        {showHome && <IconButton color={p.ink} name="door-open" label="Back to the podium" onPress={() => router.navigate('/')} />}
+        {showHome && (
+          // Your own podium's shape, in silhouette.
+          <Pressable onPress={() => router.navigate('/')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the podium" style={styles.iconButton}>
+            <PodiumIcon style={design.podium.style} size={26} color={p.ink} />
+          </Pressable>
+        )}
       </View>
       <Pressable
         onPress={() => router.push('/discover')}
@@ -38,7 +45,7 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
       </Pressable>
       <View style={[styles.side, { justifyContent: 'flex-end' }]}>
         <IconButton color={p.ink} name="book-plus" label="Add a book" onPress={() => router.push('/book/new')} />
-        <IconButton color={p.ink} name="palette-outline" label="Customize library" onPress={() => router.push('/customize')} />
+        <IconButton color={p.ink} name="cog-outline" label="Settings" onPress={() => router.push('/customize')} />
       </View>
     </View>
   );
