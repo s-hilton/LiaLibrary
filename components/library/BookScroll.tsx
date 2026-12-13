@@ -115,7 +115,7 @@ export function BookScroll({ books, title, design, width, height }: { books: Boo
                   <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
                   <Text style={styles.author} numberOfLines={1}>{item.author || 'Unknown author'}</Text>
                   <View style={styles.spice}>
-                    {item.spice ? <Flames value={item.spice} size={13} /> : <Text style={styles.noSpice}>No spice</Text>}
+                    {item.spice ? <Flames value={item.spice} size={13} /> : <Text style={styles.noSpice}>{item.spice === 0 ? 'No spice' : 'Spice not rated yet'}</Text>}
                   </View>
                 </View>
               </Pressable>

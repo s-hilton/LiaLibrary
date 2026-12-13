@@ -87,7 +87,7 @@ export async function readarkDetails(id: number): Promise<ReadarkDetails | null>
 /** Readark's spice for a book. 0 there means Readark hasn't rated it yet. */
 export const readarkSpice = (b: ReadarkBook): SpiceLookup => ((b.spice ?? 0) > 0 ? { spice: Math.round(b.spice!), source: 'readark' } : 'none');
 
-async function readark(title: string, author: string): Promise<SpiceLookup> {
+export async function readark(title: string, author: string): Promise<SpiceLookup> {
   const found = await readarkBook(title, author);
   return typeof found === 'object' ? readarkSpice(found) : found;
 }
