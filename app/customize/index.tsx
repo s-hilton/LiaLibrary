@@ -14,7 +14,7 @@ import { Body, Button, entries, ErrorText, Field, Heading, Icon, OptionPicker, P
 import { deleteAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
-import { WEATHER, DAGGER_STYLES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
+import { WEATHER, DAGGER_STYLES, DOOR_FACES, DOOR_HANDLES, DOOR_KNOCKERS, DOOR_PLAQUES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PLAQUE_INKS, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
 import { useLibrary } from '@/lib/library';
 import { customShelves, finishedThisYear, shelfLabel } from '@/lib/queries';
 import { SAMPLE_BOOKS } from '@/lib/sample';
@@ -22,6 +22,11 @@ import { supabase } from '@/lib/supabase';
 import { CUSTOM_SHELF_COLUMN, CUSTOM_SHELVES, type CustomShelf, type ShelfKey } from '@/lib/types';
 
 const paintOptions = PAINTS.map((x) => ({ id: x.color ?? 'natural', label: x.name }));
+/** A plaque can be any of the paints, or any of the metals. */
+const plaqueColors = [
+  ...(Object.keys(HARDWARE) as HardwareId[]).map((id) => ({ id: HARDWARE[id].color, label: HARDWARE[id].name })),
+  ...PAINTS.filter((x) => x.color).map((x) => ({ id: x.color!, label: x.name })),
+].filter((o, i, all) => all.findIndex((x) => x.id === o.id) === i);
 /** Backdrops with no window, where the weather outside can't be seen. */
 const WINDOWLESS: Design['backdrop'][] = ['hearth', 'rose_window', 'chandelier', 'sunburst'];
 
@@ -29,6 +34,11 @@ export default function CustomizeScreen() {
   const { library, design, books, updateDesign, updateLibrary } = useLibrary();
   const p = usePalette();
   const [name, setName] = useState(library?.name ?? '');
+  const [plaqueText, setPlaqueText] = useState(design.door.plaqueText);
+  const savePlaqueText = () => {
+    const text = plaqueText.trim().slice(0, 40);
+    if (text !== design.door.plaqueText) change((d) => ({ ...d, door: { ...d.door, plaqueText: text } }));
+  };
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
@@ -136,19 +146,68 @@ export default function CustomizeScreen() {
 
       <Section title="Door">
         <View style={{ flexDirection: 'row', gap: 16 }}>
-          <View style={{ backgroundColor: PALETTES[design.palette].wall, padding: 10, borderRadius: 8 }}>
-            <DoorPreview design={design} width={70} />
+          <View style={{ backgroundColor: PALETTES[design.palette].wall, padding: 10, borderRadius: 8, alignSelf: 'flex-start' }}>
+            <DoorPreview design={design} width={110} name={library?.name ?? ''} />
           </View>
           <View style={{ flex: 1, gap: 10 }}>
+            <Body muted style={{ fontSize: 13 }}>Shape</Body>
             <OptionPicker options={entries(DOOR_STYLES)} value={design.door.style} onChange={(v) => change((d) => ({ ...d, door: { ...d.door, style: v } }))} />
+            <Body muted style={{ fontSize: 13 }}>Face</Body>
+            <OptionPicker options={entries(DOOR_FACES)} value={design.door.face} onChange={(v) => change((d) => ({ ...d, door: { ...d.door, face: v } }))} />
+            <Body muted style={{ fontSize: 13 }}>Wood and paint</Body>
             <OptionPicker options={woodOptions} value={design.door.wood} onChange={(v) => change((d) => ({ ...d, door: { ...d.door, wood: v, paint: null } }))} />
             <OptionPicker options={paintOptions} value={design.door.paint ?? 'natural'} swatch={(id) => (id === 'natural' ? null : id)} onChange={(v) => change((d) => ({ ...d, door: { ...d.door, paint: v === 'natural' ? null : v } }))} />
+            <Body muted style={{ fontSize: 13 }}>Metal</Body>
             <OptionPicker
               options={(Object.keys(HARDWARE) as HardwareId[]).map((id) => ({ id, label: HARDWARE[id].name }))}
               value={design.door.hardware}
               swatch={(id) => HARDWARE[id].color}
               onChange={(v) => change((d) => ({ ...d, door: { ...d.door, hardware: v } }))}
             />
+            <Body muted style={{ fontSize: 13 }}>Handle</Body>
+            <OptionPicker options={entries(DOOR_HANDLES)} value={design.door.handle} onChange={(v) => change((d) => ({ ...d, door: { ...d.door, handle: v } }))} />
+            <Body muted style={{ fontSize: 13 }}>Knocker</Body>
+            <OptionPicker options={entries(DOOR_KNOCKERS)} value={design.door.knocker} onChange={(v) => change((d) => ({ ...d, door: { ...d.door, knocker: v } }))} />
+            {design.door.knocker !== 'none' && design.door.knocker !== 'wreath' && (
+              <OptionPicker
+                options={[{ id: 'same', label: 'Same as handle' }, ...(Object.keys(HARDWARE) as HardwareId[]).map((id) => ({ id, label: HARDWARE[id].name }))]}
+                value={design.door.knockerMetal ?? 'same'}
+                swatch={(id) => (id === 'same' ? null : HARDWARE[id as HardwareId].color)}
+                onChange={(v) => change((d) => ({ ...d, door: { ...d.door, knockerMetal: v === 'same' ? null : (v as HardwareId) } }))}
+              />
+            )}
+            <Body muted style={{ fontSize: 13 }}>Name plaque</Body>
+            <OptionPicker options={entries(DOOR_PLAQUES)} value={design.door.plaque} onChange={(v) => change((d) => ({ ...d, door: { ...d.door, plaque: v } }))} />
+            {design.door.plaque !== 'none' && (
+              <>
+                <Body muted style={{ fontSize: 13 }}>Plaque colour</Body>
+                <OptionPicker
+                  options={[{ id: 'own', label: 'Its own' }, ...plaqueColors]}
+                  value={design.door.plaqueColor ?? 'own'}
+                  swatch={(id) => (id === 'own' ? null : id)}
+                  onChange={(v) => change((d) => ({ ...d, door: { ...d.door, plaqueColor: v === 'own' ? null : v } }))}
+                />
+                <Body muted style={{ fontSize: 13 }}>Lettering</Body>
+                <OptionPicker
+                  options={[{ id: 'own', label: 'Its own' }, ...PLAQUE_INKS.map((x) => ({ id: x.color, label: x.name }))]}
+                  value={design.door.plaqueInk ?? 'own'}
+                  swatch={(id) => (id === 'own' ? null : id)}
+                  onChange={(v) => change((d) => ({ ...d, door: { ...d.door, plaqueInk: v === 'own' ? null : v } }))}
+                />
+              </>
+            )}
+            {design.door.plaque !== 'none' && (
+              <Field
+                label="What the plaque says"
+                value={plaqueText}
+                onChangeText={setPlaqueText}
+                onBlur={savePlaqueText}
+                onSubmitEditing={savePlaqueText}
+                placeholder={library?.name || 'Your library’s name'}
+                maxLength={40}
+                returnKeyType="done"
+              />
+            )}
           </View>
         </View>
       </Section>
