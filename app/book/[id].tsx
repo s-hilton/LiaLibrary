@@ -2,12 +2,13 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
-import { BookForm, formFromBook, formToColumns, type BookFormValues } from '@/components/BookForm';
+import { BookForm, formFromBook, formToColumns, ReleaseDateField, type BookFormValues } from '@/components/BookForm';
 import { BookCover } from '@/components/library/BookOnPodium';
 import { Body, Button, ErrorText, Flames, Heading, Stars, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
 import { today, useLibrary } from '@/lib/library';
 import { customShelves, progressPercent, shelfLabel } from '@/lib/queries';
+import { isReleaseDate, isReleased, releaseLabel, releasePatch, useToday } from '@/lib/releases';
 import { READARK_URL } from '@/lib/spice';
 
 export default function BookScreen() {
@@ -19,6 +20,8 @@ export default function BookScreen() {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [typedRelease, setTypedRelease] = useState('');
+  const nowDate = useToday();
 
   if (!book) {
     return (
@@ -44,9 +47,12 @@ export default function BookScreen() {
   const save = () =>
     run('save', async () => {
       const cols = formToColumns(value);
-      const { status, ...rest } = cols;
+      const { status, release_date, ...rest } = cols;
       // A spice level you change is yours now, not Readark's or an estimate.
-      await lib.updateBook(book.id, rest.spice === book.spice ? rest : { ...rest, spice_source: null });
+      const patch = rest.spice === book.spice ? rest : { ...rest, spice_source: null };
+      // So is a release date; clearing it lets the lookup look again.
+      const release = release_date === book.release_date ? {} : release_date ? releasePatch(release_date, true) : { ...releasePatch(null, false), release_checked_at: null };
+      await lib.updateBook(book.id, { ...patch, ...release });
       await lib.setBookTags(book.id, value.tagIds);
       if (status !== book.status) {
         if (status === 'reading') await lib.startReading(book.id);
@@ -84,6 +90,12 @@ export default function BookScreen() {
                 {onPodium ? 'Open on the podium' : reading ? 'Currently reading (floating above the podium)' : `Shelved in ${statusName}`}
                 {book.status === 'read' && book.finished_on ? ` · finished ${book.finished_on}` : ''}
               </Body>
+              {!!book.release_date && (
+                <Body style={isReleased(book.release_date, nowDate) ? { opacity: 0.7, fontSize: 14 } : { color: palette.accent, fontWeight: '700' }}>
+                  {isReleased(book.release_date, nowDate) ? releaseLabel(book.release_date, nowDate) : `Not out yet · ${releaseLabel(book.release_date, nowDate)}`}
+                </Body>
+              )}
+              {!book.release_date && !book.release_checked_at && <Body muted style={{ fontSize: 13 }}>Looking up release date…</Body>}
               {book.rating != null && <Stars value={book.rating} />}
               <Flames value={book.spice} />
               {book.spice != null && book.spice_source === 'readark' && (
@@ -112,6 +124,24 @@ export default function BookScreen() {
             </View>
           </View>
           {tagNames.length > 0 && <Body muted style={{ marginTop: 12 }}>Tags: {tagNames.join(', ')}</Body>}
+
+          {/* The lookup found no release date: add it yourself. */}
+          {!book.release_date && !!book.release_checked_at && (
+            <Section title="Release date">
+              <Body muted style={{ fontSize: 13, marginBottom: 8 }}>
+                We couldn’t find when this book was (or will be) released. If you know, add it here. A book that isn’t out yet will glow on its shelf the day it comes out.
+              </Body>
+              <ReleaseDateField value={typedRelease} onChange={setTypedRelease} />
+              <Button
+                label="Save release date"
+                icon="calendar-check"
+                kind="secondary"
+                busy={busy === 'release'}
+                disabled={!isReleaseDate(typedRelease.trim())}
+                onPress={() => run('release', async () => { await lib.updateBook(book.id, releasePatch(typedRelease.trim(), true)); setTypedRelease(''); })}
+              />
+            </Section>
+          )}
           <ErrorText>{error}</ErrorText>
 
           <Section title="Actions">

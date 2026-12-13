@@ -9,6 +9,7 @@ import { GENRES, isTypicalTag, searchBooks, tagsOf, TROPES, type DiscoverResult 
 import { useResultSpice, type ResultSpice } from '@/lib/discoverSpice';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
+import { isReleased, releaseLabel, useToday } from '@/lib/releases';
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 const norm = (s: string) => s.trim().toLowerCase();
@@ -31,6 +32,7 @@ const TAGS_SHOWN = 18;
 export default function DiscoverScreen() {
   const { books, tags: myTags, addBook } = useLibrary();
   const p = usePalette();
+  const today = useToday();
   const [text, setText] = useState('');
   const [browse, setBrowse] = useState<string | null>(null);
   const [results, setResults] = useState<DiscoverResult[] | null>(null);
@@ -122,6 +124,8 @@ export default function DiscoverScreen() {
         cover_url: r.coverUrl,
         total_pages: r.pages,
         source_key: r.key,
+        release_date: r.released,
+        release_checked_at: r.released ? new Date().toISOString() : null,
         genre: tagsFor(r, s).find((t) => GENRES.includes(t)) ?? null,
         ...(found ? { spice: found.spice, spice_source: found.source as 'readark' | 'ai', spice_checked_at: new Date().toISOString() } : {}),
       });
@@ -238,8 +242,14 @@ export default function DiscoverScreen() {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={[styles.title, { color: p.paperInk }]} numberOfLines={2}>{r.title}</Text>
                     <Text style={{ color: p.paperInk, opacity: 0.7 }} numberOfLines={1}>
-                      {r.author || 'Unknown author'}{r.year ? ` · ${r.year}` : ''}
+                      {r.author || 'Unknown author'}{r.released && isReleased(r.released, today) ? ` · ${r.released.slice(0, 4)}` : !r.released && r.year ? ` · ${r.year}` : ''}
                     </Text>
+                    {!!r.released && !isReleased(r.released, today) && (
+                      <View style={[styles.upcoming, { backgroundColor: p.accent }]}>
+                        <Icon name="calendar-star" size={12} color="#fff" />
+                        <Text style={styles.upcomingText}>Not out yet · {releaseLabel(r.released, today)}</Text>
+                      </View>
+                    )}
                     <SpiceLine spice={s} compact />
                     {tags.length > 0 && (
                       <Text style={{ color: p.paperInk, opacity: 0.55, fontSize: 12 }} numberOfLines={1}>
@@ -287,5 +297,7 @@ const styles = StyleSheet.create({
   cover: { width: 48, height: 72, borderRadius: 3 },
   title: { fontFamily: serif, fontSize: 16, fontWeight: '600' },
   label: { fontSize: 13, fontWeight: '600', opacity: 0.75, marginBottom: 6 },
+  upcoming: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, marginVertical: 1 },
+  upcomingText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   browsing: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
 });

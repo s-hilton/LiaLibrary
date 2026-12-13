@@ -6,7 +6,7 @@ import { supabase } from './supabase';
 /** How many Goodreads IDs to ask about in one request (the function takes up to 500). */
 const CHUNK = 400;
 
-type HardcoverBook = { title: string; authors: string[]; cover: string | null };
+type HardcoverBook = { title: string; authors: string[]; cover: string | null; release_date: string | null; release_year: number | null };
 
 async function call<T>(body: Record<string, unknown>): Promise<T | null> {
   try {
@@ -44,4 +44,20 @@ export async function hardcoverSearchCover(
   if (!res) return 'failed';
   const hit = (res.books ?? []).find((b) => b.cover && /^https:\/\//.test(b.cover) && isSame(b));
   return hit?.cover ? { url: hit.cover } : 'none';
+}
+
+/**
+ * Searches Hardcover for a book and returns its release date ('2027-03-04', or the year alone when
+ * that's all Hardcover knows) from the first result `isSame` accepts; 'none' if there's no such book or
+ * no date, or 'failed' if Hardcover couldn't be asked.
+ */
+export async function hardcoverSearchRelease(
+  query: string,
+  isSame: (found: { title: string; authors: string[] }) => boolean
+): Promise<{ date: string } | 'none' | 'failed'> {
+  const res = await call<{ books?: HardcoverBook[] }>({ action: 'search', q: query, limit: 10 });
+  if (!res) return 'failed';
+  const hit = (res.books ?? []).find((b) => (b.release_date || b.release_year) && isSame(b));
+  const date = hit ? (hit.release_date ?? (hit.release_year ? String(hit.release_year) : null)) : null;
+  return date ? { date } : 'none';
 }

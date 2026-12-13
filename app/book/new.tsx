@@ -10,6 +10,7 @@ import { shade } from '@/lib/design';
 import { findBooks, type FoundBook } from '@/lib/discover';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
+import { isReleased, releaseLabel, releasePatch } from '@/lib/releases';
 
 const norm = (s: string) => s.trim().toLowerCase();
 const SEARCH_DELAY_MS = 450;
@@ -52,7 +53,7 @@ export default function NewBookScreen() {
 
   const pick = (r: FoundBook) => {
     setPicked(r);
-    setValue({ ...formFromBook(), title: r.title, author: r.author, genre: r.genre, total_pages: r.pages ? String(r.pages) : '' });
+    setValue({ ...formFromBook(), title: r.title, author: r.author, genre: r.genre, total_pages: r.pages ? String(r.pages) : '', release_date: r.released ?? '' });
     setError(null);
   };
   const byHand = () => {
@@ -67,8 +68,17 @@ export default function NewBookScreen() {
     try {
       const cols = formToColumns(value);
       const found = picked && picked !== 'manual' ? picked : null;
+      // A date you typed (or changed) is yours; one the catalogue gave may be refined by the lookup later.
+      const typed = !!cols.release_date && cols.release_date !== (found?.released ?? null);
       const book = await addBook(
-        { ...cols, status: cols.status === 'reading' ? 'tbr' : cols.status, cover_url: found?.coverUrl ?? null, source_key: found?.key ?? null },
+        {
+          ...cols,
+          ...releasePatch(cols.release_date, typed),
+          release_checked_at: cols.release_date ? new Date().toISOString() : null,
+          status: cols.status === 'reading' ? 'tbr' : cols.status,
+          cover_url: found?.coverUrl ?? null,
+          source_key: found?.key ?? null,
+        },
         value.tagIds
       );
       if (cols.status === 'reading') await startReading(book.id);
@@ -95,6 +105,9 @@ export default function NewBookScreen() {
               <Text style={{ color: p.paperInk, opacity: 0.7 }} numberOfLines={2}>
                 {found.author || 'Unknown author'}{found.year ? ` · ${found.year}` : ''}
               </Text>
+              {!!found.released && !isReleased(found.released) && (
+                <Text style={{ color: p.accent, fontWeight: '700', fontSize: 13 }}>Not out yet · {releaseLabel(found.released)}</Text>
+              )}
             </View>
           </View>
         )}
@@ -141,6 +154,9 @@ export default function NewBookScreen() {
                   <Text style={{ color: p.paperInk, opacity: 0.7 }} numberOfLines={1}>
                     {r.author || 'Unknown author'}{r.year ? ` · ${r.year}` : ''}
                   </Text>
+                  {!!r.released && !isReleased(r.released) && (
+                    <Text style={{ color: p.accent, fontWeight: '700', fontSize: 12 }}>Not out yet · {releaseLabel(r.released)}</Text>
+                  )}
                   {!!r.pages && <Text style={{ color: p.paperInk, opacity: 0.5, fontSize: 12 }}>{r.pages} pages</Text>}
                 </View>
                 {mine ? (

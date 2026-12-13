@@ -37,6 +37,16 @@ export type Book = {
   /** When a cover was last looked for and none found. */
   cover_checked_at: string | null;
   source_key: string | null;
+  /** When it was or will be released: '2027', '2027-03' or '2027-03-04' (lib/releases.ts). */
+  release_date: string | null;
+  /** You typed the release date yourself, so the background lookup leaves it alone. */
+  release_manual: boolean;
+  /** When the release date was last looked up (also when none was found). */
+  release_checked_at: string | null;
+  /** When the app first saw a book you were waiting for come out. */
+  release_noticed_at: string | null;
+  /** You popped its "out now" bubble in the podium room. */
+  release_popped: boolean;
   created_at: string;
   tagIds: string[];
 };

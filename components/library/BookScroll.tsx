@@ -1,5 +1,5 @@
 // A rolled-up paper scroll in the corner of a bookcase screen. Tapping it unrolls a list of
-// every book on that bookcase: cover, title, author and spice level.
+// every book on that bookcase: cover, title, author, spice level and release date.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Animated, Easing, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,6 +8,7 @@ import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 
 import { Flames, Icon } from '@/components/ui';
 import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
 import { serif } from '@/lib/fonts';
+import { isReleased, justReleased, releaseLabel, useToday } from '@/lib/releases';
 import type { Book } from '@/lib/types';
 
 import { BookCover } from './BookOnPodium';
@@ -25,6 +26,7 @@ const LIFT = DAGGER_RISE + 8; // the open scroll sits above the dagger standing 
 /** The scroll, closed in the corner or unrolled into a list. Fills its parent, which must be the screen's root view. */
 export function BookScroll({ books, title, design, width, height }: { books: Book[]; title: string; design: Design; width: number; height: number }) {
   const [open, setOpen] = useState(false);
+  const today = useToday();
   const [stretch] = useState(() => new Animated.Value(0));
   const [unroll] = useState(() => new Animated.Value(0));
   const palette = PALETTES[design.palette];
@@ -117,6 +119,15 @@ export function BookScroll({ books, title, design, width, height }: { books: Boo
                   <View style={styles.spice}>
                     {item.spice ? <Flames value={item.spice} size={13} /> : <Text style={styles.noSpice}>{item.spice === 0 ? 'No spice' : 'Spice not rated yet'}</Text>}
                   </View>
+                  {!!item.release_date && (
+                    justReleased(item, today) ? (
+                      <Text style={[styles.release, styles.upcoming]} numberOfLines={1}>Out now! · {releaseLabel(item.release_date, today)}</Text>
+                    ) : isReleased(item.release_date, today) ? (
+                      <Text style={styles.release} numberOfLines={1}>{releaseLabel(item.release_date, today)}</Text>
+                    ) : (
+                      <Text style={[styles.release, styles.upcoming]} numberOfLines={1}>Not out yet · {releaseLabel(item.release_date, today)}</Text>
+                    )
+                  )}
                 </View>
               </Pressable>
             )}
@@ -225,6 +236,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: serif, fontSize: 16, fontWeight: '700', color: INK },
   author: { fontSize: 13, color: INK, opacity: 0.75, marginTop: 1 },
   spice: { marginTop: 3, flexDirection: 'row' },
+  release: { fontSize: 11, color: INK, opacity: 0.7, marginTop: 2 },
+  upcoming: { opacity: 1, fontWeight: '700', color: '#8a1f3c' },
   noSpice: { fontSize: 11, color: INK, opacity: 0.5, fontStyle: 'italic' },
   divider: { height: 1, borderBottomWidth: 1, borderColor: INK, borderStyle: 'dashed', opacity: 0.2 },
   empty: { color: INK, opacity: 0.7, textAlign: 'center', marginTop: 20, fontStyle: 'italic' },

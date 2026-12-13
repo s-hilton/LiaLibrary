@@ -8,6 +8,7 @@ import { shade } from '@/lib/design';
 import { bookDetails, tagsOf, type BookDetails, type DiscoverResult } from '@/lib/discover';
 import type { ResultSpice } from '@/lib/discoverSpice';
 import { serif } from '@/lib/fonts';
+import { isReleased, releaseLabel } from '@/lib/releases';
 import { READARK_URL, readarkDetails, type ReadarkDetails } from '@/lib/spice';
 
 type Props = {
@@ -99,8 +100,13 @@ export function BookDetailsSheet({ result, spice, tags, selectedTags, canFilter,
                 <Text style={[styles.title, { color: p.paperInk }]}>{result.title}</Text>
                 <Text style={{ color: p.paperInk, opacity: 0.75, fontSize: 15 }}>{result.author || 'Unknown author'}</Text>
                 <Text style={{ color: p.paperInk, opacity: 0.6, fontSize: 13 }}>
-                  {[result.year, result.pages ? `${result.pages} pages` : null, readark?.series].filter(Boolean).join(' · ')}
+                  {[result.released ? null : result.year, result.pages ? `${result.pages} pages` : null, readark?.series].filter(Boolean).join(' · ')}
                 </Text>
+                {!!result.released && (
+                  <Text style={{ color: isReleased(result.released) ? p.paperInk : p.accent, opacity: isReleased(result.released) ? 0.6 : 1, fontSize: 13, fontWeight: isReleased(result.released) ? '400' : '700' }}>
+                    {isReleased(result.released) ? releaseLabel(result.released) : `Not out yet · ${releaseLabel(result.released)}`}
+                  </Text>
+                )}
                 <SpiceLine spice={spice} />
               </View>
             </View>

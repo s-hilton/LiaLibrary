@@ -1,6 +1,7 @@
 // Discover and book search, backed by two catalogues side by side: Open Library
 // (https://openlibrary.org/developers/api) and Google Books, which has far more indie and ebook-only titles.
-import { hardcoverSearchCover } from './hardcover';
+import { hardcoverSearchCover, hardcoverSearchRelease } from './hardcover';
+import { isExactDay, normalizeReleaseDate } from './releases';
 
 export const GENRES = [
   'Romance', 'Fantasy', 'Romantasy', 'Contemporary', 'Historical fiction', 'Paranormal',
@@ -17,6 +18,8 @@ export type DiscoverResult = {
   title: string;
   author: string;
   year: number | null;
+  /** When it was or will be released, as precisely as the catalogue knows: '2027', '2027-03' or '2027-03-04'. */
+  released: string | null;
   pages: number | null;
   coverUrl: string | null;
   /** The catalogue's subjects or categories, as it lists them. */
@@ -46,6 +49,7 @@ async function openLibraryBooks(q: string, limit: number, signal?: AbortSignal):
     title: d.title,
     author: d.author_name?.join(', ') ?? '',
     year: d.first_publish_year ?? null,
+    released: d.first_publish_year ? String(d.first_publish_year) : null,
     pages: d.number_of_pages_median ?? null,
     coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null,
     genre: genreFromSubjects(d.subject ?? []),
@@ -88,6 +92,7 @@ async function googleBooks(q: string, limit: number, signal?: AbortSignal): Prom
         title: v.title!,
         author: v.authors?.join(', ') ?? '',
         year: year > 0 ? year : null,
+        released: normalizeReleaseDate(v.publishedDate),
         pages: v.pageCount && v.pageCount > 0 ? v.pageCount : null,
         coverUrl: googleCoverUrl(v.imageLinks),
         // "Fiction / Romance / Paranormal" reads as three subjects.
@@ -129,6 +134,7 @@ async function searchBoth(fromOpenLibrary: Promise<FoundBook[]>, fromGoogle: Pro
             genre: o.genre ?? r.genre,
             pages: o.pages ?? r.pages,
             year: o.year ?? r.year,
+            released: betterReleaseDate(o.released, r.released),
             description: o.description ?? r.description,
             subjects: [...o.subjects, ...r.subjects],
           };
@@ -140,6 +146,18 @@ async function searchBoth(fromOpenLibrary: Promise<FoundBook[]>, fromGoogle: Pro
     }
   }
   return out.slice(0, limit);
+}
+
+/**
+ * Of two catalogues' release dates for one book: the earlier year (a later one is usually a reprint),
+ * and in the same year the more exact date.
+ */
+export function betterReleaseDate(a: string | null, b: string | null) {
+  if (!a || !b) return a ?? b;
+  const ya = a.slice(0, 4);
+  const yb = b.slice(0, 4);
+  if (ya !== yb) return ya < yb ? a : b;
+  return b.length > a.length ? b : a;
 }
 
 /** Every selected genre, trope and tag must match; free text narrows further. */
@@ -495,3 +513,58 @@ export function tagsOf(subjects: string[]): string[] {
 
 /** Whether a tag is one of the app's own genres or tropes (shown first when filtering). */
 export const isTypicalTag = (t: string) => GENRES.includes(t) || TROPES.includes(t);
+
+/** A release date found; none in any catalogue; or no catalogue could be asked (offline, or all busy). */
+export type ReleaseLookup = { date: string } | 'none' | 'failed';
+
+/** Google Books' release date for a book: the earliest of its matching editions'. */
+async function googleBooksRelease(title: string, author: string): Promise<ReleaseLookup | 'busy'> {
+  if (Date.now() < googleBusyUntil) return 'busy';
+  const q = `intitle:"${shortTitle(title).replace(/"/g, '')}"` + (author ? ` inauthor:"${author.replace(/"/g, '')}"` : '');
+  const params = new URLSearchParams({ q, maxResults: '10', printType: 'books', fields: 'items(volumeInfo(title,authors,publishedDate))' });
+  if (GOOGLE_KEY) params.set('key', GOOGLE_KEY);
+  type Item = { volumeInfo?: { title?: string; authors?: string[]; publishedDate?: string } };
+  const json = await getJson<{ items?: Item[] }>(`https://www.googleapis.com/books/v1/volumes?${params}`);
+  if (json === 'busy') {
+    googleBusyUntil = Date.now() + GOOGLE_REST_MS;
+    return 'busy';
+  }
+  if (json === 'failed') return 'failed';
+  const dates = (json.items ?? []).filter((i) => i.volumeInfo && sameBook(i.volumeInfo, title, author)).map((i) => normalizeReleaseDate(i.volumeInfo?.publishedDate));
+  const date = dates.reduce<string | null>((best, d) => betterReleaseDate(best, d), null);
+  return date ? { date } : 'none';
+}
+
+/** Open Library's year of first publication for a book. */
+async function openLibraryRelease(title: string, author: string): Promise<ReleaseLookup | 'busy'> {
+  if (Date.now() < openLibraryBusyUntil) return 'busy';
+  const short = shortTitle(title);
+  const q = new URLSearchParams({ ...(author ? { title: short, author } : { title: short }), limit: '10', fields: 'title,author_name,first_publish_year' });
+  const json = await getJson<{ docs?: { title?: string; author_name?: string[]; first_publish_year?: number }[] }>(`https://openlibrary.org/search.json?${q}`);
+  if (json === 'busy') {
+    openLibraryBusyUntil = Date.now() + OPEN_LIBRARY_REST_MS;
+    return 'busy';
+  }
+  if (json === 'failed') return 'failed';
+  const doc = json.docs?.find((d) => d.first_publish_year && sameBook({ title: d.title, authors: d.author_name }, title, author));
+  return doc?.first_publish_year ? { date: String(doc.first_publish_year) } : 'none';
+}
+
+/**
+ * When a book was or will be released. Hardcover first: it knows upcoming books best, to the day.
+ * Then Google Books (exact dates, but often a later edition's) and Open Library (the year of first
+ * publication), the earlier year of the two winning.
+ */
+export async function lookUpReleaseDate(title: string, author?: string | null): Promise<ReleaseLookup> {
+  const t = forSearch(title);
+  const a = forSearch(author ?? '');
+  if (!t) return 'none';
+  const hc = await hardcoverSearchRelease(a ? `${shortTitle(t)} ${a}` : shortTitle(t), (b) => sameBook({ title: b.title, authors: b.authors }, t, a));
+  const hcDate = typeof hc === 'object' ? normalizeReleaseDate(hc.date) : null;
+  if (isExactDay(hcDate)) return { date: hcDate };
+  const [gb, ol] = await Promise.all([googleBooksRelease(t, a), openLibraryRelease(t, a)]);
+  const found = [hcDate, typeof gb === 'object' ? gb.date : null, typeof ol === 'object' ? ol.date : null].reduce<string | null>((best, d) => betterReleaseDate(best, d), null);
+  if (found) return { date: found };
+  // Only when no catalogue answered at all is it worth asking again soon.
+  return [hc, gb, ol].some((x) => x === 'none') ? 'none' : 'failed';
+}

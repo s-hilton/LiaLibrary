@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type N
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { bookcaseLook, PALETTES, shade, type BookcaseStyleId, type Design, type Knickknack } from '@/lib/design';
+import { justReleased, useToday } from '@/lib/releases';
 import type { Book, ShelfKey } from '@/lib/types';
 
 import { KnickknackArt, KNICKKNACK_HEIGHT, KNICKKNACK_WIDTH } from './Knickknack';
@@ -369,6 +370,7 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
   const scroller = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
   const pitch = rowHeight + BOARD;
+  const today = useToday();
 
   useEffect(() => {
     if (revealShelf == null || rowCount === undefined) return;
@@ -386,6 +388,7 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
         <Cover
           key={it.book.id}
           book={it.book}
+          glowing={justReleased(it.book, today)}
           palette={palette}
           spineStyle={design.spines.style}
           shelfHeight={rowHeight}
