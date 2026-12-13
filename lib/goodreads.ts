@@ -23,6 +23,8 @@ export type GoodreadsImport = {
   books: ImportBook[];
   /** Books already in your library (or listed twice in the file), left out. */
   duplicates: number;
+  /** Books already in your library with no finish date, and the date Goodreads has for them. */
+  dates: { id: string; finished_on: string }[];
 };
 
 /** Splits CSV text into rows of cells. Handles quoted cells with commas, quotes ("") and line breaks. */
@@ -66,14 +68,47 @@ export const bookKey = (title: string, author: string) => duplicateKey({ title, 
 /** Goodreads adds the series to the title: "A Court of Thorns and Roses (A Court of Thorns and Roses, #1)". */
 export const withoutSeries = (title: string) => title.replace(/\s*\([^()]*#\s*\d[^()]*\)\s*$/, '').trim() || title.trim();
 
-/** "2023/05/14" → "2023-05-14"; anything else that isn't a real date → null. */
-export function goodreadsDate(s: string): string | null {
-  const m = s.trim().match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
-  if (!m) return null;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const monthNumber = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
+
+function isoDate(y: number, mo: number, d: number): string | null {
+  if (y < 100) y += y < 70 ? 2000 : 1900;
   const date = new Date(Date.UTC(y, mo - 1, d));
-  if (date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
-  return `${m[1]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  if (!mo || date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/**
+ * A Goodreads date as YYYY-MM-DD, or null when it isn't a real date. Goodreads writes "2023/05/14", but a file
+ * opened and saved again in Excel, Numbers or Google Sheets can hold "5/14/2023", "14/05/2023", "2023-05-14 00:00:00"
+ * or "May 14, 2023". `dayFirst` reads "05/06/2023" as 5 June rather than May 6.
+ */
+export function goodreadsDate(s: string, dayFirst = false): string | null {
+  const t = s.trim();
+  let m = t.match(/^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})(?:[ T].*)?$/);
+  if (m) return isoDate(Number(m[1]), Number(m[2]), Number(m[3]));
+  m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})(?:[ T].*)?$/);
+  if (m) {
+    const [a, b, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    return dayFirst || a > 12 ? isoDate(y, b, a) : isoDate(y, a, b);
+  }
+  m = t.match(/^([a-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})$/i); // May 14, 2023
+  if (m) return isoDate(Number(m[3]), monthNumber(m[1]), Number(m[2]));
+  m = t.match(/^(\d{1,2})[\s-]+([a-z]{3,})\.?[\s-]+(\d{2}|\d{4})$/i); // 14 May 2023, 14-May-23
+  if (m) return isoDate(Number(m[3]), monthNumber(m[2]), Number(m[1]));
+  return null;
+}
+
+/** True when the file's slash dates are written day first: some "first number" is over 12 and none of the second is. */
+function datesAreDayFirst(values: string[]): boolean {
+  let dayFirst = false;
+  for (const v of values) {
+    const m = v.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-]\d{2,4}/);
+    if (!m) continue;
+    if (Number(m[2]) > 12) return false;
+    if (Number(m[1]) > 12) dayFirst = true;
+  }
+  return dayFirst;
 }
 
 const DEFAULT_SHELVES = new Set(['read', 'to-read', 'currently-reading']);
@@ -108,8 +143,10 @@ function shelfStatus(exclusive: string): ImportBook['status'] {
 /**
  * Reads a Goodreads library export. Throws when the file isn't one.
  * `existing` holds bookKey()s and source keys already in the library, so a second import adds only new books.
+ * `undated` maps the keys of books already in the library that are read but have no finish date to their ids,
+ * so importing the file again fills those dates in.
  */
-export function readGoodreadsExport(text: string, existing: Set<string>): GoodreadsImport {
+export function readGoodreadsExport(text: string, existing: Set<string>, undated: Map<string, string> = new Map()): GoodreadsImport {
   const [header, ...rows] = parseCsv(text);
   const col = (name: string) => header?.findIndex((h) => norm(h) === norm(name)) ?? -1;
   const at = {
@@ -127,8 +164,11 @@ export function readGoodreadsExport(text: string, existing: Set<string>): Goodre
     throw new Error('This doesn’t look like a Goodreads export. Choose the .csv file from Goodreads’ “Export Library”.');
   }
 
+  const dayFirst = at.read >= 0 && datesAreDayFirst(rows.map((r) => r[at.read] ?? ''));
   const seen = new Set(existing);
   const books: ImportBook[] = [];
+  const dates: GoodreadsImport['dates'] = [];
+  const dated = new Set<string>();
   let duplicates = 0;
   for (const r of rows) {
     const get = (i: number) => (i >= 0 ? (r[i] ?? '').trim() : '');
@@ -136,8 +176,14 @@ export function readGoodreadsExport(text: string, existing: Set<string>): Goodre
     if (!title) continue;
     const author = get(at.author).slice(0, 200);
     const sourceKey = get(at.id) ? `goodreads:${get(at.id)}` : `goodreads:${bookKey(title, author)}`;
+    const readOn = goodreadsDate(get(at.read), dayFirst);
     if (seen.has(sourceKey) || seen.has(bookKey(title, author))) {
       duplicates++;
+      const id = undated.get(sourceKey) ?? undated.get(bookKey(title, author));
+      if (id && readOn && !dated.has(id)) {
+        dated.add(id);
+        dates.push({ id, finished_on: readOn });
+      }
       continue;
     }
     seen.add(sourceKey);
@@ -168,7 +214,7 @@ export function readGoodreadsExport(text: string, existing: Set<string>): Goodre
       author,
       status,
       rating: stars >= 1 && stars <= 5 ? Math.round(stars) : null, // Goodreads uses 0 for "not rated"
-      finished_on: status === 'read' ? goodreadsDate(get(at.read)) : null,
+      finished_on: status === 'read' ? readOn : null,
       total_pages: pages > 0 ? pages : null,
       owned: Number(get(at.owned)) > 0,
       genre,
@@ -176,5 +222,5 @@ export function readGoodreadsExport(text: string, existing: Set<string>): Goodre
       shelves,
     });
   }
-  return { books, duplicates };
+  return { books, duplicates, dates };
 }
