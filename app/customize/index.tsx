@@ -189,8 +189,8 @@ export default function CustomizeScreen() {
       </Section>
 
       <Section title="Import books">
-        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Bring your books over from a Goodreads library export.</Body>
-        <Button label="Import from Goodreads" icon="import" kind="secondary" onPress={() => router.push('/import')} style={{ alignSelf: 'flex-start' }} />
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Bring your books over from Goodreads, StoryGraph or any reading tracker that exports a .csv file.</Body>
+        <Button label="Import books" icon="import" kind="secondary" onPress={() => router.push('/import')} style={{ alignSelf: 'flex-start' }} />
       </Section>
 
       <Section title="Account">

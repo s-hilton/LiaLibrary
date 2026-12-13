@@ -156,7 +156,7 @@ export default function NewBookScreen() {
 
       <Section title="Can’t find it?">
         <Button label="Add it by hand" icon="pencil-outline" kind="secondary" onPress={byHand} />
-        <Button label="Import from Goodreads" icon="import" kind="ghost" onPress={() => router.push('/import')} style={{ marginTop: 6 }} />
+        <Button label="Import books" icon="import" kind="ghost" onPress={() => router.push('/import')} style={{ marginTop: 6 }} />
       </Section>
     </Page>
   );
