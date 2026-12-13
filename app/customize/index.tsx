@@ -9,7 +9,7 @@ import { DoorPreview } from '@/components/library/Door';
 import { PodiumArt } from '@/components/library/Podium';
 import { RoomPreview } from '@/components/library/RoomPicture';
 import { CurtainPicker, RugPicker } from '@/components/library/RoomPickers';
-import { Spine } from '@/components/library/Spine';
+import { Cover } from '@/components/library/Cover';
 import { Body, Button, entries, ErrorText, Field, Heading, Icon, OptionPicker, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
 import { WEATHER, DAGGER_STYLES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
@@ -176,10 +176,11 @@ export default function CustomizeScreen() {
         </View>
       </Section>
 
-      <Section title="Book spines">
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 10, backgroundColor: shade(PALETTES[design.palette].wall, -0.2), padding: 8, borderRadius: 8 }}>
-          {SAMPLE_BOOKS.slice(0, 8).map((b) => (
-            <Spine key={b.id} book={b} palette={PALETTES[design.palette]} spineStyle={design.spines.style} shelfHeight={90} />
+      <Section title="Book covers">
+        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Books stand face-out on your shelves. Books without a cover picture get a drawn cover in this finish.</Body>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', gap: 4, marginBottom: 10, backgroundColor: shade(PALETTES[design.palette].wall, -0.2), padding: 8, borderRadius: 8 }}>
+          {SAMPLE_BOOKS.slice(0, 5).map((b) => (
+            <Cover key={b.id} book={b} palette={PALETTES[design.palette]} spineStyle={design.spines.style} shelfHeight={90} />
           ))}
         </View>
         <OptionPicker options={entries(SPINE_STYLES)} value={design.spines.style} onChange={(v) => change((d) => ({ ...d, spines: { style: v } }))} />

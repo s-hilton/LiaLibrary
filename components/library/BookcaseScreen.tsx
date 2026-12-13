@@ -1,4 +1,4 @@
-import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -13,7 +13,7 @@ import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } 
 
 import { Atmosphere } from './Atmosphere';
 import { Backdrop } from './Backdrop';
-import { Bookcase, bookcaseFills, fitBookcase, geometry } from './Bookcase';
+import { Bookcase, bookcaseShelves, fitBookcase, geometry, shelfIndexOf, shelfPosition } from './Bookcase';
 import { BookScroll } from './BookScroll';
 import { Depth } from './Depth';
 import { FilmGrain } from './materials';
@@ -36,22 +36,7 @@ const SHELVES = 5;
 const MAX_WIDTH = 1100; // how wide a bookcase grows on a big screen
 const MIN_ROW = 70; // the shortest a shelf gets before a tall bookcase stands further forward instead
 const SINK = 34; // how far in front of the wall the bookcase stands: floor showing beside its feet
-const GUTTER = 26; // room beside the bookcase for the arrows
-
-function Arrow({ dir, disabled, onPress, bg, color }: { dir: -1 | 1; disabled: boolean; onPress: () => void; bg: string; color: string }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={dir < 0 ? 'Previous shelves' : 'Next shelves'}
-      accessibilityState={{ disabled }}
-      hitSlop={8}
-      style={[styles.arrow, { backgroundColor: bg, opacity: disabled ? 0.35 : 1 }, dir < 0 ? { left: 0 } : { right: 0 }]}>
-      <Icon name={dir < 0 ? 'chevron-left' : 'chevron-right'} size={26} color={color} />
-    </Pressable>
-  );
-}
+const GUTTER = 6; // a little wall showing beside the bookcase
 
 export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const { books, design, library, updateDesign } = useLibrary();
@@ -76,9 +61,8 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const label = shelfLabel(shelf, library);
   const shelfBack = bookcaseLook(design, shelf).back;
 
-  // Each bookcase keeps a fixed number of shelves (as many as fit on screen). Books that don't
-  // fit go onto the next fill: fresh empty shelves that slide in while the frame stays put.
-  // Five shelves, sized so the bookcase reaches from under its plaque down to the floor. The floor
+  // The frame shows five shelves, sized so the bookcase reaches from under its plaque down to the
+  // floor; the shelves inside scroll up and down past them, as many as the books need. The floor
   // meets the wall at the same height on screen as in the podium room, so turning from one to the
   // other the floor runs on level; the bookcase stands a little in front of that line.
   const wallLine = screenH ? floorOnScreen(screenH) - area.y : 0; // in the scroll content, before scrolling
@@ -90,41 +74,30 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const fit = width && caseTop && room > 0 ? fitBookcase(shelf, design, width, room, SHELVES, MIN_ROW) : { rows: SHELVES, rowHeight: ROW_HEIGHT };
   const shelfCount = fit.rows;
   const rowHeight = fit.rowHeight;
-  const fills = width ? bookcaseFills(shelf, onShelf, design, width, rowHeight, shelfCount) : [[]];
-  const last = fills.length - 1;
-  const [picked, setPicked] = useState<number | null>(null); // null until the bookcase is measured: show the newest fill
-  const fill = Math.min(picked ?? last, last);
-  // When the bookcase fills up and a new set of shelves starts, slide to it. Books are usually
-  // added on another screen, so wait until this one is showing again to make the slide visible.
-  const focused = useIsFocused();
-  const [seenFills, setSeenFills] = useState(0);
-  const [newFill, setNewFill] = useState(false);
-  if (width && fills.length !== seenFills) {
-    if (seenFills && fills.length > seenFills) setNewFill(true);
-    if (picked === null) setPicked(seenFills ? Math.min(seenFills - 1, last) : last);
-    setSeenFills(fills.length);
-  }
-  if (newFill && focused) {
-    setNewFill(false);
-    setPicked(last);
-  }
-  const rows = fills[fill] ?? [];
+  const shelves = width ? bookcaseShelves(shelf, onShelf, design, width, rowHeight, shelfCount) : [];
+  const [topShelf, setTopShelf] = useState(0); // the shelf at the top of the frame, as the shelves scroll
   const chosen = design.knickknacks.find((k) => k.id === selected) ?? null;
 
   const save = (change: (all: Knickknack[]) => Knickknack[]) =>
     updateDesign((d) => ({ ...d, knickknacks: change(d.knickknacks) }));
 
+  /** A decoration's stored position for shelf `index`, counting down from the top. */
+  const at = (index: number) => shelfPosition(index, shelfCount);
+
   const add = (kind: KnickknackKind) => {
-    const k: Knickknack = { id: newId(), kind, shelf, fill, row: 0, slot: rows[0]?.length ?? 0 };
+    // On the shelf at the top of the frame, so it appears where you're looking.
+    const index = Math.min(topShelf, Math.max(0, shelves.length - 1));
+    const k: Knickknack = { id: newId(), kind, shelf, ...at(index), slot: shelves[index]?.length ?? 0 };
     save((all) => [...all, k]);
     setSelected(k.id);
   };
 
   const move = (dx: number, dy: number) => {
     if (!chosen) return;
-    const rowItems = rows[chosen.row] ?? [];
+    const index = shelfIndexOf(chosen, shelfCount);
+    const rowItems = shelves[index] ?? [];
     const current = Math.max(0, rowItems.findIndex((it) => it.type === 'knick' && it.k.id === chosen.id));
-    // Pin every decoration on this row to where it is drawn now, so positions stay unambiguous.
+    // Pin every decoration on this shelf to where it is drawn now, so positions stay unambiguous.
     const drawnAt = new Map<string, number>();
     rowItems.forEach((it, i) => it.type === 'knick' && drawnAt.set(it.k.id, i));
     const pin = (k: Knickknack) => (drawnAt.has(k.id) ? { ...k, slot: drawnAt.get(k.id)! } : k);
@@ -141,9 +114,9 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
         })
       );
     } else {
-      const row = Math.max(0, Math.min(rows.length - 1, chosen.row + dy));
-      if (row === chosen.row) return;
-      save((all) => all.map((k) => (k.id === chosen.id ? { ...k, row, slot: current } : pin(k))));
+      const to = Math.max(0, Math.min(shelves.length - 1, index + dy));
+      if (to === index) return;
+      save((all) => all.map((k) => (k.id === chosen.id ? { ...k, ...at(to), slot: current } : pin(k))));
     }
   };
 
@@ -217,7 +190,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
             <Text style={[styles.plaqueText, { color: palette.ink }]}>{label}</Text>
             <Text style={[styles.plaqueCount, { color: palette.ink }]}>
               {onShelf.length} {onShelf.length === 1 ? 'book' : 'books'}
-              {fills.length > 1 ? `  ·  shelves ${fill + 1} of ${fills.length}` : ''}
+              {shelves.length > shelfCount ? `  ·  scroll the shelves for more` : ''}
             </Text>
           </View>
           <Pressable
@@ -245,18 +218,13 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
             design={design}
             rowHeight={rowHeight}
             rows={shelfCount}
-            fill={fill}
+            onTopShelfChange={setTopShelf}
+            revealShelf={chosen ? shelfIndexOf(chosen, shelfCount) : null}
             onBookPress={decorating ? undefined : (b) => router.push({ pathname: '/book/[id]', params: { id: b.id } })}
             selectedKnickknack={selected}
             onKnickknackPress={decorating ? (k) => setSelected(k.id === selected ? null : k.id) : undefined}
           />
           </View>
-          {fills.length > 1 && (
-            <>
-              <Arrow dir={-1} disabled={fill === 0} onPress={() => { setPicked(fill - 1); setSelected(null); }} bg={shade(palette.wallTrim, -0.2)} color={palette.ink} />
-              <Arrow dir={1} disabled={fill === last} onPress={() => { setPicked(fill + 1); setSelected(null); }} bg={shade(palette.wallTrim, -0.2)} color={palette.ink} />
-            </>
-          )}
         </View>
         </View>
 
@@ -326,7 +294,6 @@ const styles = StyleSheet.create({
   caseSlot: { width: '100%', alignItems: 'center', justifyContent: 'flex-end' },
   caseRow: { width: '100%', maxWidth: MAX_WIDTH + GUTTER * 2, paddingHorizontal: GUTTER, justifyContent: 'center' },
   case: { width: '100%' },
-  arrow: { position: 'absolute', width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#d8aa36' },
   empty: { marginTop: 18, textAlign: 'center', opacity: 0.8, maxWidth: 420 },
   tray: { borderTopWidth: 2, padding: 10 },
   ctlRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' },

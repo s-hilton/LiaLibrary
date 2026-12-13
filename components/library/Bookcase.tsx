@@ -1,5 +1,5 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { bookcaseLook, PALETTES, shade, type BookcaseStyleId, type Design, type Knickknack } from '@/lib/design';
@@ -7,7 +7,7 @@ import type { Book, ShelfKey } from '@/lib/types';
 
 import { KnickknackArt, KNICKKNACK_HEIGHT, KNICKKNACK_WIDTH } from './Knickknack';
 import { lightDefs, Texture, woodDefs } from './materials';
-import { Spine, spineMetrics } from './Spine';
+import { Cover, coverMetrics } from './Cover';
 
 const BOARD = 10;
 const PAD = 6;
@@ -192,27 +192,35 @@ function measure(design: Design, rowH: number): Measure {
   return {
     scale,
     kWidth: (k) => KNICKKNACK_WIDTH[k.kind] * scale + 6,
-    bWidth: (b) => spineMetrics(b, palette, rowH).width + 2,
+    bWidth: (b) => coverMetrics(b, palette, rowH).width + 4,
   };
 }
 
 const fillOf = (k: Knickknack) => k.fill ?? 0;
 
-/** Put books (from `start`) on the shelves of one fill, around that fill's decorations. */
+/** Put books (from `start`) on one shelf `w` wide, around its decorations. */
+function fillRow(w: number, books: Book[], start: number, here: Knickknack[], m: Measure) {
+  const sorted = [...here].sort((a, b) => a.slot - b.slot);
+  let free = w - PAD * 2 - sorted.reduce((sum, k) => sum + m.kWidth(k), 0);
+  const items: Item[] = [];
+  let bi = start;
+  while (bi < books.length && m.bWidth(books[bi]) <= free) {
+    free -= m.bWidth(books[bi]);
+    items.push({ type: 'book', book: books[bi], width: m.bWidth(books[bi]) });
+    bi++;
+  }
+  for (const k of sorted) items.splice(Math.min(k.slot, items.length), 0, { type: 'knick', k, width: m.kWidth(k) });
+  return { items, next: bi };
+}
+
+/** Put books (from `start`) on the shelves of a bookcase, around their decorations. */
 function fillShelves(geo: Geometry, books: Book[], start: number, knicks: Knickknack[], m: Measure) {
   const rows: Item[][] = [];
   let bi = start;
   geo.rows.forEach((box, r) => {
-    const here = knicks.filter((k) => k.row === r).sort((a, b) => a.slot - b.slot);
-    let free = box.w - PAD * 2 - here.reduce((s, k) => s + m.kWidth(k), 0);
-    const items: Item[] = [];
-    while (bi < books.length && m.bWidth(books[bi]) <= free) {
-      free -= m.bWidth(books[bi]);
-      items.push({ type: 'book', book: books[bi], width: m.bWidth(books[bi]) });
-      bi++;
-    }
-    for (const k of here) items.splice(Math.min(k.slot, items.length), 0, { type: 'knick', k, width: m.kWidth(k) });
+    const { items, next } = fillRow(box.w, books, bi, knicks.filter((k) => k.row === r), m);
     rows.push(items);
+    bi = next;
   });
   return { rows, next: bi };
 }
@@ -230,24 +238,44 @@ function layout(style: BookcaseStyleId, width: number, books: Book[], knicks: Kn
 }
 
 /**
- * Fixed-size layout: the bookcase keeps `rowCount` shelves, and books that don't fit go onto
- * the next fill, a fresh set of empty shelves in the same frame. There is no limit on fills.
+ * Which shelf a decoration is on, counting down from the top of a scrolling bookcase. Decorations
+ * placed when bookcases slid sideways between sets of `rowCount` shelves keep their place: set 2,
+ * shelf 1 is the shelf just below set 1's last.
  */
-function fillLayout(style: BookcaseStyleId, width: number, books: Book[], knicks: Knickknack[], rowH: number, rowCount: number, design: Design) {
+export const shelfIndexOf = (k: Knickknack, rowCount: number) => fillOf(k) * rowCount + k.row;
+/** The stored position for shelf `index` of a scrolling bookcase. */
+export const shelfPosition = (index: number, rowCount: number) => ({ fill: Math.floor(index / rowCount), row: index % rowCount });
+
+/**
+ * The window a scrolling bookcase's shelves move through: as wide as every shelf opening it
+ * passes, so no book ever pokes out past the frame.
+ */
+function shelfWindow(geo: Geometry) {
+  const left = Math.max(...geo.rows.map((r) => r.x));
+  const right = Math.min(...geo.rows.map((r) => r.x + r.w));
+  return { x: left, w: Math.max(0, right - left), top: geo.rows[0]?.y ?? geo.top };
+}
+
+/**
+ * Scrolling layout: the frame shows `rowCount` shelves, and the shelves inside it run on down as far
+ * as the books need, at least as many as the frame shows.
+ */
+function scrollLayout(style: BookcaseStyleId, width: number, books: Book[], knicks: Knickknack[], rowH: number, rowCount: number, design: Design) {
   const m = measure(design, rowH);
   const geo = geometry(style, width, rowCount, rowH);
-  const lastDecorated = knicks.reduce((mx, k) => Math.max(mx, fillOf(k)), 0);
-  const fills: Item[][][] = [];
+  const win = shelfWindow(geo);
+  const lastDecorated = knicks.reduce((mx, k) => Math.max(mx, shelfIndexOf(k, rowCount)), -1);
+  const shelves: Item[][] = [];
   let bi = 0;
-  for (let f = 0; f === 0 || bi < books.length || f <= lastDecorated; f++) {
-    const { rows, next } = fillShelves(geo, books, bi, knicks.filter((k) => fillOf(k) === f), m);
-    fills.push(rows);
-    // A shelf too narrow for even one book would loop forever; stop once nothing more fits.
-    if (next === bi && bi < books.length && f >= lastDecorated) break;
+  for (let r = 0; r < rowCount || bi < books.length || r <= lastDecorated; r++) {
+    const { items, next } = fillRow(win.w, books, bi, knicks.filter((k) => shelfIndexOf(k, rowCount) === r), m);
+    shelves.push(items);
+    // A shelf too narrow for even one book would run on forever; stop once nothing more fits.
+    if (next === bi && bi < books.length && r >= lastDecorated && r >= rowCount) break;
     bi = next;
-    if (f > 2000) break;
+    if (r > 5000) break;
   }
-  return { geo, fills, scale: m.scale };
+  return { geo, win, shelves, scale: m.scale };
 }
 
 /** Rows exactly as <Bookcase> will draw them at this width (used for moving knickknacks). */
@@ -256,10 +284,10 @@ export function bookcaseRows(shelf: ShelfKey, books: Book[], design: Design, wid
   return layout(bookcaseLook(design, shelf).style, width, books, knicks, rowHeight, minRows, design).rows;
 }
 
-/** Every fill of a fixed-size bookcase, each a list of shelves (used for arrows and decorating). */
-export function bookcaseFills(shelf: ShelfKey, books: Book[], design: Design, width: number, rowHeight: number, rowCount: number) {
+/** Every shelf of a scrolling bookcase, top to bottom (used for decorating). */
+export function bookcaseShelves(shelf: ShelfKey, books: Book[], design: Design, width: number, rowHeight: number, rowCount: number) {
   const knicks = design.knickknacks.filter((k) => k.shelf === shelf);
-  return fillLayout(bookcaseLook(design, shelf).style, width, books, knicks, rowHeight, rowCount, design).fills;
+  return scrollLayout(bookcaseLook(design, shelf).style, width, books, knicks, rowHeight, rowCount, design).shelves;
 }
 
 /** How many shelves a fill can have so the whole bookcase fits in `maxHeight`. */
@@ -286,40 +314,33 @@ type Props = {
   design: Design;
   rowHeight?: number;
   minRows?: number;
-  /** Fixed number of shelves; books beyond them go onto further fills. Omit to grow instead. */
+  /** Shelves the frame shows; the shelves inside scroll up and down past them. Omit to grow instead. */
   rows?: number;
-  /** Which fill to show when `rows` is set. Changing it slides the shelves. */
-  fill?: number;
+  /** Called with the shelf at the top of the frame as the shelves scroll. */
+  onTopShelfChange?: (index: number) => void;
+  /** A shelf to keep in view: the shelves scroll to it if it's out of the frame (a decoration being moved). */
+  revealShelf?: number | null;
   onBookPress?: (book: Book) => void;
   selectedKnickknack?: string | null;
   onKnickknackPress?: (k: Knickknack) => void;
 };
 
-const SLIDE_GAP = 28; // back wall showing between the outgoing and incoming shelves
-const SLIDE_MS = 650;
-
-export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, rows: rowCount, fill = 0, onBookPress, selectedKnickknack, onKnickknackPress }: Props) {
+export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, rows: rowCount, onTopShelfChange, revealShelf, onBookPress, selectedKnickknack, onKnickknackPress }: Props) {
   const [width, setWidth] = useState(0);
   const look = bookcaseLook(design, shelf);
   const palette = PALETTES[design.palette];
   const knicks = design.knickknacks.filter((k) => k.shelf === shelf);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width));
+  const scroller = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  const pitch = rowHeight + BOARD;
 
-  // Slide state: which fill is showing, and which one is sliding out.
-  const [slide, setSlide] = useState<{ from: number | null; to: number; n: number }>({ from: null, to: fill, n: 0 });
-  if (fill !== slide.to) setSlide({ from: slide.to, to: fill, n: slide.n + 1 });
-  const [progress] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    if (slide.n === 0) return;
-    progress.setValue(0);
-    const run = Animated.timing(progress, { toValue: 1, duration: SLIDE_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
-    run.start(({ finished }) => {
-      if (finished) setSlide((sl) => (sl.n === slide.n ? { ...sl, from: null } : sl));
-    });
-    return () => run.stop();
-  }, [slide.n, progress]);
-  const shown = slide.to;
-  const leaving = slide.from;
+    if (revealShelf == null || rowCount === undefined) return;
+    const top = Math.round(offset.current / pitch);
+    if (revealShelf < top) scroller.current?.scrollTo({ y: revealShelf * pitch, animated: true });
+    else if (revealShelf > top + rowCount - 1) scroller.current?.scrollTo({ y: (revealShelf - rowCount + 1) * pitch, animated: true });
+  }, [revealShelf, rowCount, pitch]);
 
   if (!width) return <View onLayout={onLayout} style={styles.wrap} />;
 
@@ -327,7 +348,7 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
   const renderItems = (items: Item[]) =>
     items.map((it) =>
       it.type === 'book' ? (
-        <Spine
+        <Cover
           key={it.book.id}
           book={it.book}
           palette={palette}
@@ -364,40 +385,39 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
     );
   }
 
-  const { geo, fills } = fillLayout(look.style, width, books, knicks, rowHeight, rowCount, design);
-  const current = Math.min(shown, fills.length - 1);
-  const dir = leaving !== null && leaving > current ? -1 : 1;
+  // The frame stays put; the shelves, boards and all, scroll up and down inside it a shelf at a time.
+  const { geo, win, shelves } = scrollLayout(look.style, width, books, knicks, rowHeight, rowCount, design);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offset.current = e.nativeEvent.contentOffset.y;
+    onTopShelfChange?.(Math.max(0, Math.round(offset.current / pitch)));
+  };
 
   return (
     <View onLayout={onLayout} style={[styles.wrap, { height: geo.height }]}>
       <Frame geo={geo} wood={look.wood} back={look.back} rowH={rowHeight} accent={palette.accent} slidingBoards />
-      {geo.rows.map((box, r) => {
-        const travel = box.w + SLIDE_GAP;
-        const sliding = leaving !== null && fills[leaving] !== undefined;
-        const panel = (f: number, left: number) => (
-          <View key={`f${f}`} style={[styles.panel, { left, width: box.w, height: rowHeight + BOARD }]}>
-            <View style={[styles.panelBooks, { height: rowHeight, paddingHorizontal: PAD }]}>{renderItems(fills[f]?.[r] ?? [])}</View>
-            <Board wood={look.wood} floating={look.style === 'floating'} width={box.w} />
-          </View>
-        );
-        return (
-          <View key={r} style={[styles.clip, { left: box.x, top: box.y, width: box.w, height: rowHeight + BOARD }]}>
-            <Animated.View
-              style={[
-                StyleSheet.absoluteFill,
-                sliding && { transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, -dir * travel] }) }] },
-              ]}>
-              {sliding && panel(leaving, 0)}
-              {panel(current, sliding ? dir * travel : 0)}
-            </Animated.View>
-          </View>
-        );
-      })}
+      <View style={[styles.clip, { left: win.x, top: win.top, width: win.w, height: rowCount * pitch }]}>
+        <ScrollView
+          ref={scroller}
+          nestedScrollEnabled
+          snapToInterval={pitch}
+          decelerationRate="fast"
+          showsVerticalScrollIndicator={shelves.length > rowCount}
+          scrollEventThrottle={100}
+          onScroll={onScroll}
+          accessibilityLabel={`${shelves.length} shelves`}>
+          {shelves.map((items, r) => (
+            <View key={r} style={{ width: win.w, height: pitch }}>
+              <View style={[styles.panelBooks, { height: rowHeight, paddingHorizontal: PAD }]}>{renderItems(items)}</View>
+              <Board wood={look.wood} floating={look.style === 'floating'} width={win.w} />
+            </View>
+          ))}
+        </ScrollView>
+      </View>
     </View>
   );
 }
 
-/** A shelf board that travels with its books when the shelves slide. */
+/** A shelf board that scrolls with its books. */
 function Board({ wood, floating, width }: { wood: Wood; floating: boolean; width: number }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const mat = woodDefs(`b${uid}`, wood, width);
@@ -947,7 +967,6 @@ const styles = StyleSheet.create({
   row: { position: 'absolute', flexDirection: 'row', alignItems: 'flex-end', overflow: 'hidden' },
   knick: { alignSelf: 'flex-end', marginHorizontal: 3, borderWidth: 1, borderColor: 'transparent', borderRadius: 6 },
   clip: { position: 'absolute', overflow: 'hidden' },
-  panel: { position: 'absolute', top: 0 },
   panelBooks: { flexDirection: 'row', alignItems: 'flex-end', overflow: 'hidden' },
   board: { height: BOARD, overflow: 'visible', zIndex: 1 },
   knickSelected: { backgroundColor: 'rgba(255,215,120,0.35)', borderColor: '#ffd778' },
