@@ -7,6 +7,8 @@ import { estimateSpice, needsSpice, readark, spiceInFlight, spicePatch, type Spi
 
 /** Pause between books, inside Readark's one-a-second request. */
 const GAP_MS = 1100;
+/** After an AI estimate, wait longer: Gemini's free tier allows only a few requests a minute. */
+const ESTIMATE_GAP_MS = 13 * 1000;
 /** After a failed lookup (offline, busy), wait this long before the next book. */
 const BACKOFF_MS = 5 * 1000;
 /** This many Readark failures in a row means offline: leave the rest for the next visit. */
@@ -36,11 +38,13 @@ export function useSpiceFinder() {
       let failures = 0;
       // Once the estimate fails (not set up, or busy), Readark alone carries on for the rest of the visit.
       let estimateDown = false;
+      let estimated = false; // whether the last lookup asked for an estimate
       /** Readark's rating, else an estimate; 'skip' leaves the book for a later visit without counting as a failure. */
       const lookUp = async (title: string, author: string): Promise<SpiceLookup | 'skip'> => {
         const rated = await readark(title, author);
         if (rated !== 'none') return rated;
         if (estimateDown) return 'skip';
+        estimated = true;
         const estimate = await estimateSpice(title, author);
         if (estimate !== 'failed') return estimate;
         estimateDown = true;
@@ -54,6 +58,7 @@ export function useSpiceFinder() {
         if (!next || stopped) break;
         tried.current.add(next.id);
         spiceInFlight.add(next.id);
+        estimated = false;
         const found = await lookUp(next.title, next.author).finally(() => spiceInFlight.delete(next.id));
         if (stopped) break;
         if (found === 'skip') {
@@ -70,7 +75,7 @@ export function useSpiceFinder() {
         // Only if it's still unset: you may have chosen a level while this was looking.
         const now = latest.current.books.find((b) => b.id === next.id);
         if (now && now.spice == null) await latest.current.updateBook(next.id, patch).catch(() => {});
-        await sleep(GAP_MS);
+        await sleep(estimated ? ESTIMATE_GAP_MS : GAP_MS);
       }
       if (running.current === run) running.current = null;
     })();
