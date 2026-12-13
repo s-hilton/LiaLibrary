@@ -7,7 +7,7 @@ import { type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, Vi
 import { Icon, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { BACKDROPS, PALETTES, PHOTO_FRAMES, ROOM_ITEM_GROUPS, ROOM_ITEMS, shade, type Design, type PhotoFrameId, type RoomItem, type RoomItemGroup, type RoomItemKind } from '@/lib/design';
-import { deleteRoomPhoto, pickRoomPhoto } from '@/lib/roomPhotos';
+import { pickRoomPhoto } from '@/lib/roomPhotos';
 
 import { DRINK_SCALE, isDrinkKind, restDrink, spotForDrink, standingOn } from './RoomDrinks';
 import { itemSize, RoomItemArt } from './RoomItems';
@@ -41,7 +41,8 @@ export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, se
     const table = under.get(it.id);
     return table ? table.y + 0.0001 : it.y;
   };
-  const items = [...design.roomItems].sort((a, b) => depth(a) - depth(b));
+  // The one picked up comes to the front while decorating, so it can always be seen and dragged.
+  const items = [...design.roomItems].sort((a, b) => (decorating ? Number(a.id === selected) - Number(b.id === selected) : 0) || depth(a) - depth(b));
   const move = (id: string, x: number, y: number) => {
     const it = design.roomItems.find((i) => i.id === id);
     if (!it) return;
@@ -98,6 +99,7 @@ function PlacedItem({ item, design, width, height, decorating, zoom = 1, selecte
   return (
     <View
       {...(decorating ? handlers : {})}
+      accessibilityLabel={decorating ? ROOM_ITEMS[item.kind].name : undefined}
       style={{
         position: 'absolute',
         left: item.x * width - (w * scale) / 2 + drag.dx,
@@ -126,9 +128,11 @@ export function placeNew(kind: RoomItemKind, design: Design, floorFraction: numb
     if (spot) return { id: newId(), kind, x: spot.x, y: spot.y, scale: DRINK_SCALE };
     return { id: newId(), kind, x: view.from + (view.to - view.from) * (n % 2 === 0 ? 0.35 : 0.65), y: Math.min(0.98, floorFraction + 0.12), scale: DRINK_SCALE };
   }
-  const side = view.from + (view.to - view.from) * (n % 2 === 0 ? 0.2 : 0.8);
+  // Alternate sides, and step each new one a little further in and down, so they don't pile up on one spot.
+  const step = Math.floor(n / 2) % 4;
+  const side = view.from + (view.to - view.from) * (n % 2 === 0 ? 0.2 + step * 0.07 : 0.8 - step * 0.07);
   const wall = ROOM_ITEMS[kind].place === 'wall';
-  return { id: newId(), kind, x: side, y: wall ? floorFraction * 0.55 : Math.min(0.98, floorFraction + 0.1), scale: 1 };
+  return { id: newId(), kind, x: side, y: wall ? floorFraction * (0.45 + step * 0.05) : Math.min(0.98, floorFraction + 0.06 + step * 0.06), scale: 1 };
 }
 
 function Ctl({ icon, label, onPress, bg, color }: { icon: IconName; label: string; onPress: () => void; bg: string; color: string }) {
@@ -157,9 +161,12 @@ type TrayProps = {
   visibleRange?: () => { from: number; to: number };
   /** The room's size on screen, so new drinks can be set down on a table. */
   roomSize?: { width: number; height: number };
+  /** Takes back the last change; `canUndo` is false when there's nothing to take back. */
+  onUndo: () => void;
+  canUndo: boolean;
   onDone: () => void;
 };
-export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorFraction, visibleRange, roomSize, onDone }: TrayProps) {
+export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorFraction, visibleRange, roomSize, onUndo, canUndo, onDone }: TrayProps) {
   const p = PALETTES[design.palette];
   const [tab, setTab] = useState<Tab>('wall');
   const { session } = useAuth();
@@ -189,7 +196,7 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
             icon="trash-can-outline"
             label="Remove"
             onPress={() => {
-              deleteRoomPhoto(chosen.photo);
+              // Its photo is deleted when you're done decorating, so Undo can bring the frame back whole.
               change(() => null);
               onSelect(null);
             }}
@@ -215,11 +222,7 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
                 setPhotoBusy(true);
                 try {
                   const path = await pickRoomPhoto(session.user.id);
-                  if (path) {
-                    const old = chosen.photo;
-                    change((it) => ({ ...it, photo: path }));
-                    deleteRoomPhoto(old);
-                  }
+                  if (path) change((it) => ({ ...it, photo: path })); // the old photo goes when you're done, unless Undo brings it back
                 } catch (e) {
                   setPhotoError((e as Error).message);
                 } finally {
@@ -239,6 +242,20 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
       )}
       <View style={styles.ctlRow}>
         <Pill label="Done decorating" icon="check" color={p.paperInk} border={p.accent} onPress={onDone} />
+        <Pill label="Undo" icon="undo" color={p.paperInk} border={p.wallTrim} onPress={onUndo} disabled={!canUndo} />
+        {design.roomItems.length > 0 && (
+          // Picks each thing in turn, so one hidden behind others can still be chosen.
+          <Pill
+            label={chosen ? 'Pick next' : 'Pick one'}
+            icon="gesture-tap"
+            color={p.paperInk}
+            border={p.wallTrim}
+            onPress={() => {
+              const i = design.roomItems.findIndex((it) => it.id === selected);
+              onSelect(design.roomItems[(i + 1) % design.roomItems.length].id);
+            }}
+          />
+        )}
         <Pill label={design.roomHide.feature ? `Bring back the ${BACKDROPS[design.backdrop].toLowerCase()}` : `Remove the ${BACKDROPS[design.backdrop].toLowerCase()}`} icon={design.roomHide.feature ? 'plus' : 'close'} color={p.paperInk} border={p.wallTrim} onPress={() => hideFeature(!design.roomHide.feature)} />
       </View>
       <ScrollView horizontal contentContainerStyle={styles.tabs} showsHorizontalScrollIndicator={false}>
@@ -275,9 +292,9 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
   );
 }
 
-function Pill({ label, icon, color, border, onPress }: { label: string; icon: IconName; color: string; border: string; onPress: () => void }) {
+function Pill({ label, icon, color, border, onPress, disabled }: { label: string; icon: IconName; color: string; border: string; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} style={[styles.pill, { borderColor: border }]} accessibilityRole="button">
+    <Pressable onPress={onPress} disabled={disabled} style={[styles.pill, { borderColor: border }, disabled && { opacity: 0.4 }]} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }}>
       <Icon name={icon} size={14} color={color} />
       <Text style={{ color, fontSize: 12, fontWeight: '600' }}>{label}</Text>
     </Pressable>

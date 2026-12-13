@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useTrayOpen } from '@/lib/decoratingNow';
 import { PALETTES, WOODS } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
@@ -41,6 +42,8 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
   const wood = WOODS[design.wood];
   const active = state.routes[state.index]?.name;
   const count = finishedThisYear(books);
+  // While decorating, the tray sits where the dagger would stand: only its Stats label stays.
+  const trayOpen = useTrayOpen();
   const ink = '#f6ead2';
   const go = (name: string) => {
     const route = state.routes.find((r) => r.name === name);
@@ -68,13 +71,15 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
       <Pressable onPress={() => router.push('/stats')} style={[styles.gap, crowded ? styles.crowdedGap : styles.daggerGap]} accessibilityElementsHidden importantForAccessibility="no">
         <Text style={[styles.stats, crowded && styles.crowdedLabel, { color: ink }]}>Stats</Text>
       </Pressable>
-      <Pressable
-        onPress={() => router.push('/stats')}
-        style={[styles.dagger, { top: DAGGER_ENTRY_OFFSET - ENTRY_Y * (DAGGER_H / DAGGER_VIEW.height), marginLeft: -(DAGGER_VIEW.width * (DAGGER_H / DAGGER_VIEW.height)) / 2 }]}
-        accessibilityRole="button"
-        accessibilityLabel={`${count} books finished this year. Open Stats and Tracking`}>
-        <Dagger dagger={design.dagger} count={count} height={DAGGER_H} />
-      </Pressable>
+      {!trayOpen && (
+        <Pressable
+          onPress={() => router.push('/stats')}
+          style={[styles.dagger, { top: DAGGER_ENTRY_OFFSET - ENTRY_Y * (DAGGER_H / DAGGER_VIEW.height), marginLeft: -(DAGGER_VIEW.width * (DAGGER_H / DAGGER_VIEW.height)) / 2 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`${count} books finished this year. Open Stats and Tracking`}>
+          <Dagger dagger={design.dagger} count={count} height={DAGGER_H} />
+        </Pressable>
+      )}
       <View style={styles.side}>{tabs.slice(half).map(label)}</View>
     </View>
   );

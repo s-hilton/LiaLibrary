@@ -16,7 +16,9 @@ import { notify } from '@/lib/confirm';
 import { PALETTES, shade } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { Icon } from '@/components/ui';
+import { useDecoratingTray } from '@/lib/decoratingNow';
 import { useLibrary } from '@/lib/library';
+import { useDecorUndo } from '@/lib/useDecorUndo';
 
 /**
  * The reading room: the podium is the focal point against a themed backdrop. The room has a fixed
@@ -42,7 +44,13 @@ export default function RoomScreen() {
   const featureShown = !design.roomHide.feature;
   // The backdrop is drawn a little larger than the screen, so its floor line on screen is a little lower.
   const floorOnScreen = size.height ? wallLineOnScreen(size.height) / size.height : 0.75;
-  const save = (change: Parameters<typeof updateDesign>[0]) => updateDesign(change).catch((e) => notify('Couldn’t save the room', (e as Error).message));
+  const decor = useDecorUndo(design, updateDesign, ['roomItems', 'roomHide', 'rug', 'curtains']);
+  useDecoratingTray(decorating);
+  const save = (change: Parameters<typeof updateDesign>[0]) => decor.save(change).catch((e) => notify('Couldn’t save the room', (e as Error).message));
+  const undo = () => {
+    setSelected(null);
+    decor.undo().catch((e) => notify('Couldn’t undo', (e as Error).message));
+  };
   // The room's own width, which sets where things in it go, and the stage: the room, or the whole
   // window when that's wider (the wall carries on to the sides). Both depend on height alone.
   const roomW = size.height ? roomWidth(size.height) : size.width;
@@ -207,7 +215,7 @@ export default function RoomScreen() {
 
       {decorating ? (
         <View style={styles.trayWrap} onLayout={(e) => setTrayH(e.nativeEvent.layout.height)}>
-          <RoomDecorTray design={design} selected={selected} onSelect={setSelected} updateDesign={save} floorFraction={floorOnScreen} visibleRange={visibleRange} roomSize={{ width: roomW, height: size.height }} onDone={() => { setDecorating(false); setSelected(null); }} />
+          <RoomDecorTray design={design} selected={selected} onSelect={setSelected} updateDesign={save} floorFraction={floorOnScreen} visibleRange={visibleRange} roomSize={{ width: roomW, height: size.height }} canUndo={decor.canUndo} onUndo={undo} onDone={() => { decor.finish(); setDecorating(false); setSelected(null); }} />
         </View>
       ) : (
         <Pressable onPress={() => setDecorating(true)} style={[styles.decorate, { borderColor: p.ink, backgroundColor: shade(p.wallTrim, -0.25) + 'cc' }]} accessibilityRole="button" accessibilityLabel="Decorate the room">
