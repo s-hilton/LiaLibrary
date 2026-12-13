@@ -13,7 +13,19 @@ export const READARK_URL = 'https://readark.app';
 const READARK_API = 'https://readark.app/wp-json/readark/v1/books';
 const TIMEOUT_MS = 12 * 1000;
 
-type ReadarkBook = { title: string; author?: string; authors?: { name: string }[]; spice?: number };
+type Named = { name: string };
+export type ReadarkBook = {
+  id: number;
+  title: string;
+  author?: string;
+  authors?: Named[];
+  spice?: number;
+  darkness?: number;
+  subgenres?: Named[];
+  permalink?: string;
+};
+/** Readark's page for one book: its tropes, content warnings and a note from its editors. */
+export type ReadarkDetails = ReadarkBook & { tropes?: Named[]; content_warnings?: string[]; editor_note?: string; series?: string };
 
 /** Lowercase letters and digits only, single-spaced: for comparing titles and names. */
 const plain = (s: string) =>
@@ -32,7 +44,7 @@ export const mainTitle = (title: string) => plain(title.replace(/\s*[([].*$/, ''
 const surname = (name: string) => plain(name).split(' ').filter(Boolean).pop() ?? '';
 
 /** Whether a Readark entry is this book: same main title, and (when we know the author) the same author. */
-export function sameBook(entry: ReadarkBook, title: string, author: string) {
+export function sameBook(entry: Pick<ReadarkBook, 'title' | 'author' | 'authors'>, title: string, author: string) {
   if (mainTitle(entry.title) !== mainTitle(title)) return false;
   const want = surname(author);
   if (!want) return true;
@@ -40,7 +52,8 @@ export function sameBook(entry: ReadarkBook, title: string, author: string) {
   return names.some((n) => surname(n) === want);
 }
 
-async function readark(title: string, author: string): Promise<SpiceLookup> {
+/** The Readark entry for this book, rated or not; 'none' if Readark doesn't list it. */
+export async function readarkBook(title: string, author: string): Promise<ReadarkBook | 'none' | 'failed'> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
   try {
@@ -48,9 +61,8 @@ async function readark(title: string, author: string): Promise<SpiceLookup> {
     const res = await fetch(`${READARK_API}?${q}`, { signal: abort.signal });
     if (!res.ok) return 'failed';
     const data = (await res.json()) as { books?: ReadarkBook[] };
-    // 0 means Readark hasn't rated it yet.
-    const match = (data.books ?? []).find((b) => sameBook(b, title, author) && (b.spice ?? 0) > 0);
-    return match ? { spice: Math.round(match.spice!), source: 'readark' } : 'none';
+    const matches = (data.books ?? []).filter((b) => sameBook(b, title, author));
+    return matches.find((b) => (b.spice ?? 0) > 0) ?? matches[0] ?? 'none';
   } catch {
     return 'failed';
   } finally {
@@ -58,7 +70,29 @@ async function readark(title: string, author: string): Promise<SpiceLookup> {
   }
 }
 
-async function estimate(title: string, author: string): Promise<SpiceLookup> {
+/** Readark's full entry for one book, or null if it can't be loaded. */
+export async function readarkDetails(id: number): Promise<ReadarkDetails | null> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(`${READARK_API}/${id}`, { signal: abort.signal });
+    return res.ok ? ((await res.json()) as ReadarkDetails) : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Readark's spice for a book. 0 there means Readark hasn't rated it yet. */
+export const readarkSpice = (b: ReadarkBook): SpiceLookup => ((b.spice ?? 0) > 0 ? { spice: Math.round(b.spice!), source: 'readark' } : 'none');
+
+async function readark(title: string, author: string): Promise<SpiceLookup> {
+  const found = await readarkBook(title, author);
+  return typeof found === 'object' ? readarkSpice(found) : found;
+}
+
+export async function estimateSpice(title: string, author: string): Promise<SpiceLookup> {
   try {
     const { data, error } = await supabase.functions.invoke('estimate-spice', { body: { title, author } });
     if (error || !data) return 'failed';
@@ -74,7 +108,7 @@ async function estimate(title: string, author: string): Promise<SpiceLookup> {
 export async function findSpice(title: string, author: string): Promise<SpiceLookup> {
   const rated = await readark(title, author);
   if (rated !== 'none') return rated;
-  return estimate(title, author);
+  return estimateSpice(title, author);
 }
 
 /** A book with no spice found is looked for again after this long (new reviews and ratings appear). */

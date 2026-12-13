@@ -17,6 +17,10 @@ export type DiscoverResult = {
   year: number | null;
   pages: number | null;
   coverUrl: string | null;
+  /** The catalogue's subjects or categories, as it lists them. */
+  subjects: string[];
+  /** The blurb, when the catalogue gave one with the search (Google Books does). */
+  description: string | null;
 };
 
 const quote = (s: string) => `"${s.replace(/"/g, '')}"`;
@@ -43,12 +47,14 @@ async function openLibraryBooks(q: string, limit: number, signal?: AbortSignal):
     pages: d.number_of_pages_median ?? null,
     coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null,
     genre: genreFromSubjects(d.subject ?? []),
+    subjects: d.subject ?? [],
+    description: null,
   }));
 }
 
 type GoogleVolume = {
   id: string;
-  volumeInfo?: { title?: string; subtitle?: string; authors?: string[]; publishedDate?: string; pageCount?: number; categories?: string[]; imageLinks?: { thumbnail?: string; smallThumbnail?: string } };
+  volumeInfo?: { title?: string; subtitle?: string; authors?: string[]; publishedDate?: string; pageCount?: number; categories?: string[]; description?: string; imageLinks?: { thumbnail?: string; smallThumbnail?: string } };
 };
 
 /** Google's cover links come over http with a page-curl effect; ask for https and a flat cover. */
@@ -63,7 +69,7 @@ async function googleBooks(q: string, limit: number, signal?: AbortSignal): Prom
     q,
     maxResults: String(Math.min(limit, 40)),
     printType: 'books',
-    fields: 'items(id,volumeInfo(title,authors,publishedDate,pageCount,categories,imageLinks))',
+    fields: 'items(id,volumeInfo(title,authors,publishedDate,pageCount,categories,description,imageLinks))',
   });
   if (GOOGLE_KEY) params.set('key', GOOGLE_KEY);
   const res = await fetch(`https://www.googleapis.com/books/v1/volumes?${params}`, { signal });
@@ -84,6 +90,8 @@ async function googleBooks(q: string, limit: number, signal?: AbortSignal): Prom
         coverUrl: googleCoverUrl(v.imageLinks),
         // "Fiction / Romance / Paranormal" reads as three subjects.
         genre: genreFromSubjects((v.categories ?? []).flatMap((c) => c.split('/'))),
+        subjects: (v.categories ?? []).flatMap((c) => c.split('/')).map((c) => c.trim()).filter(Boolean),
+        description: v.description ? plainText(v.description) : null,
       };
     });
 }
@@ -113,7 +121,15 @@ async function searchBoth(fromOpenLibrary: Promise<FoundBook[]>, fromGoogle: Pro
         const j = out.findIndex((o) => sameBookKey(o) === k);
         if (j >= 0) {
           const o = out[j];
-          out[j] = { ...o, coverUrl: o.coverUrl ?? r.coverUrl, genre: o.genre ?? r.genre, pages: o.pages ?? r.pages, year: o.year ?? r.year };
+          out[j] = {
+            ...o,
+            coverUrl: o.coverUrl ?? r.coverUrl,
+            genre: o.genre ?? r.genre,
+            pages: o.pages ?? r.pages,
+            year: o.year ?? r.year,
+            description: o.description ?? r.description,
+            subjects: [...o.subjects, ...r.subjects],
+          };
         }
         continue;
       }
@@ -327,3 +343,148 @@ export async function findCover(title: string, author?: string | null): Promise<
   const r = await lookUpCover(title, author);
   return typeof r === 'object' ? r.url : null;
 }
+
+/** Catalogue blurbs can carry HTML (Google Books) or Markdown links (Open Library): plain paragraphs only. */
+export function plainText(s: string) {
+  return s
+    .replace(/<br\s*\/?>|<\/p>\s*<p>/gi, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // [text](link) → text
+    .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, '$1$2') // **bold** → bold
+    .replace(/\n-{3,}[\s\S]*$/, '') // Open Library's "----------\nAlso contained in: …" footers
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+type OpenLibraryWork = { type?: { key?: string }; location?: string; description?: string | { value?: string }; subjects?: string[] };
+
+/** An Open Library work's blurb and subjects, following the redirect left when works are merged. */
+async function openLibraryWork(key: string, signal?: AbortSignal): Promise<{ description: string | null; subjects: string[] }> {
+  for (let hop = 0; hop < 3; hop++) {
+    const res = await fetch(`https://openlibrary.org${key}.json`, { signal });
+    if (!res.ok) throw new Error(`Couldn't load the book (${res.status})`);
+    const w = (await res.json()) as OpenLibraryWork;
+    if (w.type?.key === '/type/redirect' && w.location) {
+      key = w.location;
+      continue;
+    }
+    const raw = typeof w.description === 'string' ? w.description : w.description?.value;
+    return { description: raw ? plainText(raw) : null, subjects: w.subjects ?? [] };
+  }
+  return { description: null, subjects: [] };
+}
+
+/** The blurb of a book from Google Books, found by title and author. */
+async function googleDescription(title: string, author: string, signal?: AbortSignal): Promise<string | null> {
+  if (Date.now() < googleBusyUntil) return null;
+  const short = shortTitle(title);
+  const q = `intitle:"${short.replace(/"/g, '')}"` + (author ? ` inauthor:"${author.split(',')[0].replace(/"/g, '')}"` : '');
+  const params = new URLSearchParams({ q, maxResults: '10', printType: 'books', fields: 'items(volumeInfo(title,authors,description))' });
+  if (GOOGLE_KEY) params.set('key', GOOGLE_KEY);
+  const res = await fetch(`https://www.googleapis.com/books/v1/volumes?${params}`, { signal });
+  if (res.status === 429 || res.status === 403) googleBusyUntil = Date.now() + GOOGLE_REST_MS;
+  if (!res.ok) return null;
+  type Item = { volumeInfo?: { title?: string; authors?: string[]; description?: string } };
+  const json = (await res.json()) as { items?: Item[] };
+  const hit = json.items?.find((i) => i.volumeInfo?.description && sameBook(i.volumeInfo, title, author.split(',')[0]));
+  return hit?.volumeInfo?.description ? plainText(hit.volumeInfo.description) : null;
+}
+
+export type BookDetails = { description: string | null; subjects: string[] };
+
+/**
+ * The synopsis of a search result: the one that came with it, else its Open Library work's, else
+ * Google Books' blurb for the same title and author. Never throws: a book with none found has null.
+ */
+export async function bookDetails(r: DiscoverResult, signal?: AbortSignal): Promise<BookDetails> {
+  let description = r.description;
+  let subjects = r.subjects;
+  if (!description && r.key.startsWith('/works/')) {
+    try {
+      const work = await openLibraryWork(r.key, signal);
+      description = work.description;
+      subjects = [...subjects, ...work.subjects];
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+    }
+  }
+  if (!description) {
+    try {
+      description = await googleDescription(r.title, r.author, signal);
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+    }
+  }
+  return { description, subjects };
+}
+
+const GENRE_TESTS: [string, RegExp][] = [
+  ['Romantasy', /\bromantasy\b|romantic fantasy/],
+  ['Romance', /\bromance\b|love stories/],
+  ['Fantasy', /\bfantasy\b/],
+  ['Contemporary', /\bcontemporary\b/],
+  ['Historical fiction', /historical (fiction|romance)/],
+  ['Paranormal', /\bparanormal\b|vampires?|werewolves|shifters?/],
+  ['Thriller', /\bthrillers?\b|suspense/],
+  ['Mystery', /\bmyster(y|ies)\b|detective/],
+  ['Horror', /\bhorror\b/],
+  ['Science fiction', /science fiction|\bsci-?fi\b|dystopia/],
+  ['Young adult', /young adult|juvenile fiction|\bya\b/],
+  ['Literary fiction', /literary fiction|literary\b/],
+];
+const TROPE_TESTS: [string, RegExp][] = [
+  ['Enemies to lovers', /enem(y|ies) to lovers/],
+  ['Friends to lovers', /friends to lovers/],
+  ['Fake dating', /fake (dating|relationship|boyfriend|girlfriend)/],
+  ['Forced proximity', /forced proximity/],
+  ['Grumpy sunshine', /grumpy/],
+  ['Slow burn', /slow[- ]burn/],
+  ['Second chance', /second chance/],
+  ['Found family', /found family/],
+  ['Hurt/comfort', /hurt.?comfort/],
+  ['Fated mates', /fated mates?|\bmates\b/],
+  ['Morally grey', /morally gr[ae]y|anti-?hero|villain/],
+  ['Forbidden love', /forbidden/],
+  ['Marriage of convenience', /marriage of convenience|arranged marriage/],
+  ['Only one bed', /only one bed/],
+];
+
+/** Subjects that say nothing about what a book is like. */
+const DULL = /^(fiction|general|english|novel|novels|literature|large type books|in library|protected daisy|accessible book|lending library|open library staff picks|ebooks?|kindle|reading level|fiction in english|american fiction|english fiction|translations into english|man-woman relationships|women|men|nyt|new york times|love stories|romance fiction|fantasy fiction|imprints|essays|manners and customs|history|criticism|biography|domestic fiction|psychological fiction|popular|bestsellers?|award|book club|juvenile|american literature|english literature|children's|.* language materials|dragones|fantastique|romans|novela|roman|literatura)$/;
+
+/** A catalogue subject as a short tag, or null if it's noise: "Vampires -- Fiction" → "Vampires". */
+function subjectTag(raw: string): string | null {
+  let t = raw.replace(/\s*(--|,)\s*(fiction|juvenile fiction|general|novela|roman)\b.*$/i, '').replace(/\s+fiction$/i, '').trim();
+  // Library-catalogue headings ("England -- London", "Authors, English") aren't tags.
+  if (!t || t.length > 26 || /[:=\d(),/]|--/.test(t) || t.split(' ').length > 3) return null;
+  if (/[^\x20-\x7e'’]/.test(t)) return null; // other languages' headings ("Ficción", "Tłumaczenia polskie")
+  if (DULL.test(t.toLowerCase())) return null;
+  t = t.toLowerCase();
+  return t[0].toUpperCase() + t.slice(1);
+}
+
+/**
+ * Tags for a book from what catalogues (and Readark) say about it: the app's genres and tropes when
+ * they match, and the catalogue's own subjects tidied up ("Vampires", "Magic", "Dragons").
+ */
+export function tagsOf(subjects: string[]): string[] {
+  const words = subjects.map((s) => s.trim().toLowerCase());
+  const out = new Set<string>();
+  for (const [name, re] of [...GENRE_TESTS, ...TROPE_TESTS]) if (words.some((w) => re.test(w))) out.add(name);
+  const known = new Set([...GENRES, ...TROPES].map((x) => x.toLowerCase()));
+  for (const s of subjects) {
+    const t = subjectTag(s);
+    if (t && !known.has(t.toLowerCase())) out.add(t);
+  }
+  return [...out];
+}
+
+/** Whether a tag is one of the app's own genres or tropes (shown first when filtering). */
+export const isTypicalTag = (t: string) => GENRES.includes(t) || TROPES.includes(t);
