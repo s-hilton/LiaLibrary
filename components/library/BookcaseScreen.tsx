@@ -36,6 +36,9 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 
 const ROW_HEIGHT = 100; // until the space is measured
 const SHELVES = 5;
+const PHONE_WIDTH = 600; // narrower than this is a phone
+const PHONE_ROW = 100; // on a phone, the frame shows a shelf fewer rather than shelves shorter than this
+const PHONE_FOOT_ROOM = 84; // on a phone, room under the bookcase for the book-list scroll in the corner
 const MAX_WIDTH = 1100; // how wide a bookcase grows on a big screen
 const MIN_ROW = 70; // the shortest a shelf gets before a tall bookcase stands further forward instead
 const SINK = 34; // how far in front of the wall the bookcase stands: floor showing beside its feet
@@ -56,6 +59,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const [width, setWidth] = useState(0);
   const [screenH, setScreenH] = useState(0); // the whole screen, top bar included
   const [area, setArea] = useState({ y: 0, width: 0, height: 0 }); // below the top bar
+  const [fullHeight, setFullHeight] = useState(0); // that space at its tallest, before the decorating tray takes some
   const [caseTop, setCaseTop] = useState(0); // where the bookcase starts, below its plaque
   const [caseBottom, setCaseBottom] = useState(0); // where the bookcase meets the floor, in the scroll content
   const [contentH, setContentH] = useState(0);
@@ -72,9 +76,27 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const caseFloor = wallLine + SINK;
   // A tall bookcase (an arched or gothic top) that won't fit above that spot with shelves of a
   // usable height stands further forward on the floor instead, so it never rides up over its plaque.
-  const shortest = width ? geometry(bookcaseLook(design, shelf).style, width, SHELVES, MIN_ROW).height : 0;
-  const room = caseTop ? Math.max(caseFloor - caseTop, shortest) : 0;
-  const fit = width && caseTop && room > 0 ? fitBookcase(shelf, design, width, room, SHELVES, MIN_ROW) : { rows: SHELVES, rowHeight: ROW_HEIGHT };
+  // On a phone, whose covers are otherwise too small to make out, the bookcase stands further forward
+  // and reaches down to just above the book-list scroll, so it's as tall as the screen allows and
+  // still all on it; and it shows a shelf or two fewer rather than shelves shorter than PHONE_ROW.
+  const phone = area.width > 0 && area.width < PHONE_WIDTH;
+  const floorAt = phone && fullHeight ? Math.max(caseFloor, fullHeight - PHONE_FOOT_ROOM) : caseFloor;
+  const fitWith = (n: number) => {
+    const shortest = geometry(bookcaseLook(design, shelf).style, width, n, MIN_ROW).height;
+    const room = Math.max(floorAt - caseTop, shortest);
+    return { room, ...fitBookcase(shelf, design, width, room, n, MIN_ROW) };
+  };
+  const best = (() => {
+    if (!width || !caseTop) return null;
+    if (!phone) return fitWith(SHELVES);
+    for (let n = SHELVES; n > 3; n--) {
+      const f = fitWith(n);
+      if (f.rowHeight >= PHONE_ROW) return f;
+    }
+    return fitWith(3);
+  })();
+  const room = best?.room ?? 0;
+  const fit = best && room > 0 ? best : { rows: SHELVES, rowHeight: ROW_HEIGHT };
   const shelfCount = fit.rows;
   const rowHeight = fit.rowHeight;
   const shelves = width ? bookcaseShelves(shelf, onShelf, design, width, rowHeight, shelfCount) : [];
@@ -91,11 +113,11 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   };
 
   /** A decoration's stored position for shelf `index`, counting down from the top. */
-  const at = (index: number) => shelfPosition(index, shelfCount);
+  const at = (index: number) => shelfPosition(index);
   /** The shelf a decoration is drawn on: one that didn't fit on its own shelf is drawn on the next one down. */
   const drawnShelf = (k: Knickknack) => {
     const i = shelves.findIndex((items) => items.some((it) => it.type === 'knick' && it.k.id === k.id));
-    return i >= 0 ? i : shelfIndexOf(k, shelfCount);
+    return i >= 0 ? i : shelfIndexOf(k);
   };
   const decorRoom = width ? decorationRoom(shelf, design, width, rowHeight, shelfCount) : null;
   /** Whether a decoration of `kind` fits on shelf `index` beside the ones already there (leaving out `except`). */
@@ -169,7 +191,11 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
         </View>
       )}
       <TopBar />
-      <View style={{ flex: 1 }} onLayout={(e) => setArea({ y: e.nativeEvent.layout.y, width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
+      <View style={{ flex: 1 }} onLayout={(e) => {
+        const { y, width: w, height: h } = e.nativeEvent.layout;
+        setArea({ y, width: w, height: h });
+        setFullHeight((was) => (w !== area.width ? h : Math.max(was, h)));
+      }}>
       <Depth style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={[styles.content, { minHeight: area.height }]} onContentSizeChange={(_, h) => setContentH(h)}>
         {/* The room the bookcase stands in: the same wall and floor as the podium room, drawn the
