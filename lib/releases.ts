@@ -66,11 +66,11 @@ export const releaseLabel = (date: string, today = localDate()) =>
   `${isReleased(date, today) ? 'Released' : 'Out'} ${formatReleaseDate(date)}`;
 
 /**
- * Whether the book came out after you shelved it: you were waiting for it. Only an exact day counts,
- * so the notice comes on the day itself.
+ * Whether you shelved the book before it came out, or on its release day: you were waiting for it.
+ * Only an exact day counts, so the notice comes on the day itself.
  */
 export const waitedFor = (b: Pick<Book, 'release_date' | 'created_at'>) =>
-  isExactDay(b.release_date) && !!b.created_at && b.release_date > localDate(new Date(b.created_at));
+  isExactDay(b.release_date) && !!b.created_at && b.release_date >= localDate(new Date(b.created_at));
 
 /**
  * Whether the book you were waiting for is newly out: it glows on its shelf and floats in a bubble in
