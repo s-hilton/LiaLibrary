@@ -12,12 +12,12 @@ import { pickTextFile } from '@/lib/pickTextFile';
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default function ImportScreen() {
-  const { books, importBooks } = useLibrary();
+  const { books, importBooks, setFinishDates } = useLibrary();
   const [file, setFile] = useState<{ name: string; found: GoodreadsImport } | null>(null);
   const [shelvesAsTags, setShelvesAsTags] = useState(true);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
-  const [done, setDone] = useState<number | null>(null);
+  const [done, setDone] = useState<{ added: number; dated: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const choose = async () => {
@@ -26,7 +26,12 @@ export default function ImportScreen() {
       const picked = await pickTextFile(['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel', 'text/plain']);
       if (!picked) return;
       const existing = new Set(books.flatMap((b) => [duplicateKey(b), ...(b.source_key ? [b.source_key] : [])]));
-      setFile({ name: picked.name, found: readGoodreadsExport(picked.text, existing) });
+      const undated = new Map(
+        books
+          .filter((b) => b.status === 'read' && !b.finished_on)
+          .flatMap((b) => [[duplicateKey(b), b.id] as const, ...(b.source_key ? [[b.source_key, b.id] as const] : [])])
+      );
+      setFile({ name: picked.name, found: readGoodreadsExport(picked.text, existing, undated) });
       setDone(null);
     } catch (e) {
       setFile(null);
@@ -40,11 +45,14 @@ export default function ImportScreen() {
     setError(null);
     setSaved(0);
     try {
-      const added = await importBooks(
-        file.found.books.map(({ shelves, ...input }) => ({ input, tagNames: shelvesAsTags ? shelves : [] })),
-        setSaved
-      );
-      setDone(added.length);
+      const added = file.found.books.length
+        ? await importBooks(
+            file.found.books.map(({ shelves, ...input }) => ({ input, tagNames: shelvesAsTags ? shelves : [] })),
+            setSaved
+          )
+        : [];
+      await setFinishDates(file.found.dates);
+      setDone({ added: added.length, dated: file.found.dates.length });
       setFile(null);
     } catch (e) {
       setError((e as Error).message);
@@ -65,7 +73,8 @@ export default function ImportScreen() {
       {done != null ? (
         <Section title="Done">
           <Body>
-            {done ? `Added ${plural(done, 'book')} to your library. Covers are being found in the background; until one turns up, a book keeps its drawn cover.` : 'Nothing new to add.'}
+            {done.added ? `Added ${plural(done.added, 'book')} to your library. Covers are being found in the background; until one turns up, a book keeps its drawn cover.` : done.dated ? '' : 'Nothing new to add.'}
+            {done.dated ? `${done.added ? ' ' : ''}Filled in the read date of ${plural(done.dated, 'book')} already in your library.` : ''}
           </Body>
           <Button label="Go to my library" icon="bookshelf" onPress={() => router.navigate('/')} style={{ marginTop: 14 }} />
           <Button label="Import another file" kind="ghost" onPress={() => setDone(null)} style={{ marginTop: 6 }} />
@@ -96,6 +105,7 @@ export default function ImportScreen() {
               ) : (
                 <Body>Every book in this file is already in your library.</Body>
               )}
+              {found.dates.length > 0 && <Body>{plural(found.dates.length, 'book')} already in your library will get the read date from Goodreads.</Body>}
               {found.duplicates > 0 && <Body muted>{plural(found.duplicates, 'book')} already in your library will be skipped.</Body>}
               {tagCount > 0 && (
                 <View style={{ marginTop: 8 }}>
@@ -105,9 +115,9 @@ export default function ImportScreen() {
               <Body muted style={{ fontSize: 13, marginTop: 6 }}>
                 Ratings, read dates, page counts and owned copies come along too. Shelves named after a genre (like “fantasy”) set the book’s genre.
               </Body>
-              {found.books.length > 0 && (
+              {(found.books.length > 0 || found.dates.length > 0) && (
                 <Button
-                  label={busy ? `Adding ${saved ?? 0} of ${found.books.length}…` : `Import ${plural(found.books.length, 'book')}`}
+                  label={busy ? `Adding ${saved ?? 0} of ${found.books.length}…` : found.books.length ? `Import ${plural(found.books.length, 'book')}` : 'Add read dates'}
                   icon="import"
                   onPress={start}
                   busy={busy}
