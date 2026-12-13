@@ -129,3 +129,43 @@ export function PodiumArt({ design, width }: { design: Design; width: number }) 
     </Svg>
   );
 }
+
+/**
+ * A small solid silhouette of your podium (lectern, pedestal or stand), for the button that takes
+ * you back to it. Drawn on a 24-unit square, like the app's other icons.
+ */
+export function PodiumIcon({ style, size = 26, color }: { style: Design['podium']['style']; size?: number; color: string }) {
+  const shapes: Record<Design['podium']['style'], string[]> = {
+    // sloping top with its ledge, a tapering body, a plinth and a round foot
+    lectern: [
+      'M0.5 1.2 H23.5 V2.2 L22.4 5.2 H1.6 L0.5 2.2 Z',
+      'M3.9 5.6 H20.1 L17.8 20.4 H6.2 Z',
+      'M5.8 20.7 H18.2 V21.6 H5.8 Z',
+      'M3.6 22.6 A8.4 1.3 0 1 0 20.4 22.6 A8.4 1.3 0 1 0 3.6 22.6 Z',
+    ],
+    // a wide top over a fluted column on a stepped base
+    pedestal: [
+      'M1 1 H23 V2.6 H1 Z',
+      'M3.4 2.6 H20.6 V3.5 H3.4 Z',
+      'M3.9 3.5 Q12 6.3 20.1 3.5 Z',
+      'M8.2 4.4 H15.8 L14.7 19.2 H9.3 Z',
+      'M5.4 19.2 H18.6 V20.6 H5.4 Z',
+      'M3 20.8 H21 V23.2 H3 Z',
+    ],
+    // a table top and apron on two curving legs joined by a stretcher
+    stand: [
+      'M0.5 4 H23.5 V5.7 H0.5 Z',
+      'M1.4 5.7 H22.6 V8.6 H1.4 Z',
+      'M1.7 8.6 H4.3 Q3.4 15 4.4 22 H2.6 Q1.2 15 1.7 8.6 Z',
+      'M22.3 8.6 H19.7 Q20.6 15 19.6 22 H21.4 Q22.8 15 22.3 8.6 Z',
+      'M3.2 15.4 H20.8 V16.6 H3.2 Z',
+    ],
+  };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {shapes[style].map((d) => (
+        <Path key={d} d={d} fill={color} />
+      ))}
+    </Svg>
+  );
+}
