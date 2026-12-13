@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, Mask, Path, Rect } from 'react-native-svg';
 
 import { Icon, type IconName } from '@/components/ui';
 import { PALETTES } from '@/lib/design';
@@ -14,6 +15,34 @@ function IconButton({ name, label, color, onPress }: { name: IconName; label: st
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}>
       <Icon name={name} size={26} color={color} />
     </Pressable>
+  );
+}
+
+/** Material Design's book, on a 24-unit square. */
+const BOOK = 'M18 21.98Q18.84 21.98 19.43 21.4Q20.02 20.81 20.02 20.02V3.98Q20.02 3.19 19.43 2.6Q18.84 2.02 18 2.02H12V9L9.52 7.5L6.98 9V2.02H6Q5.16 2.02 4.57 2.6Q3.98 3.19 3.98 3.98V20.02Q3.98 20.81 4.57 21.4Q5.16 21.98 6 21.98Z';
+/** A bold plus over the book's bottom-right corner: a little bigger than the stock "book-plus" icon's. */
+const PLUS_C = 20;
+const PLUS_ARM = 5.2;
+const PLUS_W = 2.7;
+const plus = (grow = 0) => {
+  const a = PLUS_ARM + grow;
+  const w = PLUS_W / 2 + grow;
+  return `M${PLUS_C - w} ${PLUS_C - a}H${PLUS_C + w}V${PLUS_C - w}H${PLUS_C + a}V${PLUS_C + w}H${PLUS_C + w}V${PLUS_C + a}H${PLUS_C - w}V${PLUS_C + w}H${PLUS_C - a}V${PLUS_C - w}H${PLUS_C - w}Z`;
+};
+
+/** Add a book: a book with a plus in front, cut clear of it by a thin gap so it reads over any backdrop. */
+function AddBookIcon({ color, size = 26 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 26 26">
+      <Defs>
+        <Mask id="addBookGap" maskUnits="userSpaceOnUse" x="0" y="0" width="26" height="26">
+          <Rect x="0" y="0" width="26" height="26" fill="#fff" />
+          <Path d={plus(1.5)} fill="#000" />
+        </Mask>
+      </Defs>
+      <Path d={BOOK} fill={color} mask="url(#addBookGap)" />
+      <Path d={plus()} fill={color} />
+    </Svg>
   );
 }
 
@@ -44,7 +73,9 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
         <Text style={[styles.caption, { color: p.ink }]}>Discover</Text>
       </Pressable>
       <View style={[styles.side, { justifyContent: 'flex-end' }]}>
-        <IconButton color={p.ink} name="book-plus" label="Add a book" onPress={() => router.push('/book/new')} />
+        <Pressable onPress={() => router.push('/book/new')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Add a book" style={styles.iconButton}>
+          <AddBookIcon color={p.ink} />
+        </Pressable>
         <IconButton color={p.ink} name="cog-outline" label="Settings" onPress={() => router.push('/customize')} />
       </View>
     </View>
