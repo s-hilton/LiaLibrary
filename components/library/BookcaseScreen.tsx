@@ -35,13 +35,10 @@ function Ctl({ icon, label, bg, color, onPress }: { icon: IconName; label: strin
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 const ROW_HEIGHT = 100; // until the space is measured
-const SHELVES = 5; // until the space is measured
-const MOST_SHELVES = 7; // on a very tall screen
-const FEWEST_SHELVES = 3; // on a very short one
+const SHELVES = 5;
 const PHONE_WIDTH = 600; // narrower than this is a phone
-// The shortest a shelf may be before the frame shows one shelf fewer: taller on a phone, whose covers
-// are otherwise too small to make out, so a phone shows fewer, bigger books.
-const COMFORT_ROW = { phone: 124, wide: 112 };
+const PHONE_ROW = 100; // on a phone, the frame shows a shelf fewer rather than shelves shorter than this
+const PHONE_FOOT_ROOM = 84; // on a phone, room under the bookcase for the book-list scroll in the corner
 const MAX_WIDTH = 1100; // how wide a bookcase grows on a big screen
 const MIN_ROW = 70; // the shortest a shelf gets before a tall bookcase stands further forward instead
 const SINK = 34; // how far in front of the wall the bookcase stands: floor showing beside its feet
@@ -62,6 +59,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const [width, setWidth] = useState(0);
   const [screenH, setScreenH] = useState(0); // the whole screen, top bar included
   const [area, setArea] = useState({ y: 0, width: 0, height: 0 }); // below the top bar
+  const [fullHeight, setFullHeight] = useState(0); // that space at its tallest, before the decorating tray takes some
   const [caseTop, setCaseTop] = useState(0); // where the bookcase starts, below its plaque
   const [caseBottom, setCaseBottom] = useState(0); // where the bookcase meets the floor, in the scroll content
   const [contentH, setContentH] = useState(0);
@@ -70,7 +68,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const label = shelfLabel(shelf, library);
   const shelfBack = bookcaseLook(design, shelf).back;
 
-  // The frame shows as many shelves as fit the screen with covers big enough to see, sized so the bookcase reaches from under its plaque down to the
+  // The frame shows five shelves, sized so the bookcase reaches from under its plaque down to the
   // floor; the shelves inside scroll up and down past them, as many as the books need. The floor
   // meets the wall at the same height on screen as in the podium room, so turning from one to the
   // other the floor runs on level; the bookcase stands a little in front of that line.
@@ -78,20 +76,24 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const caseFloor = wallLine + SINK;
   // A tall bookcase (an arched or gothic top) that won't fit above that spot with shelves of a
   // usable height stands further forward on the floor instead, so it never rides up over its plaque.
-  const comfort = area.width > 0 && area.width < PHONE_WIDTH ? COMFORT_ROW.phone : COMFORT_ROW.wide;
+  // On a phone, whose covers are otherwise too small to make out, the bookcase stands further forward
+  // and reaches down to just above the book-list scroll, so it's as tall as the screen allows and
+  // still all on it; and it shows a shelf or two fewer rather than shelves shorter than PHONE_ROW.
+  const phone = area.width > 0 && area.width < PHONE_WIDTH;
+  const floorAt = phone && fullHeight ? Math.max(caseFloor, fullHeight - PHONE_FOOT_ROOM) : caseFloor;
   const fitWith = (n: number) => {
     const shortest = geometry(bookcaseLook(design, shelf).style, width, n, MIN_ROW).height;
-    const room = Math.max(caseFloor - caseTop, shortest);
+    const room = Math.max(floorAt - caseTop, shortest);
     return { room, ...fitBookcase(shelf, design, width, room, n, MIN_ROW) };
   };
-  // The most shelves whose books are still a comfortable size; on a short screen, the fewest.
   const best = (() => {
     if (!width || !caseTop) return null;
-    for (let n = MOST_SHELVES; n > FEWEST_SHELVES; n--) {
+    if (!phone) return fitWith(SHELVES);
+    for (let n = SHELVES; n > 3; n--) {
       const f = fitWith(n);
-      if (f.rowHeight >= comfort) return f;
+      if (f.rowHeight >= PHONE_ROW) return f;
     }
-    return fitWith(FEWEST_SHELVES);
+    return fitWith(3);
   })();
   const room = best?.room ?? 0;
   const fit = best && room > 0 ? best : { rows: SHELVES, rowHeight: ROW_HEIGHT };
@@ -189,7 +191,11 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
         </View>
       )}
       <TopBar />
-      <View style={{ flex: 1 }} onLayout={(e) => setArea({ y: e.nativeEvent.layout.y, width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
+      <View style={{ flex: 1 }} onLayout={(e) => {
+        const { y, width: w, height: h } = e.nativeEvent.layout;
+        setArea({ y, width: w, height: h });
+        setFullHeight((was) => (w !== area.width ? h : Math.max(was, h)));
+      }}>
       <Depth style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={[styles.content, { minHeight: area.height }]} onContentSizeChange={(_, h) => setContentH(h)}>
         {/* The room the bookcase stands in: the same wall and floor as the podium room, drawn the
