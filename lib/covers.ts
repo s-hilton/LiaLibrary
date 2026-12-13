@@ -50,7 +50,8 @@ export function useCoverFinder() {
 
   // Hardcover by Goodreads ID: every Goodreads book still without a cover, in one request a visit.
   const hardcoverAsked = useRef(new Set<string>());
-  const hardcoverWaiting = books.filter((b) => !b.cover_url && goodreadsIdOf(b.source_key) && !hardcoverAsked.current.has(b.id)).length;
+  // Changes whenever a Goodreads book gains or loses its cover; the effect skips the ones already asked about.
+  const hardcoverWaiting = books.filter((b) => !b.cover_url && goodreadsIdOf(b.source_key)).length;
   useEffect(() => {
     if (!userId || !hardcoverWaiting) return;
     const wanted = latest.current.books.filter((b) => !b.cover_url && goodreadsIdOf(b.source_key) && !hardcoverAsked.current.has(b.id));
