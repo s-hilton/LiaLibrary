@@ -112,7 +112,7 @@ function RootNavigator() {
           <Stack.Screen name="customize/bookcase" options={{ title: 'Bookcase' }} />
         </Stack.Protected>
       </Stack>
-      {showDoor && <DoorIntro design={design} onDone={onDoorDone} onThrough={enter} />}
+      {showDoor && <DoorIntro design={design} name={library?.name ?? ''} onDone={onDoorDone} onThrough={enter} />}
     </ThemeProvider>
   );
 }
