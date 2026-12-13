@@ -3,6 +3,9 @@
 //
 // 1. All of them at once against the shared memory of covers (lib/coverCache.ts), which every
 //    library teaches: any book someone else has already found a cover for gets it straight away.
+//    Books imported from Goodreads are also asked about all at once on Hardcover (lib/hardcover.ts),
+//    by Goodreads ID, once a visit: even ones the catalogues found nothing for before, since Hardcover
+//    has most of the indie books they miss.
 // 2. The rest in the catalogues, a few books at a time, so even a library of several hundred
 //    books is done within minutes. A catalogue that turns the app away only means those books get
 //    another look on a later visit, never that the rest are left unlooked-for.
@@ -10,6 +13,7 @@ import { useEffect, useRef } from 'react';
 
 import { cachedCovers } from './coverCache';
 import { goodreadsIdOf, lookUpCover } from './discover';
+import { hardcoverCovers } from './hardcover';
 import { useLibrary } from './library';
 import type { Book } from './types';
 
@@ -37,12 +41,41 @@ export function useCoverFinder() {
   const tried = useRef(new Set<string>());
   /** Books already asked about in the shared memory this visit. */
   const remembered = useRef(new Set<string>());
-  const latest = useRef({ books, updateBook });
+  const latest = useRef({ books, updateBook, userId: library?.user_id });
   useEffect(() => {
-    latest.current = { books, updateBook };
+    latest.current = { books, updateBook, userId: library?.user_id };
   });
 
   const userId = library?.user_id;
+
+  // Hardcover by Goodreads ID: every Goodreads book still without a cover, in one request a visit.
+  const hardcoverAsked = useRef(new Set<string>());
+  const hardcoverWaiting = books.filter((b) => !b.cover_url && goodreadsIdOf(b.source_key) && !hardcoverAsked.current.has(b.id)).length;
+  useEffect(() => {
+    if (!userId || !hardcoverWaiting) return;
+    const wanted = latest.current.books.filter((b) => !b.cover_url && goodreadsIdOf(b.source_key) && !hardcoverAsked.current.has(b.id));
+    if (!wanted.length) return;
+    wanted.forEach((b) => hardcoverAsked.current.add(b.id));
+    // Each cover saved changes the count above; that must not stop this run, only signing out does.
+    const stopped = () => latest.current.userId !== userId;
+    (async () => {
+      const covers = await hardcoverCovers(wanted.map((b) => goodreadsIdOf(b.source_key)!));
+      if (!covers || stopped()) return;
+      const hits = wanted.flatMap((b) => {
+        const url = covers.get(goodreadsIdOf(b.source_key)!);
+        return url ? [[b.id, url] as const] : [];
+      });
+      for (let i = 0; i < hits.length && !stopped(); i += 10) {
+        await Promise.all(
+          hits.slice(i, i + 10).map(([id, url]) => {
+            // Only if it's still without one: the catalogue search may have found one meanwhile.
+            const now = latest.current.books.find((b) => b.id === id);
+            return now && !now.cover_url ? latest.current.updateBook(id, { cover_url: url, cover_checked_at: new Date().toISOString() }).catch(() => {}) : null;
+          })
+        );
+      }
+    })();
+  }, [userId, hardcoverWaiting]);
   // A run starts whenever books are waiting and none is in progress (a new book, or an import, adds to
   // the count); it carries on through the library's updates and picks up books added meanwhile.
   const waiting = books.filter((b) => needsCover(b)).length;

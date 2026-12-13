@@ -1,5 +1,7 @@
 // Discover and book search, backed by two catalogues side by side: Open Library
 // (https://openlibrary.org/developers/api) and Google Books, which has far more indie and ebook-only titles.
+import { hardcoverSearchCover } from './hardcover';
+
 export const GENRES = [
   'Romance', 'Fantasy', 'Romantasy', 'Contemporary', 'Historical fiction', 'Paranormal',
   'Thriller', 'Mystery', 'Horror', 'Science fiction', 'Young adult', 'Literary fiction',
@@ -310,7 +312,8 @@ async function googleBooksCover(title: string, author: string): Promise<CoverLoo
 }
 
 /**
- * Looks for a book's cover on Open Library, then on Google Books.
+ * Looks for a book's cover on Open Library, then on Google Books, then on Hardcover (strongest on
+ * indie romance and fantasy).
  * 'failed': a catalogue couldn't be reached (offline or slow). 'later': one turned us away (over its
  * limit), so this book is worth another look on a later visit, but the others can carry on now.
  */
@@ -326,6 +329,10 @@ export async function lookUpCover(title: string, author?: string | null, goodrea
   if (typeof gb === 'object') return gb;
   const byTitle = await openLibraryByTitle(t, a);
   if (typeof byTitle === 'object') return byTitle;
+  // Hardcover last: it's asked through our own server, so it's the slowest. If it can't be asked,
+  // the answer is whatever the other two gave.
+  const hc = await hardcoverSearchCover(a ? `${shortTitle(t)} ${a}` : shortTitle(t), (b) => sameBook({ title: b.title, authors: b.authors }, t, a));
+  if (typeof hc === 'object') return hc;
   const ol = byId === 'busy' || byTitle === 'busy' ? 'busy' : byId === 'failed' || byTitle === 'failed' ? 'failed' : 'none';
   if (ol === 'failed' && gb === 'failed') return 'failed';
   if (ol === 'none' && gb === 'none') return 'none';
