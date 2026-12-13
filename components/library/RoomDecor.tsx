@@ -31,18 +31,56 @@ type LayerProps = {
   onMove: (moves: { id: string; x: number; y: number }[]) => void;
 };
 
-/** Every placed item, nearer ones (lower in the room) drawn in front. Fills its parent. */
+type Room = { width: number; height: number; unit: number };
+
+/**
+ * The room's items from back to front. Lower in the room is nearer, unless one has been brought
+ * forward or sent back (its `z`); a drink on a table or desk is drawn just in front of it.
+ */
+export function drawOrder(all: RoomItem[], room: Room) {
+  const under = new Map(all.filter((it) => isDrinkKind(it.kind)).map((it) => [it.id, standingOn(it, all, itemSize, room)]));
+  const key = (it: RoomItem): number => {
+    if (it.z != null) return it.z;
+    const table = under.get(it.id);
+    return table ? key(table) + 0.0001 : it.y;
+  };
+  return { items: [...all].sort((a, b) => key(a) - key(b)), key, under };
+}
+
+/** Where an item is drawn, in the room's pixels. */
+function box(it: RoomItem, room: Room) {
+  const s = room.unit * it.scale;
+  const { w, h } = itemSize(it.kind, it);
+  const left = it.x * room.width - (w * s) / 2;
+  const bottom = it.y * room.height;
+  return { left, right: left + w * s, top: bottom - h * s, bottom };
+}
+const overlap = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/**
+ * The new `z` that puts item `id` just in front of (dir 1) or behind (dir -1) the next thing it
+ * overlaps that way, or null if nothing overlaps it on that side.
+ */
+export function restack(all: RoomItem[], id: string, dir: 1 | -1, room: Room): number | null {
+  const { items, key } = drawOrder(all, room);
+  const i = items.findIndex((it) => it.id === id);
+  if (i < 0) return null;
+  const mine = box(items[i], room);
+  let j = i + dir;
+  while (j >= 0 && j < items.length && !overlap(mine, box(items[j], room))) j += dir;
+  if (j < 0 || j >= items.length) return null;
+  // Halfway between it and whatever comes after it (or before it), so nothing else changes place.
+  const here = key(items[j]);
+  const beyond = items[j + dir] && items[j + dir].id !== id ? key(items[j + dir]) : here + dir * 0.02;
+  const z = Math.abs(beyond - here) > 1e-6 ? (here + beyond) / 2 : here + dir * 1e-4;
+  return z;
+}
+
+/** Every placed item, nearer ones drawn in front (see drawOrder). Fills its parent. */
 export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, selected, onSelect, onMove }: LayerProps) {
   if (width <= 0) return null;
   const room = { width, height, unit: roomUnit(width) };
-  // A drink standing on a table or desk is drawn just in front of it; everything else by how low it stands.
-  const under = new Map(design.roomItems.filter((it) => isDrinkKind(it.kind)).map((it) => [it.id, standingOn(it, design.roomItems, itemSize, room)]));
-  const depth = (it: RoomItem) => {
-    const table = under.get(it.id);
-    return table ? table.y + 0.0001 : it.y;
-  };
-  // The one picked up comes to the front while decorating, so it can always be seen and dragged.
-  const items = [...design.roomItems].sort((a, b) => (decorating ? Number(a.id === selected) - Number(b.id === selected) : 0) || depth(a) - depth(b));
+  const { items, under } = drawOrder(design.roomItems, room);
   const move = (id: string, x: number, y: number) => {
     const it = design.roomItems.find((i) => i.id === id);
     if (!it) return;
@@ -135,9 +173,9 @@ export function placeNew(kind: RoomItemKind, design: Design, floorFraction: numb
   return { id: newId(), kind, x: side, y: wall ? floorFraction * (0.45 + step * 0.05) : Math.min(0.98, floorFraction + 0.06 + step * 0.06), scale: 1 };
 }
 
-function Ctl({ icon, label, onPress, bg, color }: { icon: IconName; label: string; onPress: () => void; bg: string; color: string }) {
+function Ctl({ icon, label, onPress, bg, color, disabled }: { icon: IconName; label: string; onPress: () => void; bg: string; color: string; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} style={[styles.ctl, { backgroundColor: bg }]} accessibilityLabel={label}>
+    <Pressable onPress={onPress} disabled={disabled} style={[styles.ctl, { backgroundColor: bg }, disabled && { opacity: 0.35 }]} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }}>
       <Icon name={icon} size={22} color={color} />
     </Pressable>
   );
@@ -173,6 +211,10 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const chosen = design.roomItems.find((it) => it.id === selected) ?? null;
+  // Where Send back / Bring forward would put the chosen one (null: nothing it overlaps on that side).
+  const room = roomSize ? { ...roomSize, unit: roomUnit(roomSize.width) } : null;
+  const backZ = chosen && room ? restack(design.roomItems, chosen.id, -1, room) : null;
+  const forwardZ = chosen && room ? restack(design.roomItems, chosen.id, 1, room) : null;
   const change = (fn: (it: RoomItem) => RoomItem | null) =>
     updateDesign((d) => ({ ...d, roomItems: d.roomItems.flatMap((it) => (it.id === selected ? (fn(it) ?? []) : [it])) }));
   const hideFeature = (hidden: boolean) => updateDesign((d) => ({ ...d, roomHide: { ...d.roomHide, feature: hidden } }));
@@ -190,6 +232,8 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
           <Ctl bg={p.paper} color={p.paperInk} icon="minus" label="Smaller" onPress={() => change((it) => ({ ...it, scale: Math.max(isDrinkKind(it.kind) ? 0.3 : 0.5, +(it.scale - (isDrinkKind(it.kind) ? 0.1 : 0.15)).toFixed(2)) }))} />
           <Ctl bg={p.paper} color={p.paperInk} icon="plus" label="Bigger" onPress={() => change((it) => ({ ...it, scale: Math.min(2.2, +(it.scale + 0.15).toFixed(2)) }))} />
           <Ctl bg={p.paper} color={p.paperInk} icon="flip-horizontal" label="Flip" onPress={() => change((it) => ({ ...it, flip: !it.flip }))} />
+          <Ctl bg={p.paper} color={p.paperInk} icon="arrange-send-backward" label="Send back" disabled={backZ == null} onPress={() => backZ != null && change((it) => ({ ...it, z: backZ }))} />
+          <Ctl bg={p.paper} color={p.paperInk} icon="arrange-bring-forward" label="Bring forward" disabled={forwardZ == null} onPress={() => forwardZ != null && change((it) => ({ ...it, z: forwardZ }))} />
           <Ctl
             bg={p.paper}
             color={p.paperInk}
@@ -205,7 +249,7 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
         </View>
       ) : (
         <Text style={{ color: p.paperInk, opacity: 0.75, marginBottom: 6 }}>
-          {tab === 'rugs' ? 'Pick a rug for the floor:' : tab === 'curtains' ? 'Hang curtains at the windows, in any fabric:' : 'Drag things to move them, tap one to resize or remove it, or add more:'}
+          {tab === 'rugs' ? 'Pick a rug for the floor:' : tab === 'curtains' ? 'Hang curtains at the windows, in any fabric:' : 'Drag things to move them, tap one to resize it, put it in front of or behind things, or remove it, or add more:'}
         </Text>
       )}
       {chosen?.kind === 'photo_frame' && (
