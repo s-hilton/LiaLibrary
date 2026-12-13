@@ -1,6 +1,6 @@
 // Discover and book search, backed by two catalogues side by side: Open Library
 // (https://openlibrary.org/developers/api) and Google Books, which has far more indie and ebook-only titles.
-import { hardcoverSearchCover, hardcoverSearchRelease } from './hardcover';
+import { hardcoverSearchCover, type HardcoverBook } from './hardcover';
 import { isExactDay, normalizeReleaseDate } from './releases';
 
 export const GENRES = [
@@ -550,21 +550,31 @@ async function openLibraryRelease(title: string, author: string): Promise<Releas
   return doc?.first_publish_year ? { date: String(doc.first_publish_year) } : 'none';
 }
 
+/** The search query that finds a book on Hardcover. */
+export const hardcoverQuery = (title: string, author?: string | null) => {
+  const t = forSearch(title);
+  const a = forSearch(author ?? '');
+  return a ? `${shortTitle(t)} ${a}` : shortTitle(t);
+};
+
+/** The release date of our book among Hardcover's search results ('2027-03-04', or the year alone), or null. */
+export function releaseAmong(found: HardcoverBook[], title: string, author?: string | null): string | null {
+  const t = forSearch(title);
+  const a = forSearch(author ?? '');
+  const hit = found.find((b) => (b.release_date || b.release_year) && sameBook({ title: b.title, authors: b.authors }, t, a));
+  return hit ? normalizeReleaseDate(hit.release_date ?? (hit.release_year ? String(hit.release_year) : null)) : null;
+}
+
 /**
- * When a book was or will be released. Hardcover first: it knows upcoming books best, to the day.
- * Then Google Books (exact dates, but often a later edition's) and Open Library (the year of first
- * publication), the earlier year of the two winning.
+ * A book's release date from Google Books and Open Library, the earlier year winning, together with
+ * what Hardcover already said (`hardcover`, a year, or null). For books Hardcover hasn't an exact day for.
  */
-export async function lookUpReleaseDate(title: string, author?: string | null): Promise<ReleaseLookup> {
+export async function releaseFromOtherCatalogues(title: string, author: string | null | undefined, hardcover: string | null): Promise<ReleaseLookup> {
   const t = forSearch(title);
   const a = forSearch(author ?? '');
   if (!t) return 'none';
-  const hc = await hardcoverSearchRelease(a ? `${shortTitle(t)} ${a}` : shortTitle(t), (b) => sameBook({ title: b.title, authors: b.authors }, t, a));
-  const hcDate = typeof hc === 'object' ? normalizeReleaseDate(hc.date) : null;
-  if (isExactDay(hcDate)) return { date: hcDate };
   const [gb, ol] = await Promise.all([googleBooksRelease(t, a), openLibraryRelease(t, a)]);
-  const found = [hcDate, typeof gb === 'object' ? gb.date : null, typeof ol === 'object' ? ol.date : null].reduce<string | null>((best, d) => betterReleaseDate(best, d), null);
+  const found = [hardcover, typeof gb === 'object' ? gb.date : null, typeof ol === 'object' ? ol.date : null].reduce<string | null>((best, d) => betterReleaseDate(best, d), null);
   if (found) return { date: found };
-  // Only when no catalogue answered at all is it worth asking again soon.
-  return [hc, gb, ol].some((x) => x === 'none') ? 'none' : 'failed';
+  return gb === 'none' || ol === 'none' ? 'none' : 'failed';
 }

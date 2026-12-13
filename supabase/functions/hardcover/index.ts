@@ -6,6 +6,10 @@
 //   { "action": "search", "q": "bloom and blood eva chase", "limit": 20 }  → { "books": [Book] }
 //   { "action": "covers", "goodreads_ids": ["58613451", ...] }             → { "covers": { "58613451": "https://…" } }
 //   { "action": "book", "id": 2638553 }                                    → { "book": Book | null }
+//   { "action": "releases", "goodreads_ids": ["58613451", ...] }           → { "releases": { "58613451": "2027-03-04" } }
+//   { "action": "search_many", "queries": ["fourth wing yarros", ...] }     → { "results": [[Book], ...] }
+//     Up to 20 searches in one request to Hardcover, so a whole library is looked up in a few
+//     requests rather than hundreds (Hardcover allows about 60 a minute).
 // Only reads from Hardcover; never changes anything on the Hardcover account.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
@@ -42,7 +46,7 @@ type Book = {
 // deno-lint-ignore no-explicit-any
 type Any = any;
 
-async function hardcover(key: string, query: string, variables: Record<string, unknown> = {}): Promise<Any> {
+async function hardcover(key: string, query: string, variables: Record<string, unknown> = {}, timeoutMs = 10000): Promise<Any> {
   const res = await fetch(API, {
     method: "POST",
     headers: {
@@ -52,7 +56,7 @@ async function hardcover(key: string, query: string, variables: Record<string, u
       "user-agent": "Lore reading app (Supabase edge function)",
     },
     body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (res.status === 429) throw Object.assign(new Error("Hardcover asked us to slow down"), { status: 429 });
   if (!res.ok) throw Object.assign(new Error(`Hardcover answered ${res.status}`), { status: 502 });
@@ -159,6 +163,40 @@ Deno.serve(async (req) => {
       return json({ covers });
     }
 
+    if (body?.action === "releases") {
+      const ids = [...new Set((Array.isArray(body.goodreads_ids) ? body.goodreads_ids : []).map(String).filter((s: string) => /^\d{1,12}$/.test(s)))].slice(0, 500);
+      if (!ids.length) return json({ releases: {} });
+      // The book's first release (its release_date), else just its year.
+      const data = await hardcover(
+        key,
+        `query($ids: [String!]) { book_mappings(where: {platform_id: {_eq: 1}, external_id: {_in: $ids}}, limit: 1000) {
+          external_id book { release_date release_year } } }`,
+        { ids }
+      );
+      const releases: Record<string, string> = {};
+      for (const m of data?.book_mappings ?? []) {
+        const date = str(m.book?.release_date) ?? (num(m.book?.release_year) ? String(num(m.book?.release_year)) : null);
+        if (date && !releases[m.external_id]) releases[m.external_id] = date;
+      }
+      return json({ releases });
+    }
+
+    if (body?.action === "search_many") {
+      const queries: string[] = (Array.isArray(body.queries) ? body.queries : []).slice(0, 20).map((q: unknown) => String(q ?? "").trim().slice(0, 200));
+      if (!queries.some(Boolean)) return json({ results: queries.map(() => []) });
+      // One GraphQL request, one aliased search per query.
+      const vars: Record<string, unknown> = {};
+      const parts = queries.flatMap((q, i) => {
+        if (!q) return [];
+        vars[`q${i}`] = q;
+        return [`s${i}: search(query: $q${i}, query_type: "Book", per_page: 5, page: 1) { results }`];
+      });
+      const decl = Object.keys(vars).map((k) => `$${k}: String!`).join(", ");
+      const data = await hardcover(key, `query(${decl}) { ${parts.join(" ")} }`, vars, 25000);
+      const results = queries.map((_, i) => ((data?.[`s${i}`]?.results?.hits ?? []) as Any[]).map((h) => fromSearch(h.document)).filter((b) => b.title));
+      return json({ results });
+    }
+
     if (body?.action === "book") {
       const id = Number(body.id);
       if (!Number.isInteger(id) || id <= 0) return json({ error: "Send a book id." }, 400);
@@ -166,7 +204,7 @@ Deno.serve(async (req) => {
       return json({ book: data?.books_by_pk ? fromBook(data.books_by_pk) : null });
     }
 
-    return json({ error: "Unknown action. Use search, covers or book." }, 400);
+    return json({ error: "Unknown action. Use search, search_many, covers, releases or book." }, 400);
   } catch (e) {
     const status = (e as { status?: number }).status ?? 502;
     console.error("hardcover:", (e as Error).message);
