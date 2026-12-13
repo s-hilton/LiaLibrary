@@ -10,6 +10,7 @@ import { FilmGrain } from '@/components/library/materials';
 import { RoomDecorTray, RoomItemsLayer } from '@/components/library/RoomDecor';
 import { RoomLife } from '@/components/library/RoomLife';
 import { PodiumStage } from '@/components/library/PodiumStage';
+import { ReleaseBubbles } from '@/components/library/ReleaseBubbles';
 import { backdropFloorY, floorOnScreen as wallLineOnScreen, roomWidth, WALL_SCALE } from '@/components/library/roomFrame';
 import { TopBar } from '@/components/library/TopBar';
 import { notify } from '@/lib/confirm';
@@ -18,6 +19,7 @@ import { serif } from '@/lib/fonts';
 import { Icon } from '@/components/ui';
 import { useDecoratingTray } from '@/lib/decoratingNow';
 import { useLibrary } from '@/lib/library';
+import { justReleased, useToday } from '@/lib/releases';
 import { useDecorUndo } from '@/lib/useDecorUndo';
 
 /**
@@ -27,7 +29,15 @@ import { useDecorUndo } from '@/lib/useDecorUndo';
  * and you swipe or scroll sideways to see the rest. The top bar and Decorate button stay put.
  */
 export default function RoomScreen() {
-  const { library, design, readingBooks, currentBook, settleBook, updateDesign } = useLibrary();
+  const { library, design, books, readingBooks, currentBook, settleBook, updateDesign, updateBook } = useLibrary();
+  const today = useToday();
+  // Books you were waiting for that have just come out float by in bubbles until popped (or for a week).
+  const [popped, setPopped] = useState<Set<string>>(() => new Set());
+  const newlyOut = books.filter((b) => justReleased(b, today) && !popped.has(b.id));
+  const popBubble = (id: string) => {
+    setPopped((s) => new Set(s).add(id)); // gone at once; saved in the background
+    updateBook(id, { release_popped: true }).catch(() => setPopped((s) => { const next = new Set(s); next.delete(id); return next; }));
+  };
   const [size, setSize] = useState({ width: 0, height: 0 });
   const params = useLocalSearchParams<{ decorate?: string }>();
   const [decorating, setDecorating] = useState(!!params.decorate);
@@ -199,6 +209,7 @@ export default function RoomScreen() {
       {decorating && placed}
       </View>
       </ScrollView>
+      {!decorating && <ReleaseBubbles books={newlyOut} width={size.width} height={size.height} top={topH} palette={p} onPop={(b) => popBubble(b.id)} />}
       <View pointerEvents="box-none" style={styles.topBar} onLayout={(e) => setTopH(e.nativeEvent.layout.height)}>
         <TopBar showHome={false} />
       </View>

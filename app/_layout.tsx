@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { PALETTES } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useCoverFinder } from '@/lib/covers';
+import { useReleaseFinder } from '@/lib/releaseFinder';
 import { useSpiceFinder } from '@/lib/spiceFinder';
 import { LibraryProvider, useLibrary } from '@/lib/library';
 import { MotionProvider, useMotion } from '@/lib/motion';
@@ -53,6 +54,7 @@ function RootNavigator() {
   const { enter } = useMotion();
   useCoverFinder(); // books without a cover get one in the background
   useSpiceFinder(); // and books without a spice level get one
+  useReleaseFinder(); // and a release date, and books you were waiting for are noticed when they come out
   const palette = PALETTES[design.palette];
   const showDoor = !!session && !!library && !doorOpened;
 

@@ -5,6 +5,7 @@ import { Body, Button, Chip, ChipRow, ErrorText, Field, Flames, Section, Stars, 
 import { GENRES } from '@/lib/discover';
 import { today, useLibrary } from '@/lib/library';
 import { customShelves, isValidDate, shelfLabel } from '@/lib/queries';
+import { isReleaseDate, isReleased, releaseLabel } from '@/lib/releases';
 import type { Book, BookStatus } from '@/lib/types';
 
 export type BookFormValues = {
@@ -24,6 +25,8 @@ export type BookFormValues = {
   copy_links: string;
   finished_on: string;
   total_pages: string;
+  /** YYYY-MM-DD, YYYY-MM or YYYY; empty when unknown. */
+  release_date: string;
   tagIds: string[];
 };
 
@@ -43,6 +46,7 @@ export const formFromBook = (b?: Book): BookFormValues => ({
   copy_links: (b?.copy_links ?? []).join('\n'),
   finished_on: b?.finished_on ?? '',
   total_pages: b?.total_pages ? String(b.total_pages) : '',
+  release_date: b?.release_date ?? '',
   tagIds: b?.tagIds ?? [],
 });
 
@@ -62,6 +66,8 @@ export function formToColumns(v: BookFormValues) {
   let finished = v.finished_on.trim() || null;
   if (v.status === 'read' && !finished) finished = today();
   if (finished && !isValidDate(finished)) throw new Error('Finish date should look like 2026-12-08.');
+  const release = v.release_date.trim() || null;
+  if (release && !isReleaseDate(release)) throw new Error('Release date should look like 2027-03-04 (or just 2027-03, or 2027).');
   // Signed and several copies are about copies you own, so they go when it isn't owned.
   const signed = v.owned && v.signed;
   const multiple = v.owned && v.multiple_copies;
@@ -86,6 +92,7 @@ export function formToColumns(v: BookFormValues) {
     copy_links: links,
     finished_on: finished,
     total_pages: pages,
+    release_date: release,
   };
 }
 
@@ -173,6 +180,7 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
         {(value.status === 'read' || value.finished_on) && (
           <Field label="Finish date (YYYY-MM-DD)" value={value.finished_on} onChangeText={(t) => set('finished_on', t)} placeholder={today()} autoCapitalize="none" />
         )}
+        <ReleaseDateField value={value.release_date} onChange={(t) => set('release_date', t)} />
         <Field label="Total pages (optional)" value={value.total_pages} onChangeText={(t) => set('total_pages', t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" placeholder="384" />
         <Toggle label="I own a physical copy" value={value.owned} onChange={(v) => set('owned', v)} />
         {value.owned && (
@@ -203,6 +211,34 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
           </View>
         )}
       </Section>
+    </View>
+  );
+}
+
+/** The release date box, saying what the date typed means as you type it. */
+export function ReleaseDateField({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+  const date = value.trim();
+  return (
+    <View>
+      <Field
+        label="Release date (YYYY-MM-DD, or just the year)"
+        value={value}
+        onChangeText={(t) => onChange(t.replace(/[^0-9-]/g, ''))}
+        placeholder="e.g. 2027-03-04"
+        autoCapitalize="none"
+        keyboardType="numbers-and-punctuation"
+        maxLength={10}
+        autoFocus={autoFocus}
+      />
+      {!!date && (
+        <Body muted style={{ fontSize: 12, marginTop: -6, marginBottom: 12 }}>
+          {isReleaseDate(date)
+            ? isReleased(date)
+              ? releaseLabel(date)
+              : `${releaseLabel(date)}. It will glow on its shelf the day it comes out.`
+            : 'Type it like 2027-03-04.'}
+        </Body>
+      )}
     </View>
   );
 }

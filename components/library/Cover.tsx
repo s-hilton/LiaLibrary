@@ -1,10 +1,11 @@
 // A book standing face-out on a shelf: its cover picture with the title along the bottom so it can
 // always be read, or, for a book with no cover picture, a drawn cover in the book's own colour.
-import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { hashString, isDark, shade, type Palette, type SpineStyleId } from '@/lib/design';
 import { serif } from '@/lib/fonts';
+import { nativeDriver, useMotion } from '@/lib/motion';
 import type { Book } from '@/lib/types';
 
 import { TEXTURES } from './materials';
@@ -31,25 +32,31 @@ type Props = {
   spineStyle: SpineStyleId;
   shelfHeight: number;
   onPress?: () => void;
+  /** It's just come out, after you shelved it: it glows (lib/releases.ts). */
+  glowing?: boolean;
 };
 
-export function Cover({ book, palette, spineStyle, shelfHeight, onPress }: Props) {
+export function Cover({ book, palette, spineStyle, shelfHeight, onPress, glowing }: Props) {
   const { width, height, color } = coverMetrics(book, palette, shelfHeight);
   const [broken, setBroken] = useState<string | null>(null);
   const picture = book.cover_url && book.cover_url !== broken ? book.cover_url : null;
   const titleSize = Math.max(7, Math.min(11, width * 0.14));
 
-  return (
+  const cover = (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       // Preview covers (setup, customize) are decoration inside another button.
       accessible={!!onPress}
       role={onPress ? 'button' : 'none'}
-      aria-label={onPress ? `${book.title}${book.author ? ` by ${book.author}` : ''}` : undefined}
+      aria-label={
+        onPress
+          ? `${book.title}${book.author ? ` by ${book.author}` : ''}${glowing ? ', just released' : ''}`
+          : undefined
+      }
       style={({ pressed }) => [
         styles.book,
-        { width, height, backgroundColor: color, borderColor: shade(color, -0.45), transform: [{ translateY: pressed ? -6 : 0 }] },
+        { width, height, backgroundColor: color, borderColor: glowing ? '#ffe08a' : shade(color, -0.45), transform: [{ translateY: pressed ? -6 : 0 }] },
       ]}>
       {picture ? (
         <>
@@ -66,8 +73,36 @@ export function Cover({ book, palette, spineStyle, shelfHeight, onPress }: Props
       {/* the hinge where the cover meets the spine, and a sheen across the front */}
       <View pointerEvents="none" style={[styles.hinge, { backgroundColor: 'rgba(0,0,0,0.28)' }]} />
       <View pointerEvents="none" style={[styles.hingeLight, { left: 4 }]} />
+      {glowing && <CoverGlow />}
     </Pressable>
   );
+  return cover;
+}
+
+/**
+ * The cover itself glowing: a warm golden light from its edges and over its face, gently brightening
+ * and fading. It stays within the cover, so the shelf around it doesn't light up. Still, with Reduce
+ * Motion on.
+ */
+function CoverGlow() {
+  const { reduced } = useMotion();
+  const [pulse] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reduced) {
+      pulse.setValue(1);
+      return;
+    }
+    pulse.setValue(0);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 1200, easing: Easing.inOut(Easing.sin), useNativeDriver: nativeDriver }),
+        Animated.timing(pulse, { toValue: 0, duration: 1200, easing: Easing.inOut(Easing.sin), useNativeDriver: nativeDriver }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, reduced]);
+  return <Animated.View pointerEvents="none" style={[styles.glow, { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }]} />;
 }
 
 /** A cover for a book with no picture: its colour, title and author, finished like the chosen spines. */
@@ -122,5 +157,12 @@ const styles = StyleSheet.create({
   frame: { position: 'absolute', borderWidth: 1 },
   band: { position: 'absolute', left: 0, right: 0, height: 3 },
   drawnText: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  glow: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    borderWidth: 2,
+    borderColor: '#ffe08a',
+    backgroundColor: 'rgba(255, 222, 130, 0.22)',
+    boxShadow: 'inset 0px 0px 12px 4px rgba(255, 214, 107, 0.9)',
+  },
   drawnTitle: { fontFamily: serif, fontWeight: '700', textAlign: 'center' },
 });
