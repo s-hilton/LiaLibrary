@@ -35,7 +35,13 @@ function Ctl({ icon, label, bg, color, onPress }: { icon: IconName; label: strin
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 const ROW_HEIGHT = 100; // until the space is measured
-const SHELVES = 5;
+const SHELVES = 5; // until the space is measured
+const MOST_SHELVES = 7; // on a very tall screen
+const FEWEST_SHELVES = 3; // on a very short one
+const PHONE_WIDTH = 600; // narrower than this is a phone
+// The shortest a shelf may be before the frame shows one shelf fewer: taller on a phone, whose covers
+// are otherwise too small to make out, so a phone shows fewer, bigger books.
+const COMFORT_ROW = { phone: 124, wide: 112 };
 const MAX_WIDTH = 1100; // how wide a bookcase grows on a big screen
 const MIN_ROW = 70; // the shortest a shelf gets before a tall bookcase stands further forward instead
 const SINK = 34; // how far in front of the wall the bookcase stands: floor showing beside its feet
@@ -64,7 +70,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const label = shelfLabel(shelf, library);
   const shelfBack = bookcaseLook(design, shelf).back;
 
-  // The frame shows five shelves, sized so the bookcase reaches from under its plaque down to the
+  // The frame shows as many shelves as fit the screen with covers big enough to see, sized so the bookcase reaches from under its plaque down to the
   // floor; the shelves inside scroll up and down past them, as many as the books need. The floor
   // meets the wall at the same height on screen as in the podium room, so turning from one to the
   // other the floor runs on level; the bookcase stands a little in front of that line.
@@ -72,9 +78,23 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const caseFloor = wallLine + SINK;
   // A tall bookcase (an arched or gothic top) that won't fit above that spot with shelves of a
   // usable height stands further forward on the floor instead, so it never rides up over its plaque.
-  const shortest = width ? geometry(bookcaseLook(design, shelf).style, width, SHELVES, MIN_ROW).height : 0;
-  const room = caseTop ? Math.max(caseFloor - caseTop, shortest) : 0;
-  const fit = width && caseTop && room > 0 ? fitBookcase(shelf, design, width, room, SHELVES, MIN_ROW) : { rows: SHELVES, rowHeight: ROW_HEIGHT };
+  const comfort = area.width > 0 && area.width < PHONE_WIDTH ? COMFORT_ROW.phone : COMFORT_ROW.wide;
+  const fitWith = (n: number) => {
+    const shortest = geometry(bookcaseLook(design, shelf).style, width, n, MIN_ROW).height;
+    const room = Math.max(caseFloor - caseTop, shortest);
+    return { room, ...fitBookcase(shelf, design, width, room, n, MIN_ROW) };
+  };
+  // The most shelves whose books are still a comfortable size; on a short screen, the fewest.
+  const best = (() => {
+    if (!width || !caseTop) return null;
+    for (let n = MOST_SHELVES; n > FEWEST_SHELVES; n--) {
+      const f = fitWith(n);
+      if (f.rowHeight >= comfort) return f;
+    }
+    return fitWith(FEWEST_SHELVES);
+  })();
+  const room = best?.room ?? 0;
+  const fit = best && room > 0 ? best : { rows: SHELVES, rowHeight: ROW_HEIGHT };
   const shelfCount = fit.rows;
   const rowHeight = fit.rowHeight;
   const shelves = width ? bookcaseShelves(shelf, onShelf, design, width, rowHeight, shelfCount) : [];
@@ -91,11 +111,11 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   };
 
   /** A decoration's stored position for shelf `index`, counting down from the top. */
-  const at = (index: number) => shelfPosition(index, shelfCount);
+  const at = (index: number) => shelfPosition(index);
   /** The shelf a decoration is drawn on: one that didn't fit on its own shelf is drawn on the next one down. */
   const drawnShelf = (k: Knickknack) => {
     const i = shelves.findIndex((items) => items.some((it) => it.type === 'knick' && it.k.id === k.id));
-    return i >= 0 ? i : shelfIndexOf(k, shelfCount);
+    return i >= 0 ? i : shelfIndexOf(k);
   };
   const decorRoom = width ? decorationRoom(shelf, design, width, rowHeight, shelfCount) : null;
   /** Whether a decoration of `kind` fits on shelf `index` beside the ones already there (leaving out `except`). */
