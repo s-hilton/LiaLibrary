@@ -1,4 +1,5 @@
 // Pure helpers for filtering and summarising books (no network, easy to test).
+import type { BookSort } from './design';
 import { gatherSeries } from './series';
 import { CUSTOM_SHELF_COLUMN, CUSTOM_SHELVES, type Book, type BookStatus, type CustomShelf, type Library, type ShelfKey } from './types';
 
@@ -29,6 +30,45 @@ export const shelfBooks = (books: Book[], shelf: ShelfKey) =>
       .filter((b) => b.status === shelf)
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.title.localeCompare(b.title))
   );
+
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+/** A title as a library files it: without a leading "The", "A" or "An". */
+export const titleKey = (title: string) => title.trim().replace(/^(the|an?)\s+/i, '');
+
+const SUFFIX = /^(jr|sr|ii|iii|iv|phd|md)\.?$/i;
+/** An author's last name for sorting, then the rest of their name: "Sarah J. Maas" → "Maas", "Sarah J."; "Maas, Sarah J." too. */
+export function authorKey(author: string): [string, string] {
+  const name = author.split(/\s*(?:&|\band\b|;)\s*/i)[0]?.trim() ?? ''; // the first of several authors
+  if (name.includes(',')) {
+    const [last, ...rest] = name.split(',');
+    const first = rest.join(',').trim();
+    if (first && !SUFFIX.test(first)) return [last.trim(), first];
+  }
+  const words = name.replace(/,/g, ' ').split(/\s+/).filter(Boolean);
+  while (words.length > 1 && SUFFIX.test(words[words.length - 1])) words.pop();
+  const last = words.pop() ?? '';
+  return [last, words.join(' ')];
+}
+
+/**
+ * A bookcase's books in the order it's set to (the filter button on the bookcase): as they were added,
+ * by title, or by author's last name (a series by one author staying together, in series order). Free
+ * move starts from the order they were added; where each book stands is then up to you (Bookcase.tsx).
+ */
+export function arrangeBooks(books: Book[], shelf: ShelfKey, sort: BookSort = 'added') {
+  const onShelf = shelfBooks(books, shelf);
+  if (sort === 'title') return [...onShelf].sort((a, b) => collator.compare(titleKey(a.title), titleKey(b.title)));
+  if (sort === 'author') {
+    const keyed = onShelf.map((b) => ({ b, k: authorKey(b.author ?? '') }));
+    keyed.sort((x, y) => {
+      if (!x.k[0] !== !y.k[0]) return x.k[0] ? -1 : 1; // books with no author go last
+      return collator.compare(x.k[0], y.k[0]) || collator.compare(x.k[1], y.k[1]) || collator.compare(titleKey(x.b.title), titleKey(y.b.title));
+    });
+    return gatherSeries(keyed.map((x) => x.b));
+  }
+  return onShelf;
+}
 
 export type BookFilter = {
   author?: string; // case-insensitive "contains"
