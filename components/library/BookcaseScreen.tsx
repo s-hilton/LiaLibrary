@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
@@ -8,6 +9,7 @@ import { bookcaseLook, KNICKKNACK_GROUPS, KNICKKNACKS, PALETTES, shade, type Kni
 import { serif } from '@/lib/fonts';
 import { useDecoratingTray } from '@/lib/decoratingNow';
 import { useKeptScroll } from '@/lib/useKeptScroll';
+import { usePinchSteps } from '@/lib/usePinchSteps';
 import { useLibrary } from '@/lib/library';
 import { useDecorUndo } from '@/lib/useDecorUndo';
 import { shelfBooks, shelfLabel } from '@/lib/queries';
@@ -45,8 +47,19 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const ROW_HEIGHT = 100; // until the space is measured
 const SHELVES = 5;
 const PHONE_WIDTH = 600; // narrower than this is a phone
-const PHONE_ROW = 100; // on a phone, the frame shows a shelf fewer rather than shelves shorter than this
-const PHONE_FOOT_ROOM = 84; // on a phone, room under the bookcase for the book-list scroll in the corner
+const SHORT_SCREEN = 600; // below the top bar, a space shorter than this (a phone on its side, a Duo or Fold opened wide) is laid out like a phone
+const READABLE_ROW = 110; // the shortest a shelf gets on any screen before the bookcase grows taller or shows a shelf fewer, so covers are easy to make out
+const FEWEST_SHELVES = 2;
+// Pinching (or the zoom buttons) shows anywhere from ZOOM_MIN to ZOOM_MAX shelves in the frame, with
+// as many books on each as fit at that size. Zoomed in, the shelves may grow past the usual tallest.
+const ZOOM_MIN = 2;
+const ZOOM_MAX = 6;
+const ZOOM_MIN_ROW = 44;
+const ZOOM_MAX_ROW = 360;
+const zoomKey = (shelf: ShelfKey) => `bookcase-zoom:${shelf}`;
+/** Each bookcase's zoom, kept while the app is open (and saved, for next time). */
+const keptZoom = new Map<ShelfKey, number>();
+const FOOT_ROOM = 84; // when the bookcase stands forward, room under it for the book-list scroll in the corner
 const MAX_WIDTH = 1100; // how wide a bookcase grows on a big screen
 const MIN_ROW = 70; // the shortest a shelf gets before a tall bookcase stands further forward instead
 const SINK = 34; // how far in front of the wall the bookcase stands: floor showing beside its feet
@@ -85,29 +98,65 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const caseFloor = wallLine + SINK;
   // A tall bookcase (an arched or gothic top) that won't fit above that spot with shelves of a
   // usable height stands further forward on the floor instead, so it never rides up over its plaque.
-  // On a phone, whose covers are otherwise too small to make out, the bookcase stands further forward
-  // and reaches down to just above the book-list scroll, so it's as tall as the screen allows and
-  // still all on it; and it shows a shelf or two fewer rather than shelves shorter than PHONE_ROW.
-  const phone = area.width > 0 && area.width < PHONE_WIDTH;
-  const floorAt = phone && fullHeight ? Math.max(caseFloor, fullHeight - PHONE_FOOT_ROOM) : caseFloor;
-  const fitWith = (n: number) => {
-    const shortest = geometry(bookcaseLook(design, shelf).style, width, n, MIN_ROW).height;
+  // Covers are only as big as the shelves are tall, and nobody should have to squint at them, on any
+  // screen: a phone, a tablet, or a Duo or Fold opened out wide but not tall. So where five shelves
+  // would come out shorter than READABLE_ROW, the bookcase first stands further forward, reaching down
+  // to just above the book-list scroll so it's as tall as the screen allows, and then shows a shelf
+  // or more fewer (the rest scroll past) until the shelves are tall enough.
+  const phone = area.width > 0 && (area.width < PHONE_WIDTH || (fullHeight > 0 && fullHeight < SHORT_SCREEN));
+  const tallFloor = fullHeight ? Math.max(caseFloor, fullHeight - FOOT_ROOM) : caseFloor;
+  const fitWith = (n: number, floorAt: number, minRow = MIN_ROW, maxRow?: number) => {
+    const shortest = geometry(bookcaseLook(design, shelf).style, width, n, minRow).height;
     const room = Math.max(floorAt - caseTop, shortest);
-    return { room, ...fitBookcase(shelf, design, width, room, n, MIN_ROW) };
+    return { room, ...fitBookcase(shelf, design, width, room, n, minRow, maxRow) };
   };
+  // Zoomed by a pinch: that many shelves, standing forward only if it needs to for readable covers.
+  const [zoomRows, setZoomRows] = useState<number | null>(() => keptZoom.get(shelf) ?? null);
+  useEffect(() => {
+    if (keptZoom.has(shelf)) return;
+    AsyncStorage.getItem(zoomKey(shelf))
+      .then((v) => {
+        const n = Number(v);
+        if (n >= ZOOM_MIN && n <= ZOOM_MAX) {
+          keptZoom.set(shelf, n);
+          setZoomRows(n);
+        }
+      })
+      .catch(() => {});
+  }, [shelf]);
   const best = (() => {
     if (!width || !caseTop) return null;
-    if (!phone) return fitWith(SHELVES);
-    for (let n = SHELVES; n > 3; n--) {
-      const f = fitWith(n);
-      if (f.rowHeight >= PHONE_ROW) return f;
+    if (zoomRows != null) {
+      const standing = fitWith(zoomRows, caseFloor, ZOOM_MIN_ROW, ZOOM_MAX_ROW);
+      return !phone && standing.rowHeight >= READABLE_ROW ? standing : fitWith(zoomRows, tallFloor, ZOOM_MIN_ROW, ZOOM_MAX_ROW);
     }
-    return fitWith(3);
+    if (!phone) {
+      const standing = fitWith(SHELVES, caseFloor);
+      if (standing.rowHeight >= READABLE_ROW) return standing;
+    }
+    for (let n = SHELVES; n > FEWEST_SHELVES; n--) {
+      const f = fitWith(n, tallFloor);
+      if (f.rowHeight >= READABLE_ROW) return f;
+    }
+    return fitWith(FEWEST_SHELVES, tallFloor);
   })();
   const room = best?.room ?? 0;
   const fit = best && room > 0 ? best : { rows: SHELVES, rowHeight: ROW_HEIGHT };
   const shelfCount = fit.rows;
   const rowHeight = fit.rowHeight;
+  /** Pinch out (1) for fewer, bigger shelves; pinch in (-1) for more, smaller ones. */
+  const zoom = useCallback(
+    (dir: 1 | -1) => {
+      if (decorating) return;
+      const next = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, shelfCount - dir));
+      if (next === shelfCount) return;
+      keptZoom.set(shelf, next);
+      setZoomRows(next);
+      AsyncStorage.setItem(zoomKey(shelf), String(next)).catch(() => {});
+    },
+    [decorating, shelfCount, shelf]
+  );
+  const { attach: pinchArea, handlers: pinchHandlers } = usePinchSteps(zoom);
   const shelves = width ? bookcaseShelves(shelf, onShelf, design, width, rowHeight, shelfCount) : [];
   const { ref: pageRef, onScroll: onPageScroll, onContentSizeChange: onPageSize } = useKeptScroll<ScrollViewInstance>(`bookcase:${shelf}`);
   const [topShelf, setTopShelf] = useState(0); // the shelf at the top of the frame, as the shelves scroll
@@ -201,7 +250,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
         </View>
       )}
       <TopBar />
-      <View style={{ flex: 1 }} onLayout={(e) => {
+      <View ref={pinchArea} {...pinchHandlers} style={{ flex: 1 }} onLayout={(e) => {
         if (!shown(e)) return;
         const { y, width: w, height: h } = e.nativeEvent.layout;
         setArea({ y, width: w, height: h });
@@ -281,6 +330,17 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
               </>
             )}
           </View>
+          {/* On a phone you pinch to zoom; a bigger screen (maybe with a mouse) has buttons too. */}
+          {!phone && !decorating && (
+            <View style={styles.zoomButtons}>
+              <Pressable onPress={() => zoom(-1)} disabled={shelfCount >= ZOOM_MAX} style={[styles.zoomButton, { borderColor: palette.ink }, shelfCount >= ZOOM_MAX && styles.zoomOff]} accessibilityRole="button" accessibilityLabel="Zoom out: more shelves, smaller books">
+                <Icon name="magnify-minus-outline" size={18} color={palette.ink} />
+              </Pressable>
+              <Pressable onPress={() => zoom(1)} disabled={shelfCount <= ZOOM_MIN} style={[styles.zoomButton, { borderColor: palette.ink }, shelfCount <= ZOOM_MIN && styles.zoomOff]} accessibilityRole="button" accessibilityLabel="Zoom in: fewer shelves, bigger books">
+                <Icon name="magnify-plus-outline" size={18} color={palette.ink} />
+              </Pressable>
+            </View>
+          )}
           <Pressable
             onPress={() => {
               if (decorating) decor.finish();
@@ -401,6 +461,9 @@ const styles = StyleSheet.create({
   plaquePhone: { paddingHorizontal: 12, paddingVertical: 3, maxWidth: '70%' },
   plaqueTextPhone: { fontSize: 17 },
   decoratePhone: { position: 'absolute', right: GUTTER, paddingHorizontal: 8 },
+  zoomButtons: { flexDirection: 'row', gap: 6, marginLeft: 'auto', marginRight: 8 },
+  zoomButton: { borderWidth: 1, borderRadius: 16, padding: 6 },
+  zoomOff: { opacity: 0.35 },
   decorate: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
   caseSlot: { width: '100%', alignItems: 'center', justifyContent: 'flex-end' },
   caseRow: { width: '100%', maxWidth: MAX_WIDTH + GUTTER * 2, paddingHorizontal: GUTTER, justifyContent: 'center' },
