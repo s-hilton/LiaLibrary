@@ -25,9 +25,13 @@ const ICON = 64;
 const LIFT = DAGGER_RISE + 8; // the open scroll sits above the dagger standing in the bottom bar
 
 /** The scroll, closed in the corner or unrolled into a list. Fills its parent, which must be the screen's root view. */
-export function BookScroll({ books, title, design, width, height }: { books: Book[]; title: string; design: Design; width: number; height: number }) {
+/**
+ * `keepAs` names the list's kept scroll when the title alone wouldn't tell it apart (a friend's
+ * bookcase). `onBookPress` replaces opening a book's page (a friend's book shows its details instead).
+ */
+export function BookScroll({ books, title, keepAs, design, width, height, onBookPress }: { books: Book[]; title: string; keepAs?: string; design: Design; width: number; height: number; onBookPress?: (b: Book) => void }) {
   const [open, setOpen] = useState(false);
-  const { ref: listRef, onScroll: onListScroll, onContentSizeChange: onListSize } = useKeptScroll<FlatList<Book>>(`book-list:${title}`);
+  const { ref: listRef, onScroll: onListScroll, onContentSizeChange: onListSize } = useKeptScroll<FlatList<Book>>(`book-list:${keepAs ?? title}`);
   const today = useToday();
   const [stretch] = useState(() => new Animated.Value(0));
   const [unroll] = useState(() => new Animated.Value(0));
@@ -114,7 +118,7 @@ export function BookScroll({ books, title, design, width, height }: { books: Boo
             ListEmptyComponent={<Text style={styles.empty}>No books on this shelf yet.</Text>}
             renderItem={({ item }) => (
               <Pressable
-                onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
+                onPress={() => (onBookPress ? onBookPress(item) : router.push({ pathname: '/book/[id]', params: { id: item.id } }))}
                 style={({ pressed }) => [styles.row, pressed && { backgroundColor: shade(PAPER, -0.06) }]}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.title}${item.author ? ` by ${item.author}` : ''}`}>

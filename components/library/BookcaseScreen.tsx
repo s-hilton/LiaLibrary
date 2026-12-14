@@ -14,6 +14,7 @@ import { useLibrary } from '@/lib/library';
 import { useDecorUndo } from '@/lib/useDecorUndo';
 import { arrangeBooks, shelfLabel } from '@/lib/queries';
 import type { ShelfKey } from '@/lib/types';
+import type { Visit } from '@/lib/visit';
 
 import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
@@ -59,7 +60,7 @@ const ZOOM_MIN_ROW = 44;
 const ZOOM_MAX_ROW = 360;
 const zoomKey = (shelf: ShelfKey) => `bookcase-zoom:${shelf}`;
 /** Each bookcase's zoom, kept while the app is open (and saved, for next time). */
-const keptZoom = new Map<ShelfKey, number>();
+const keptZoom = new Map<string, number>();
 const FOOT_ROOM = 84; // when the bookcase stands forward, room under it for the book-list scroll in the corner
 const MAX_WIDTH = 1100; // how wide a bookcase grows on a big screen
 const MIN_ROW = 70; // the shortest a shelf gets before a tall bookcase stands further forward instead
@@ -67,15 +68,24 @@ const SINK = 34; // how far in front of the wall the bookcase stands: floor show
 const GUTTER = 6; // a little wall showing beside the bookcase
 const PLATE_OVERLAP = 14; // on a phone, how far the name plate comes down over the bookcase's top
 
-export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
-  const { books, design, library, updateDesign } = useLibrary();
+/** One of your bookcases, or with `visit`, one of a friend's, to look at but not change. */
+export function BookcaseScreen({ shelf, visit }: { shelf: ShelfKey; visit?: Visit }) {
+  const own = useLibrary();
+  const { updateDesign } = own;
+  // Visiting a friend: their books in their design, to look at but not change.
+  const books = visit ? visit.books : own.books;
+  const design = visit ? visit.design : own.design;
+  const library = visit ? visit.library : own.library;
+  /** Names this bookcase's zoom and scroll, so a friend's are kept apart from yours. */
+  const keyFor = visit ? `visit:${visit.id}:${shelf}` : shelf;
   const params = useLocalSearchParams<{ decorate?: string }>();
-  const [decorating, setDecorating] = useState(!!params.decorate);
+  const [decoratingOwn, setDecorating] = useState(!!params.decorate && !visit);
+  const decorating = decoratingOwn && !visit;
   // "Decorate this bookcase" from Customize passes a fresh ?decorate= value each time.
   const [seenDecorate, setSeenDecorate] = useState(params.decorate);
   if (params.decorate !== seenDecorate) {
     setSeenDecorate(params.decorate);
-    if (params.decorate) setDecorating(true);
+    if (params.decorate && !visit) setDecorating(true);
   }
   const [selected, setSelected] = useState<string | null>(null);
   const [group, setGroup] = useState<KnickknackGroup>('classics');
@@ -93,7 +103,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const onShelf = arrangeBooks(books, shelf, sort);
   const [arranging, setArranging] = useState(false);
   const [movingBooks, setMovingBooks] = useState(false);
-  const moving = movingBooks && sort === 'free';
+  const moving = movingBooks && sort === 'free' && !visit;
   const label = shelfLabel(shelf, library);
   const shelfBack = bookcaseLook(design, shelf).back;
 
@@ -118,9 +128,9 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
     return { room, ...fitBookcase(shelf, design, width, room, n, minRow, maxRow) };
   };
   // Zoomed by a pinch: that many shelves, standing forward only if it needs to for readable covers.
-  const [zoomRows, setZoomRows] = useState<number | null>(() => keptZoom.get(shelf) ?? null);
+  const [zoomRows, setZoomRows] = useState<number | null>(() => keptZoom.get(keyFor) ?? null);
   useEffect(() => {
-    if (keptZoom.has(shelf)) return;
+    if (keptZoom.has(keyFor) || keyFor !== shelf) return; // a friend's bookcase's zoom isn't saved
     AsyncStorage.getItem(zoomKey(shelf))
       .then((v) => {
         const n = Number(v);
@@ -130,7 +140,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
         }
       })
       .catch(() => {});
-  }, [shelf]);
+  }, [shelf, keyFor]);
   const best = (() => {
     if (!width || !caseTop) return null;
     if (zoomRows != null) {
@@ -157,15 +167,15 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
       if (decorating) return;
       const next = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, shelfCount - dir));
       if (next === shelfCount) return;
-      keptZoom.set(shelf, next);
+      keptZoom.set(keyFor, next);
       setZoomRows(next);
-      AsyncStorage.setItem(zoomKey(shelf), String(next)).catch(() => {});
+      if (keyFor === shelf) AsyncStorage.setItem(zoomKey(shelf), String(next)).catch(() => {});
     },
-    [decorating, shelfCount, shelf]
+    [decorating, shelfCount, shelf, keyFor]
   );
   const { attach: pinchArea, handlers: pinchHandlers } = usePinchSteps(zoom);
   const shelves = width ? bookcaseShelves(shelf, onShelf, design, width, rowHeight, shelfCount) : [];
-  const { ref: pageRef, onScroll: onPageScroll, onContentSizeChange: onPageSize } = useKeptScroll<ScrollViewInstance>(`bookcase:${shelf}`);
+  const { ref: pageRef, onScroll: onPageScroll, onContentSizeChange: onPageSize } = useKeptScroll<ScrollViewInstance>(`bookcase:${keyFor}`);
   const saveOrder = (next: { sort: BookSort; places?: Record<string, { s: number; i: number }> }) =>
     updateDesign((d) => ({ ...d, bookOrder: { ...d.bookOrder, [shelf]: { ...d.bookOrder[shelf], ...next } } })).catch((e) => notify('Couldn’t arrange the books', (e as Error).message));
   const chooseSort = (next: BookSort) => {
@@ -274,7 +284,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           </View>
         </View>
       )}
-      <TopBar />
+      {visit ? visit.topBar : <TopBar />}
       <View ref={pinchArea} {...pinchHandlers} style={{ flex: 1 }} onLayout={(e) => {
         if (!shown(e)) return;
         const { y, width: w, height: h } = e.nativeEvent.layout;
@@ -356,7 +366,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
             )}
           </View>
           {/* A tiny filter button: put the books in order, or move them about freely. */}
-          {phone && !decorating && !moving && (
+          {phone && !decorating && !moving && !visit && (
             <Pressable onPress={() => setArranging(true)} style={[styles.decorate, styles.filterPhone, { borderColor: palette.ink, backgroundColor: shade(palette.wallTrim, -0.1) }]} accessibilityRole="button" accessibilityLabel="Arrange books">
               <Icon name="filter-variant" size={16} color={palette.ink} />
             </Pressable>
@@ -364,7 +374,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
           {/* On a phone you pinch to zoom; a bigger screen (maybe with a mouse) has buttons too. */}
           {!phone && !decorating && (
             <View style={styles.zoomButtons}>
-              {!moving && (
+              {!moving && !visit && (
                 <Pressable onPress={() => setArranging(true)} style={[styles.zoomButton, { borderColor: palette.ink }]} accessibilityRole="button" accessibilityLabel="Arrange books">
                   <Icon name="filter-variant" size={18} color={palette.ink} />
                 </Pressable>
@@ -377,7 +387,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
               </Pressable>
             </View>
           )}
-          {moving ? (
+          {visit ? null : moving ? (
             <Pressable
               onPress={() => setMovingBooks(false)}
               style={[styles.decorate, phone && styles.decoratePhone, { borderColor: palette.ink, backgroundColor: phone ? shade(palette.wallTrim, -0.1) : undefined }]}
@@ -416,12 +426,12 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
             design={design}
             rowHeight={rowHeight}
             rows={shelfCount}
-            keepScroll={`shelves:${shelf}`}
+            keepScroll={`shelves:${keyFor}`}
             onTopShelfChange={setTopShelf}
             revealShelf={chosen ? drawnShelf(chosen) : null}
             moving={moving}
             onPlaces={(places) => saveOrder({ sort: 'free', places })}
-            onBookPress={decorating || moving ? undefined : (b) => router.push({ pathname: '/book/[id]', params: { id: b.id } })}
+            onBookPress={decorating || moving ? undefined : (b) => (visit ? visit.onBookPress(b) : router.push({ pathname: '/book/[id]', params: { id: b.id } }))}
             selectedKnickknack={selected}
             onKnickknackPress={decorating ? (k) => setSelected(k.id === selected ? null : k.id) : undefined}
           />
@@ -431,7 +441,9 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
         {onShelf.length === 0 && !decorating && (
           <Text style={[styles.empty, { color: palette.ink }]}>
-            {shelf === 'tbr'
+            {visit
+              ? 'No books on this bookcase yet.'
+              : shelf === 'tbr'
               ? 'Nothing on your TBR yet. Tap the star to discover books, or the book-plus icon to add one.'
               : `No books here yet. Books marked “${label}” will be shelved here.`}
           </Text>
@@ -442,7 +454,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
       <FilmGrain />
 
       {/* The scroll lists exactly the books on this bookcase. */}
-      {!decorating && area.width > 0 && <BookScroll books={onShelf} title={label} design={design} width={area.width} height={area.height} />}
+      {!decorating && area.width > 0 && <BookScroll books={onShelf} title={label} keepAs={visit ? keyFor : undefined} design={design} width={area.width} height={area.height} onBookPress={visit?.onBookPress} />}
       </View>
 
       <ArrangeSheet open={arranging} sort={sort} palette={palette} onChoose={chooseSort} onMoveBooks={() => chooseSort('free')} onClose={() => setArranging(false)} />
