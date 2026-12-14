@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { CoverPicker } from '@/components/CoverPicker';
 import { Body, Button, Chip, ChipRow, ErrorText, Field, Flames, Section, Stars, Toggle } from '@/components/ui';
 import { GENRES } from '@/lib/discover';
 import { today, useLibrary } from '@/lib/library';
@@ -12,6 +13,8 @@ export type BookFormValues = {
   title: string;
   author: string;
   edition: string;
+  /** The cover picture's link, or null for none (a drawn cover). */
+  cover_url: string | null;
   status: BookStatus;
   spice: number | null;
   genre: string | null;
@@ -34,6 +37,7 @@ export const formFromBook = (b?: Book): BookFormValues => ({
   title: b?.title ?? '',
   author: b?.author ?? '',
   edition: b?.edition ?? '',
+  cover_url: b?.cover_url ?? null,
   status: b?.status ?? 'tbr',
   spice: b?.spice ?? null,
   genre: b?.genre ?? null,
@@ -80,6 +84,7 @@ export function formToColumns(v: BookFormValues) {
     title: v.title.trim(),
     author: v.author.trim(),
     edition: v.edition.trim() || null,
+    cover_url: v.cover_url,
     status: v.status,
     spice: v.spice,
     genre: v.genre,
@@ -96,7 +101,17 @@ export function formToColumns(v: BookFormValues) {
   };
 }
 
-export function BookForm({ value, onChange, showStatus = true }: { value: BookFormValues; onChange: (v: BookFormValues) => void; showStatus?: boolean }) {
+type FormProps = {
+  value: BookFormValues;
+  onChange: (v: BookFormValues) => void;
+  showStatus?: boolean;
+  /** Offer to add a cover yourself (components/CoverPicker.tsx). */
+  showCover?: boolean;
+  /** It's a book added by hand, so its cover and details are shared with other readers. */
+  shared?: boolean;
+};
+
+export function BookForm({ value, onChange, showStatus = true, showCover = true, shared }: FormProps) {
   const { tags, library, createTag } = useLibrary();
   const [newTag, setNewTag] = useState('');
   const [tagError, setTagError] = useState<string | null>(null);
@@ -123,6 +138,8 @@ export function BookForm({ value, onChange, showStatus = true }: { value: BookFo
       <Field label="Author" value={value.author} onChangeText={(t) => set('author', t)} placeholder="Author name" />
       <Field label="Edition (optional)" value={value.edition} onChangeText={(t) => set('edition', t)} maxLength={60} placeholder="e.g. Special edition, Audiobook" />
       <Body muted style={{ fontSize: 12, marginTop: -6, marginBottom: 12 }}>The same book can only be on a bookcase once, unless the copies are different editions.</Body>
+
+      {showCover && <CoverPicker title={value.title} author={value.author} value={value.cover_url} onChange={(url) => set('cover_url', url)} shared={shared} />}
 
       {showStatus && (
         <Section title="Reading status">

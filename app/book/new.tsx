@@ -1,5 +1,6 @@
-// Add a book: search Open Library by title, author or ISBN and pick the right one, which fills in the
-// title, author, cover, pages and genre; or add it by hand. Either way, set its shelf, rating and tags below.
+// Add a book: search Open Library, Google Books and the books other readers added by hand, by title,
+// author or ISBN, and pick the right one, which fills in the title, author, cover, pages and genre; or add
+// it by hand, with a cover from Google Images or your photos. Either way, set its shelf, rating and tags below.
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -53,7 +54,7 @@ export default function NewBookScreen() {
 
   const pick = (r: FoundBook) => {
     setPicked(r);
-    setValue({ ...formFromBook(), title: r.title, author: r.author, genre: r.genre, total_pages: r.pages ? String(r.pages) : '', release_date: r.released ?? '' });
+    setValue({ ...formFromBook(), title: r.title, author: r.author, cover_url: r.coverUrl, genre: r.genre, total_pages: r.pages ? String(r.pages) : '', release_date: r.released ?? '' });
     setError(null);
   };
   const byHand = () => {
@@ -76,7 +77,6 @@ export default function NewBookScreen() {
           ...releasePatch(cols.release_date, typed),
           release_checked_at: cols.release_date ? new Date().toISOString() : null,
           status: cols.status === 'reading' ? 'tbr' : cols.status,
-          cover_url: found?.coverUrl ?? null,
           source_key: found?.key ?? null,
         },
         value.tagIds
@@ -99,7 +99,7 @@ export default function NewBookScreen() {
         </Heading>
         {found && (
           <View style={[styles.chosen, { backgroundColor: shade(p.paper, -0.05), borderColor: shade(p.paper, -0.15) }]}>
-            <Cover url={found.coverUrl} />
+            <Cover url={value.cover_url} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: p.paperInk }]} numberOfLines={3}>{found.title}</Text>
               <Text style={{ color: p.paperInk, opacity: 0.7 }} numberOfLines={2}>
@@ -112,7 +112,8 @@ export default function NewBookScreen() {
           </View>
         )}
         <Button label={found ? 'Not this one? Search again' : 'Back to search'} icon="magnify" kind="ghost" onPress={() => setPicked(null)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} />
-        <BookForm value={value} onChange={setValue} />
+        {/* A book from the catalogues keeps its own cover; one without (or added by hand) can be given one. */}
+        <BookForm value={value} onChange={setValue} showCover={!found?.coverUrl} shared={!found || found.key.startsWith('lore:')} />
         <ErrorText>{error}</ErrorText>
         <Button label="Add to library" icon="book-plus" onPress={save} busy={busy} style={{ marginTop: 16 }} />
       </Page>
@@ -121,7 +122,7 @@ export default function NewBookScreen() {
 
   return (
     <Page>
-      <Heading sub="Search Open Library and Google Books, then tap your book. Its cover, pages and genre come with it.">Find your book</Heading>
+      <Heading sub="Search Open Library, Google Books and the books other Lore readers have added, then tap your book. Its cover, pages and genre come with it.">Find your book</Heading>
       <Field
         label="Title, author or ISBN"
         value={query}
@@ -138,7 +139,7 @@ export default function NewBookScreen() {
 
       {results && !searching && (
         <View>
-          {results.length === 0 && <Body muted>No books found for “{q}”. Check the spelling, try the author’s name, or add it by hand.</Body>}
+          {results.length === 0 && <Body muted>No books found for “{q}”. Check the spelling, try the author’s name, or add it by hand (you can find its cover on Google Images).</Body>}
           {results.map((r) => {
             const mine = inLibrary(r);
             return (

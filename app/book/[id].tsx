@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
 import { BookForm, formFromBook, formToColumns, ReleaseDateField, type BookFormValues } from '@/components/BookForm';
+import { CoverPicker } from '@/components/CoverPicker';
 import { BookCover } from '@/components/library/BookOnPodium';
 import { Body, Button, ErrorText, Flames, Heading, Stars, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
@@ -18,6 +19,8 @@ export default function BookScreen() {
   const book = lib.books.find((b) => b.id === id);
   const [value, setValue] = useState<BookFormValues>(formFromBook(book));
   const [editing, setEditing] = useState(false);
+  /** The cover when you started editing. */
+  const [startCover, setStartCover] = useState<string | null>(book?.cover_url ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [typedRelease, setTypedRelease] = useState('');
@@ -47,12 +50,16 @@ export default function BookScreen() {
   const save = () =>
     run('save', async () => {
       const cols = formToColumns(value);
-      const { status, release_date, ...rest } = cols;
+      const { status, release_date, cover_url, ...rest } = cols;
       // A spice level you change is yours now, not Readark's or an estimate.
       const patch = rest.spice === book.spice ? rest : { ...rest, spice_source: null };
       // So is a release date; clearing it lets the lookup look again.
       const release = release_date === book.release_date ? {} : release_date ? releasePatch(release_date, true) : { ...releasePatch(null, false), release_checked_at: null };
-      await lib.updateBook(book.id, { ...patch, ...release });
+      // Only a cover you changed: the cover finder may have found one while you were editing.
+      // Removing it means you'd rather have the drawn cover, so the finder leaves it alone for a while.
+      const unchanged = cover_url === startCover || cover_url === book.cover_url;
+      const cover = unchanged ? {} : cover_url ? { cover_url } : { cover_url: null, cover_checked_at: new Date().toISOString() };
+      await lib.updateBook(book.id, { ...patch, ...release, ...cover });
       await lib.setBookTags(book.id, value.tagIds);
       if (status !== book.status) {
         if (status === 'reading') await lib.startReading(book.id);
@@ -73,7 +80,7 @@ export default function BookScreen() {
       {editing ? (
         <>
           <Heading>Edit book</Heading>
-          <BookForm value={value} onChange={setValue} />
+          <BookForm value={value} onChange={setValue} shared={!book.source_key || book.source_key.startsWith('lore:')} />
           <ErrorText>{error}</ErrorText>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
             <Button label="Save" icon="content-save" onPress={save} busy={busy === 'save'} style={{ flex: 1 }} />
@@ -125,6 +132,17 @@ export default function BookScreen() {
           </View>
           {tagNames.length > 0 && <Body muted style={{ marginTop: 12 }}>Tags: {tagNames.join(', ')}</Body>}
 
+          {/* The cover finder found nothing: add one yourself, from Google Images or your photos. */}
+          {!book.cover_url && !!book.cover_checked_at && (
+            <CoverPicker
+              title={book.title}
+              author={book.author}
+              value={null}
+              onChange={(url) => url && run('cover', () => lib.updateBook(book.id, { cover_url: url }))}
+              shared={!book.source_key || book.source_key.startsWith('lore:')}
+            />
+          )}
+
           {/* The lookup found no release date: add it yourself. */}
           {!book.release_date && !!book.release_checked_at && (
             <Section title="Release date">
@@ -170,7 +188,7 @@ export default function BookScreen() {
                 .map((c) => (
                   <Button key={c.shelf} label={`Move to ${c.name}`} icon="bookshelf" kind="secondary" busy={busy === c.shelf} onPress={() => run(c.shelf, () => lib.setStatus(book.id, c.shelf))} />
                 ))}
-              <Button label="Edit details" icon="pencil" kind="secondary" onPress={() => { setValue(formFromBook(book)); setEditing(true); }} />
+              <Button label="Edit details" icon="pencil" kind="secondary" onPress={() => { setValue(formFromBook(book)); setStartCover(book.cover_url); setEditing(true); }} />
               <Button
                 label="Delete book"
                 icon="trash-can-outline"

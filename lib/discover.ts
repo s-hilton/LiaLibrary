@@ -2,6 +2,7 @@
 // (https://openlibrary.org/developers/api) and Google Books, which has far more indie and ebook-only titles.
 import { hardcoverSearchCover, type HardcoverBook } from './hardcover';
 import { isExactDay, normalizeReleaseDate } from './releases';
+import { supabase } from './supabase';
 
 export const GENRES = [
   'Romance', 'Fantasy', 'Romantasy', 'Contemporary', 'Historical fiction', 'Paranormal',
@@ -196,7 +197,38 @@ export async function findBooks(text: string, signal?: AbortSignal): Promise<Fou
   if (!q) return [];
   const isbn = q.replace(/[-\s]/g, '');
   const byIsbn = /^(\d{9}[\dxX]|\d{13})$/.test(isbn);
-  return searchBoth(openLibraryBooks(byIsbn ? `isbn:${isbn}` : q, 20, signal), googleBooks(byIsbn ? `isbn:${isbn}` : q, 20, signal), 30);
+  const readers = byIsbn ? Promise.resolve([]) : readersBooks(q);
+  const catalogues = searchBoth(openLibraryBooks(byIsbn ? `isbn:${isbn}` : q, 20, signal), googleBooks(byIsbn ? `isbn:${isbn}` : q, 20, signal), 30);
+  const [fromReaders, fromCatalogues] = await Promise.allSettled([readers, catalogues]);
+  const added = fromReaders.status === 'fulfilled' ? fromReaders.value : [];
+  if (fromCatalogues.status === 'rejected' && !added.length) throw fromCatalogues.reason;
+  const found = fromCatalogues.status === 'fulfilled' ? fromCatalogues.value : [];
+  // A book the catalogues also have: theirs, with the cover a reader added if they had none.
+  const out = found.map((r) => {
+    const mine = added.find((a) => sameBookKey(a) === sameBookKey(r));
+    return mine && !r.coverUrl ? { ...r, coverUrl: mine.coverUrl } : r;
+  });
+  // Books only readers have added come first: those are the ones the catalogues missed.
+  return [...added.filter((a) => !found.some((r) => sameBookKey(r) === sameBookKey(a))), ...out];
+}
+
+/** Books other Lore readers added by hand because the catalogues didn't have them. Never throws. */
+async function readersBooks(q: string): Promise<FoundBook[]> {
+  type Row = { key: string; title: string; author: string; cover_url: string | null; total_pages: number | null; genre: string | null; release_date: string | null };
+  const { data, error } = await supabase.rpc('search_community_books', { q });
+  if (error || !Array.isArray(data)) return [];
+  return (data as Row[]).map((r) => ({
+    key: `lore:${r.key}`,
+    title: r.title,
+    author: r.author,
+    year: r.release_date ? Number(r.release_date.slice(0, 4)) : null,
+    released: r.release_date,
+    pages: r.total_pages,
+    coverUrl: r.cover_url,
+    subjects: [],
+    description: null,
+    genre: r.genre,
+  }));
 }
 
 const COVER_TIMEOUT_MS = 8000;
