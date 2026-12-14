@@ -47,8 +47,27 @@ export type Book = {
   release_noticed_at: string | null;
   /** You popped its "out now" bubble in the podium room. */
   release_popped: boolean;
+  /** You said another book is to come after this one: the app keeps an eye out for it (lib/sequelFinder.ts). */
+  sequel_awaited_at: string | null;
+  /** When the catalogues were last asked about the next book. */
+  sequel_checked_at: string | null;
+  /** The next book, once a catalogue lists it. */
+  sequel_found: SequelFound | null;
   created_at: string;
   tagIds: string[];
+};
+
+/** The book that comes next, as a catalogue (Hardcover) lists it. */
+export type SequelFound = {
+  title: string;
+  author: string;
+  /** '2027', '2027-03' or '2027-03-04'; null if not dated yet. */
+  released: string | null;
+  cover: string | null;
+  series: string | null;
+  position: number | null;
+  /** The source_key it gets when added to your library. */
+  key: string;
 };
 
 export type Tag = { id: string; name: string };

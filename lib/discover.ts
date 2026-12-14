@@ -234,7 +234,7 @@ async function readersBooks(q: string): Promise<FoundBook[]> {
 const COVER_TIMEOUT_MS = 8000;
 
 /** "Chosen (Nightmare Misfits Book 2)" → "Chosen"; "Maria  Warren" → "Maria Warren". */
-const forSearch = (s: string) => s.replace(/\s*[([][^()[\]]*[)\]]\s*$/, '').replace(/\s+/g, ' ').trim();
+export const forSearch = (s: string) => s.replace(/\s*[([][^()[\]]*[)\]]\s*$/, '').replace(/\s+/g, ' ').trim();
 
 /**
  * The title as catalogues usually list it: no subtitle or series note.
@@ -248,7 +248,7 @@ export const shortTitle = (s: string) => {
 };
 
 /** Letters and digits only, lower case: for comparing titles and names the way people read them. */
-const plain = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const plain = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /**
  * A cover was found; there is none to find; the lookup failed (offline or slow), so stop for now;
@@ -274,14 +274,14 @@ type OpenLibraryDoc = { cover_i?: number; title?: string; author_name?: string[]
 const olCover = (id: number) => ({ url: `https://covers.openlibrary.org/b/id/${id}-M.jpg` });
 
 /** Whether a catalogue's author is ours. Surnames are what catalogues agree on ("K.C. Kean", "K. C. Kean" and "Kean, K.C."). */
-function sameAuthor(authors: string[] | undefined, author: string) {
+export function sameAuthor(authors: string[] | undefined, author: string) {
   if (!author) return true;
   const surname = plain(author).split(' ').pop() ?? '';
   return (authors ?? []).some((a) => plain(a).split(' ').includes(surname));
 }
 
 /** Whether a catalogue's book is the one we mean: the same title (give or take a subtitle) by the same author. */
-function sameBook(found: { title?: string; authors?: string[] }, title: string, author: string) {
+export function sameBook(found: { title?: string; authors?: string[] }, title: string, author: string) {
   const want = plain(shortTitle(title));
   const got = plain(shortTitle(found.title ?? ''));
   if (!want || !got || !(got === want || got.startsWith(want + ' ') || want.startsWith(got + ' '))) return false;
