@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
 import { notify } from '@/lib/confirm';
 import { bookcaseLook, KNICKKNACK_GROUPS, KNICKKNACKS, PALETTES, shade, type Knickknack, type KnickknackGroup, type KnickknackKind } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useDecoratingTray } from '@/lib/decoratingNow';
+import { useKeptScroll } from '@/lib/useKeptScroll';
 import { useLibrary } from '@/lib/library';
 import { useDecorUndo } from '@/lib/useDecorUndo';
 import { shelfBooks, shelfLabel } from '@/lib/queries';
@@ -31,6 +32,13 @@ function Ctl({ icon, label, bg, color, onPress }: { icon: IconName; label: strin
     </Pressable>
   );
 }
+
+/**
+ * Whether a layout is of the screen on show. On the web, a screen covered by another (a book's page)
+ * is hidden and measures 0 wide; taking that as its size would take the bookcase apart and build it
+ * again on the way back, scrolled to the top and with its book list rolled up.
+ */
+const shown = (e: LayoutChangeEvent) => e.nativeEvent.layout.width > 0;
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -100,6 +108,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const shelfCount = fit.rows;
   const rowHeight = fit.rowHeight;
   const shelves = width ? bookcaseShelves(shelf, onShelf, design, width, rowHeight, shelfCount) : [];
+  const { ref: pageRef, onScroll: onPageScroll, onContentSizeChange: onPageSize } = useKeptScroll<ScrollViewInstance>(`bookcase:${shelf}`);
   const [topShelf, setTopShelf] = useState(0); // the shelf at the top of the frame, as the shelves scroll
   const chosen = design.knickknacks.find((k) => k.id === selected) ?? null;
 
@@ -181,7 +190,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.wall }} onLayout={(e) => setScreenH(e.nativeEvent.layout.height)}>
+    <View style={{ flex: 1, backgroundColor: palette.wall }} onLayout={(e) => shown(e) && setScreenH(e.nativeEvent.layout.height)}>
       {/* The wall carries on up behind the top bar, as it does in the podium room. */}
       {screenH > 0 && area.width > 0 && area.y > 0 && (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: area.width, height: area.y, overflow: 'hidden' }}>
@@ -192,12 +201,21 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
       )}
       <TopBar />
       <View style={{ flex: 1 }} onLayout={(e) => {
+        if (!shown(e)) return;
         const { y, width: w, height: h } = e.nativeEvent.layout;
         setArea({ y, width: w, height: h });
         setFullHeight((was) => (w !== area.width ? h : Math.max(was, h)));
       }}>
       <Depth style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={[styles.content, { minHeight: area.height }]} onContentSizeChange={(_, h) => setContentH(h)}>
+      <ScrollView
+        ref={pageRef}
+        onScroll={onPageScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[styles.content, { minHeight: area.height }]}
+        onContentSizeChange={(_, h) => {
+          setContentH(h);
+          onPageSize();
+        }}>
         {/* The room the bookcase stands in: the same wall and floor as the podium room, drawn the
             same size and at the same height on screen, so the walls join up as you turn. The bookcase
             stands on the floor a little in front of the wall, so the skirting board meets the floor
@@ -266,17 +284,19 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
 
         {/* The bookcase's feet always rest at the same spot on the floor, however tall it is. */}
         <View style={[styles.caseSlot, room > 0 && { height: room }]} onLayout={(e) => {
+          if (!shown(e)) return;
           setCaseTop(e.nativeEvent.layout.y);
           setCaseBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height);
         }}>
         <View style={styles.caseRow}>
-          <View style={styles.case} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+          <View style={styles.case} onLayout={(e) => shown(e) && setWidth(Math.floor(e.nativeEvent.layout.width))}>
           <Bookcase
             shelf={shelf}
             books={onShelf}
             design={design}
             rowHeight={rowHeight}
             rows={shelfCount}
+            keepScroll={`shelves:${shelf}`}
             onTopShelfChange={setTopShelf}
             revealShelf={chosen ? drawnShelf(chosen) : null}
             onBookPress={decorating ? undefined : (b) => router.push({ pathname: '/book/[id]', params: { id: b.id } })}

@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+
+import { useKeptScroll } from '@/lib/useKeptScroll';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { bookcaseLook, PALETTES, shade, type BookcaseStyleId, type Design, type Knickknack } from '@/lib/design';
@@ -357,17 +359,24 @@ type Props = {
   /** A shelf to keep in view: the shelves scroll to it if it's out of the frame (a decoration being moved). */
   revealShelf?: number | null;
   onBookPress?: (book: Book) => void;
+  /** Names the shelves' scroll, so it stays where it was when you come back from a book. Omit to start at the top. */
+  keepScroll?: string;
   selectedKnickknack?: string | null;
   onKnickknackPress?: (k: Knickknack) => void;
 };
 
-export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, rows: rowCount, onTopShelfChange, revealShelf, onBookPress, selectedKnickknack, onKnickknackPress }: Props) {
+export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, rows: rowCount, onTopShelfChange, revealShelf, onBookPress, keepScroll, selectedKnickknack, onKnickknackPress }: Props) {
   const [width, setWidth] = useState(0);
   const look = bookcaseLook(design, shelf);
   const palette = PALETTES[design.palette];
   const knicks = design.knickknacks.filter((k) => k.shelf === shelf);
-  const onLayout = (e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width));
-  const scroller = useRef<ScrollViewInstance>(null);
+  // A hidden screen (covered by a book's page, on the web) measures 0 wide: keep the last real width,
+  // or the shelves would be taken down and put back scrolled to the top.
+  const onLayout = (e: LayoutChangeEvent) => {
+    const w = Math.floor(e.nativeEvent.layout.width);
+    if (w > 0) setWidth(w);
+  };
+  const { ref: scroller, onScroll: keepOnScroll, onContentSizeChange } = useKeptScroll<ScrollViewInstance>(keepScroll);
   const offset = useRef(0);
   const pitch = rowHeight + BOARD;
   const today = useToday();
@@ -377,7 +386,7 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
     const top = Math.round(offset.current / pitch);
     if (revealShelf < top) scroller.current?.scrollTo({ y: revealShelf * pitch, animated: true });
     else if (revealShelf > top + rowCount - 1) scroller.current?.scrollTo({ y: (revealShelf - rowCount + 1) * pitch, animated: true });
-  }, [revealShelf, rowCount, pitch]);
+  }, [revealShelf, rowCount, pitch, scroller]);
 
   if (!width) return <View onLayout={onLayout} style={styles.wrap} />;
 
@@ -426,6 +435,7 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
   // The frame stays put; the shelves, boards and all, scroll up and down inside it a shelf at a time.
   const { geo, win, shelves, full } = scrollLayout(look.style, width, books, knicks, rowHeight, rowCount, design);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    keepOnScroll(e);
     offset.current = e.nativeEvent.contentOffset.y;
     onTopShelfChange?.(Math.max(0, Math.round(offset.current / pitch)));
   };
@@ -442,6 +452,7 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
           showsVerticalScrollIndicator={shelves.length > rowCount}
           scrollEventThrottle={100}
           onScroll={onScroll}
+          onContentSizeChange={onContentSizeChange}
           accessibilityLabel={`${shelves.length} shelves`}>
           {shelves.map((items, r) => (
             <View key={r} style={{ width: win.w, height: pitch }}>
