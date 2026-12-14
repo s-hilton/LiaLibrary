@@ -4,6 +4,7 @@ import { Linking, Text, View } from 'react-native';
 
 import { BookForm, formFromBook, formToColumns, ReleaseDateField, type BookFormValues } from '@/components/BookForm';
 import { CoverPicker } from '@/components/CoverPicker';
+import { SequelWatch } from '@/components/SequelWatch';
 import { BookCover } from '@/components/library/BookOnPodium';
 import { Body, Button, ErrorText, Flames, Heading, Stars, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
@@ -161,6 +162,8 @@ export default function BookScreen() {
             </Section>
           )}
           <ErrorText>{error}</ErrorText>
+
+          {book.status === 'read' && <SequelWatch book={book} />}
 
           <Section title="Actions">
             <View style={{ gap: 10 }}>

@@ -6,7 +6,16 @@ import { supabase } from './supabase';
 /** How many Goodreads IDs to ask about in one request (the function takes up to 500). */
 const CHUNK = 400;
 
-type HardcoverBook = { title: string; authors: string[]; cover: string | null; release_date: string | null; release_year: number | null };
+type HardcoverBook = {
+  id?: number;
+  title: string;
+  authors: string[];
+  cover: string | null;
+  release_date: string | null;
+  release_year: number | null;
+  series?: string | null;
+  series_position?: number | null;
+};
 
 async function call<T>(body: Record<string, unknown>): Promise<T | null> {
   try {
@@ -58,6 +67,12 @@ export async function hardcoverReleases(goodreadsIds: string[]): Promise<Map<str
     for (const [id, date] of Object.entries(res.releases ?? {})) if (typeof date === 'string') out.set(id, date);
   }
   return out;
+}
+
+/** One Hardcover search, up to `limit` books (25 at most); null if Hardcover couldn't be asked. */
+export async function hardcoverSearch(q: string, limit = 25): Promise<HardcoverBook[] | null> {
+  const res = await call<{ books?: HardcoverBook[] }>({ action: 'search', q, limit });
+  return Array.isArray(res?.books) ? res.books : null;
 }
 
 /** How many searches Hardcover is sent in one request (the function takes up to 20). */

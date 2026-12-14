@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { SequelWatch } from '@/components/SequelWatch';
 import { Body, Button, Chip, ChipRow, ErrorText, Field, Heading, Page } from '@/components/ui';
 import { today, useLibrary } from '@/lib/library';
 
@@ -15,6 +16,8 @@ export default function ProgressScreen() {
   const [total, setTotal] = useState(book?.total_pages ? String(book.total_pages) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Just marked finished: ask whether another book is to come before going back. */
+  const [finished, setFinished] = useState(false);
 
   if (!book) return <Page><Heading>Book not found</Heading></Page>;
 
@@ -43,6 +46,15 @@ export default function ProgressScreen() {
     }
   };
 
+  if (finished && book.status === 'read') {
+    return (
+      <Page>
+        <Heading sub={book.author}>Finished {book.title}!</Heading>
+        <SequelWatch book={book} onDone={() => router.back()} />
+      </Page>
+    );
+  }
+
   return (
     <Page>
       <Heading sub={book.author}>{book.title}</Heading>
@@ -64,7 +76,7 @@ export default function ProgressScreen() {
       <Button label="Save progress" icon="bookmark-check" onPress={save} busy={busy} />
       <Body muted style={{ marginTop: 18, marginBottom: 8 }}>Done with it?</Body>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button label="Finished!" kind="secondary" icon="check-decagram" style={{ flex: 1 }} onPress={async () => { await setStatus(book.id, 'read', today()); router.back(); }} />
+        <Button label="Finished!" kind="secondary" icon="check-decagram" style={{ flex: 1 }} onPress={async () => { await setStatus(book.id, 'read', today()); setFinished(true); }} />
         <Button label="DNF" kind="secondary" icon="close-octagon-outline" style={{ flex: 1 }} onPress={async () => { await setStatus(book.id, 'dnf'); router.back(); }} />
       </View>
     </Page>

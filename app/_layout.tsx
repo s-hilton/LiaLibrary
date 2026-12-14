@@ -13,6 +13,7 @@ import { serif } from '@/lib/fonts';
 import { useCoverFinder } from '@/lib/covers';
 import { FriendsProvider } from '@/lib/friends';
 import { useReleaseFinder } from '@/lib/releaseFinder';
+import { useSequelFinder } from '@/lib/sequelFinder';
 import { useSpiceFinder } from '@/lib/spiceFinder';
 import { LibraryProvider, useLibrary } from '@/lib/library';
 import { MotionProvider, useMotion } from '@/lib/motion';
@@ -62,6 +63,7 @@ function RootNavigator() {
   useCoverFinder(); // books without a cover get one in the background
   useSpiceFinder(); // and books without a spice level get one
   useReleaseFinder(); // and a release date, and books you were waiting for are noticed when they come out
+  useSequelFinder(); // and books you said have more to come are watched for their next book
   const palette = PALETTES[design.palette];
   const showDoor = !!session && !!library && !doorOpened && !recovering;
 
