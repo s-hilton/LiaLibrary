@@ -20,10 +20,12 @@ type Props = {
   onSettle: (book: Book) => void;
   onSettledPress: (book: Book) => void;
   onEmptyPress: () => void;
+  /** What the empty podium says; by default, how to start reading a book of your own. */
+  emptyText?: string;
 };
 
 /** Podium with the settled book on it and any other in-progress books floating above. */
-export function PodiumStage({ design, palette, reading, settled, podiumWidth, onSettle, onSettledPress, onEmptyPress }: Props) {
+export function PodiumStage({ design, palette, reading, settled, podiumWidth, onSettle, onSettledPress, onEmptyPress, emptyText }: Props) {
   const floating = reading.filter((b) => b.id !== settled?.id);
   const coverW = floating.length > 5 ? 44 : 58;
 
@@ -41,7 +43,7 @@ export function PodiumStage({ design, palette, reading, settled, podiumWidth, on
           <SettledBook key={settled.id} book={settled} palette={palette} podiumWidth={podiumWidth} onPress={() => onSettledPress(settled)} />
         ) : reading.length === 0 ? (
           <Pressable onPress={onEmptyPress} style={[styles.empty, { borderColor: palette.ink }]}>
-            <Text style={[styles.emptyText, { color: palette.ink }]}>The podium is empty.{'\n'}Open a book from your TBR and tap “Start reading”.</Text>
+            <Text style={[styles.emptyText, { color: palette.ink }]}>{emptyText ?? 'The podium is empty.\nOpen a book from your TBR and tap “Start reading”.'}</Text>
           </Pressable>
         ) : null}
         <View style={{ marginTop: -6 }}>

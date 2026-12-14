@@ -120,7 +120,7 @@ function RootNavigator() {
           <Stack.Screen name="customize/index" options={{ title: 'Customize library' }} />
           <Stack.Screen name="customize/bookcase" options={{ title: 'Bookcase' }} />
           <Stack.Screen name="friends" options={{ title: 'Friends' }} />
-          <Stack.Screen name="friend/[id]" options={{ title: 'Visiting' }} />
+          <Stack.Screen name="friend/[id]" options={{ title: 'Visiting', headerShown: false }} />
         </Stack.Protected>
       </Stack>
       {showDoor && <DoorIntro design={design} name={library?.name ?? ''} onDone={onDoorDone} onThrough={enter} />}
