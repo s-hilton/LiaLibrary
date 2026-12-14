@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PALETTES, shade, type Design } from '@/lib/design';
 import { useLibrary } from '@/lib/library';
 import type { ShelfKey } from '@/lib/types';
+import { useTopBarPadding } from '@/lib/safeArea';
 
 import { DoorPreview } from './Door';
 import { PodiumIcon } from './Podium';
@@ -19,11 +19,11 @@ export function goHome() {
 
 /** Across the top while visiting: your door home, their podium, and their bookcases. */
 export function VisitBar({ design, where, cases, onGo }: { design: Design; where: Where; cases: { shelf: ShelfKey; label: string }[]; onGo: (w: Where) => void }) {
-  const insets = useSafeAreaInsets();
+  const padding = useTopBarPadding();
   const p = PALETTES[design.palette];
   const chip = (on: boolean) => [styles.chip, { borderColor: on ? p.accent : p.ink + '66', backgroundColor: on ? p.accent : shade(p.wallTrim, -0.25) + 'cc' }];
   return (
-    <View style={[styles.bar, { paddingTop: insets.top + 6, paddingLeft: insets.left + 8, paddingRight: insets.right + 8 }]}>
+    <View style={[styles.bar, padding]}>
       <HomeDoor />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Pressable onPress={() => onGo('podium')} style={chip(where === 'podium')} accessibilityRole="tab" accessibilityState={{ selected: where === 'podium' }} accessibilityLabel="Their podium room">

@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Mask, Path, Rect } from 'react-native-svg';
 
 import { Icon, type IconName } from '@/components/ui';
@@ -8,6 +7,7 @@ import { PALETTES } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useFriends } from '@/lib/friends';
 import { useLibrary } from '@/lib/library';
+import { useTopBarPadding } from '@/lib/safeArea';
 
 import { PodiumIcon } from './Podium';
 
@@ -51,11 +51,11 @@ function AddBookIcon({ color, size = 26 }: { color: string; size?: number }) {
 export function TopBar({ showHome = true }: { showHome?: boolean }) {
   const { design } = useLibrary();
   const { letters } = useFriends();
-  const insets = useSafeAreaInsets();
+  const padding = useTopBarPadding();
   const p = PALETTES[design.palette];
 
   return (
-    <View style={[styles.bar, { paddingTop: insets.top + 6, paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }]}>
+    <View style={[styles.bar, padding]}>
       <View style={styles.side}>
         {showHome && (
           // Your own podium's shape, in silhouette.
