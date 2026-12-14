@@ -147,3 +147,25 @@ export function SafeAreaFix({ children }: PropsWithChildren) {
   return <SafeAreaInsetsContext.Provider value={insets}>{children}</SafeAreaInsetsContext.Provider>;
 }
 
+
+/** Room kept at each side of a top bar on a touch screen, whose corners are rounded (the Surface Duo's very much so). */
+const CORNER_ROOM = 22;
+
+const touchScreen = () =>
+  Platform.OS !== 'web' || (typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.navigator.maxTouchPoints > 0));
+
+/**
+ * The padding a bar along the top of the screen gives its buttons: the safe area, and then some.
+ * Below a notch or Dynamic Island the status bar blurs what's just under it, so the buttons sit a
+ * little further down; and at the sides they keep clear of the screen's rounded corners, which the
+ * safe area doesn't count.
+ */
+export function useTopBarPadding() {
+  const insets = useSafeAreaInsets();
+  const corner = touchScreen() ? CORNER_ROOM : 0;
+  return {
+    paddingTop: insets.top + (insets.top >= 40 ? 16 : insets.top > 0 ? 10 : 6),
+    paddingLeft: Math.max(insets.left, corner) + 8,
+    paddingRight: Math.max(insets.right, corner) + 8,
+  };
+}
