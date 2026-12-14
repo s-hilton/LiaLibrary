@@ -8,6 +8,7 @@ import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 
 import { Flames, Icon } from '@/components/ui';
 import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
 import { serif } from '@/lib/fonts';
+import { useKeptScroll } from '@/lib/useKeptScroll';
 import { isReleased, justReleased, releaseLabel, useToday } from '@/lib/releases';
 import type { Book } from '@/lib/types';
 
@@ -26,6 +27,7 @@ const LIFT = DAGGER_RISE + 8; // the open scroll sits above the dagger standing 
 /** The scroll, closed in the corner or unrolled into a list. Fills its parent, which must be the screen's root view. */
 export function BookScroll({ books, title, design, width, height }: { books: Book[]; title: string; design: Design; width: number; height: number }) {
   const [open, setOpen] = useState(false);
+  const { ref: listRef, onScroll: onListScroll, onContentSizeChange: onListSize } = useKeptScroll<FlatList<Book>>(`book-list:${title}`);
   const today = useToday();
   const [stretch] = useState(() => new Animated.Value(0));
   const [unroll] = useState(() => new Animated.Value(0));
@@ -101,6 +103,10 @@ export function BookScroll({ books, title, design, width, height }: { books: Boo
           </View>
           <View style={styles.rule} />
           <FlatList
+            ref={listRef}
+            onScroll={onListScroll}
+            onContentSizeChange={onListSize}
+            scrollEventThrottle={16}
             data={books}
             keyExtractor={(b) => b.id}
             contentContainerStyle={{ paddingBottom: 8 }}
