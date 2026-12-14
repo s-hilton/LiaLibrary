@@ -64,7 +64,7 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
   );
 
   return (
-    <View style={[styles.bar, crowded && styles.crowdedBar, { paddingBottom: insets.bottom + 6, backgroundColor: wood.dark, borderTopColor: wood.light }]}>
+    <View style={[styles.bar, crowded && styles.crowdedBar, { paddingBottom: insets.bottom + 6, paddingLeft: insets.left + (crowded ? 2 : 8), paddingRight: insets.right + (crowded ? 2 : 8), backgroundColor: wood.dark, borderTopColor: wood.light }]}>
       <View style={styles.side}>{tabs.slice(0, half).map(label)}</View>
       {/* The dagger is stabbed into the bar; its blade shows this year's count. */}
       {/* Under where the blade goes in, a label so it's clear the dagger opens Stats. */}

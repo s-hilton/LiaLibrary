@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
     <!--
       Every deploy gives the app's code a new file name and removes the old one, but a browser can
@@ -55,6 +55,26 @@
         display: flex;
         height: 100%;
         flex: 1;
+      }
+      /*
+        Fill the whole screen, edge to edge, on every phone and tablet: the app draws under the
+        status bar, the notch or Dynamic Island and the home indicator (viewport-fit=cover above),
+        and its top and bottom bars keep their buttons clear of them using the safe-area insets.
+        The root is pinned to all four edges, so no strip of page shows above or below it, and the
+        page behind is the app's own dark colour rather than white, should any edge ever peek out.
+      */
+      html,
+      body {
+        margin: 0;
+        background-color: #1c1410;
+        overscroll-behavior: none;
+      }
+      #root {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
       }
     </style>
   </head>

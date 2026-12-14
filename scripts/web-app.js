@@ -39,7 +39,9 @@ const head = [
   '<meta name="apple-mobile-web-app-capable" content="yes" />',
   '<meta name="mobile-web-app-capable" content="yes" />',
   '<meta name="apple-mobile-web-app-title" content="Lore" />',
-  '<meta name="apple-mobile-web-app-status-bar-style" content="default" />',
+  // The app draws under the status bar (black-translucent), so it fills the screen top to bottom;
+  // the top bar keeps its buttons below the clock and notch with the safe-area inset.
+  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
   `<meta name="theme-color" content="${BG}" />`,
 ].join('\n    ');
 
