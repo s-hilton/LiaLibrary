@@ -47,11 +47,11 @@ type LibraryState = {
 
 const Ctx = createContext<LibraryState | null>(null);
 
-const BOOK_COLUMNS =
+export const BOOK_COLUMNS =
   'id,title,author,edition,status,spice,spice_source,spice_checked_at,genre,rating,owned,signed,signed_where,multiple_copies,copy_count,copy_links,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,cover_checked_at,source_key,release_date,release_manual,release_checked_at,release_noticed_at,release_popped,created_at,book_tags(tag_id)';
 
-type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
-const toBook = ({ book_tags, ...row }: BookRow): Book => ({
+export type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
+export const toBook = ({ book_tags, ...row }: BookRow): Book => ({
   ...row,
   progress_percent: row.progress_percent == null ? null : Number(row.progress_percent),
   rating: row.rating == null ? null : Number(row.rating), // numeric columns arrive as strings
@@ -69,9 +69,10 @@ export const today = () => {
 
 async function fetchAll(userId: string) {
   const [lib, bk, tg] = await Promise.all([
-    supabase.from('libraries').select('*').maybeSingle(),
-    supabase.from('books').select(BOOK_COLUMNS).order('created_at'),
-    supabase.from('tags').select('id,name').order('name'),
+    // Only your own: friends can read each other's libraries too (see the friends migration).
+    supabase.from('libraries').select('*').eq('user_id', userId).maybeSingle(),
+    supabase.from('books').select(BOOK_COLUMNS).eq('user_id', userId).order('created_at'),
+    supabase.from('tags').select('id,name').eq('user_id', userId).order('name'),
   ]);
   fail(lib.error);
   fail(bk.error);
