@@ -6,6 +6,7 @@ import Svg, { Defs, Mask, Path, Rect } from 'react-native-svg';
 import { Icon, type IconName } from '@/components/ui';
 import { PALETTES } from '@/lib/design';
 import { serif } from '@/lib/fonts';
+import { useFriends } from '@/lib/friends';
 import { useLibrary } from '@/lib/library';
 
 import { PodiumIcon } from './Podium';
@@ -49,6 +50,7 @@ function AddBookIcon({ color, size = 26 }: { color: string; size?: number }) {
 /** Back to the podium (left) · Discover star (centre) · add book + settings (right). */
 export function TopBar({ showHome = true }: { showHome?: boolean }) {
   const { design } = useLibrary();
+  const { letters } = useFriends();
   const insets = useSafeAreaInsets();
   const p = PALETTES[design.palette];
 
@@ -76,6 +78,19 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
         <Pressable onPress={() => router.push('/book/new')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Add a book" style={styles.iconButton}>
           <AddBookIcon color={p.ink} />
         </Pressable>
+        <Pressable
+          onPress={() => router.push('/friends')}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={letters.length ? `Friends: ${letters.length} ${letters.length === 1 ? 'request' : 'requests'} waiting` : 'Add friends'}
+          style={styles.iconButton}>
+          <Icon name="account-multiple-plus-outline" size={26} color={p.ink} />
+          {letters.length > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{letters.length}</Text>
+            </View>
+          )}
+        </Pressable>
         <IconButton color={p.ink} name="cog-outline" label="Settings" onPress={() => router.push('/customize')} />
       </View>
     </View>
@@ -86,6 +101,8 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 6 },
   side: { flex: 1, flexDirection: 'row', gap: 6 },
   iconButton: { padding: 6 },
+  badge: { position: 'absolute', top: 0, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#a3221d', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   discover: { alignItems: 'center' },
   caption: { fontFamily: serif, fontSize: 12, fontWeight: '700', marginTop: 3 },
   star: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 4 },

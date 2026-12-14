@@ -10,6 +10,7 @@ import { FilmGrain } from '@/components/library/materials';
 import { RoomDecorTray, RoomItemsLayer } from '@/components/library/RoomDecor';
 import { RoomLife } from '@/components/library/RoomLife';
 import { PodiumStage } from '@/components/library/PodiumStage';
+import { FriendLetters } from '@/components/library/FriendLetters';
 import { ReleaseBubbles } from '@/components/library/ReleaseBubbles';
 import { backdropFloorY, floorOnScreen as wallLineOnScreen, roomWidth, WALL_SCALE } from '@/components/library/roomFrame';
 import { TopBar } from '@/components/library/TopBar';
@@ -18,6 +19,7 @@ import { PALETTES, shade } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { Icon } from '@/components/ui';
 import { useDecoratingTray } from '@/lib/decoratingNow';
+import { useFriends } from '@/lib/friends';
 import { useLibrary } from '@/lib/library';
 import { justReleased, useToday } from '@/lib/releases';
 import { useDecorUndo } from '@/lib/useDecorUndo';
@@ -31,6 +33,8 @@ import { useDecorUndo } from '@/lib/useDecorUndo';
 export default function RoomScreen() {
   const { library, design, books, readingBooks, currentBook, settleBook, updateDesign, updateBook } = useLibrary();
   const today = useToday();
+  // Friend requests are letters that float in the room until opened.
+  const { letters, accept, remove } = useFriends();
   // Books you were waiting for that have just come out float by in bubbles until popped (or for a week).
   const [popped, setPopped] = useState<Set<string>>(() => new Set());
   const newlyOut = books.filter((b) => justReleased(b, today) && !popped.has(b.id));
@@ -209,6 +213,9 @@ export default function RoomScreen() {
       {decorating && placed}
       </View>
       </ScrollView>
+      {!decorating && letters.length > 0 && (
+        <FriendLetters letters={letters} width={size.width} height={size.height} to={library?.name ?? 'you'} palette={p} onAccept={(f) => accept(f.user_id)} onDecline={(f) => remove(f.user_id)} />
+      )}
       {!decorating && <ReleaseBubbles books={newlyOut} width={size.width} height={size.height} top={topH} palette={p} onPop={(b) => popBubble(b.id)} />}
       <View pointerEvents="box-none" style={styles.topBar} onLayout={(e) => setTopH(e.nativeEvent.layout.height)}>
         <TopBar showHome={false} />

@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { PALETTES } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useCoverFinder } from '@/lib/covers';
+import { FriendsProvider } from '@/lib/friends';
 import { useReleaseFinder } from '@/lib/releaseFinder';
 import { useSpiceFinder } from '@/lib/spiceFinder';
 import { LibraryProvider, useLibrary } from '@/lib/library';
@@ -37,9 +38,11 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <LibraryProvider>
-        <MotionProvider>
-          <RootNavigator />
-        </MotionProvider>
+        <FriendsProvider>
+          <MotionProvider>
+            <RootNavigator />
+          </MotionProvider>
+        </FriendsProvider>
       </LibraryProvider>
     </AuthProvider>
   );
@@ -116,6 +119,8 @@ function RootNavigator() {
           <Stack.Screen name="author" options={{ title: 'Books read' }} />
           <Stack.Screen name="customize/index" options={{ title: 'Customize library' }} />
           <Stack.Screen name="customize/bookcase" options={{ title: 'Bookcase' }} />
+          <Stack.Screen name="friends" options={{ title: 'Friends' }} />
+          <Stack.Screen name="friend/[id]" options={{ title: 'Visiting' }} />
         </Stack.Protected>
       </Stack>
       {showDoor && <DoorIntro design={design} name={library?.name ?? ''} onDone={onDoorDone} onThrough={enter} />}
