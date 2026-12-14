@@ -46,7 +46,7 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { session, isLoading: authLoading } = useAuth();
+  const { session, isLoading: authLoading, recovering } = useAuth();
   const { library, design, isLoading, error, reload } = useLibrary();
   // The door swings open once per launch (and right after finishing setup).
   const [doorOpened, setDoorOpened] = useState(false);
@@ -56,7 +56,7 @@ function RootNavigator() {
   useSpiceFinder(); // and books without a spice level get one
   useReleaseFinder(); // and a release date, and books you were waiting for are noticed when they come out
   const palette = PALETTES[design.palette];
-  const showDoor = !!session && !!library && !doorOpened;
+  const showDoor = !!session && !!library && !doorOpened && !recovering;
 
   // The door always opens onto the podium: whatever screen was open last (Stats, a bookcase, a
   // book, or a web address that was reloaded) is cleared away behind it before it swings open.
@@ -96,10 +96,14 @@ function RootNavigator() {
         <Stack.Protected guard={!session}>
           <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         </Stack.Protected>
-        <Stack.Protected guard={!!session && !library}>
+        {/* Opened the link in a password-reset email: that signs you in, so choose the new password first. */}
+        <Stack.Protected guard={!!session && recovering}>
+          <Stack.Screen name="new-password" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!!session && !recovering && !library}>
           <Stack.Screen name="setup" options={{ headerShown: false }} />
         </Stack.Protected>
-        <Stack.Protected guard={!!session && !!library}>
+        <Stack.Protected guard={!!session && !recovering && !!library}>
           <Stack.Screen name="(library)" options={{ headerShown: false }} />
           <Stack.Screen name="book/[id]" options={{ title: 'Book' }} />
           <Stack.Screen name="book/new" options={{ title: 'Add a book' }} />

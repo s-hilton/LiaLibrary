@@ -1,10 +1,12 @@
+import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Logo } from '@/components/Logo';
 import { Body, Button, ErrorText, Field, Page, usePalette } from '@/components/ui';
 import { serif } from '@/lib/fonts';
-import { supabase } from '@/lib/supabase';
+import { MIN_PASSWORD } from '@/components/NewPasswordPage';
+import { resetLinkError, supabase } from '@/lib/supabase';
 
 /**
  * signIn / signUp: email and password.
@@ -12,16 +14,22 @@ import { supabase } from '@/lib/supabase';
  */
 type Mode = 'signIn' | 'signUp' | 'forgot' | 'reset';
 
-const MIN_PASSWORD = 6;
+/**
+ * Where a reset email's link brings you back to: this app on the web (the site's own address,
+ * GitHub Pages folder included). Supabase only allows it if it's in the project's Redirect URLs;
+ * otherwise the link goes to the project's Site URL.
+ */
+const resetLinkTarget = () =>
+  Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}${Constants.expoConfig?.experiments?.baseUrl ?? ''}/` : undefined;
 
 export default function SignInScreen() {
   const p = usePalette();
-  const [mode, setMode] = useState<Mode>('signUp');
+  const [mode, setMode] = useState<Mode>(resetLinkError ? 'forgot' : 'signUp');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(resetLinkError ? `That reset link didn’t work (${resetLinkError.replace(/\.$/, "")}). Ask for a new one below.` : null);
   const [message, setMessage] = useState<string | null>(null);
 
   const go = (next: Mode, note: string | null = null) => {
@@ -48,13 +56,13 @@ export default function SignInScreen() {
     setBusy(true);
     setError(null);
     setMessage(null);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: resetLinkTarget() });
     setBusy(false);
     if (error) setError(error.message);
     else {
       setCode('');
       setPassword('');
-      go('reset', `If there's an account for ${email.trim()}, we've emailed it a code. Enter it below with your new password.`);
+      go('reset', `If there's an account for ${email.trim()}, we've emailed it a link. Open it on this phone or computer to choose a new password. If the email has a code instead, enter it below.`);
     }
   };
 
@@ -85,7 +93,7 @@ export default function SignInScreen() {
       : mode === 'signIn'
         ? 'Welcome back.'
         : mode === 'forgot'
-          ? 'Forgot your password? Enter your email and we’ll send you a code to reset it.'
+          ? 'Forgot your password? Enter your email and we’ll email you a link to reset it.'
           : 'Choose a new password.';
 
   return (
@@ -122,11 +130,11 @@ export default function SignInScreen() {
       <ErrorText>{error}</ErrorText>
       {message && <Body style={{ marginBottom: 8 }}>{message}</Body>}
 
-      {mode === 'forgot' && <Button label="Send me a code" onPress={sendCode} busy={busy} disabled={!email.trim()} />}
+      {mode === 'forgot' && <Button label="Email me a reset link" onPress={sendCode} busy={busy} disabled={!email.trim()} />}
       {mode === 'reset' && (
         <>
           <Button label="Reset password" onPress={resetPassword} busy={busy} disabled={!code.trim() || !password} />
-          <Button label="Send a new code" kind="ghost" onPress={sendCode} disabled={busy} style={{ marginTop: 8 }} />
+          <Button label="Send another email" kind="ghost" onPress={sendCode} disabled={busy} style={{ marginTop: 8 }} />
         </>
       )}
       {!forgotten && <Button label={mode === 'signUp' ? 'Create account' : 'Sign in'} onPress={submit} busy={busy} disabled={!email.trim() || !password} />}

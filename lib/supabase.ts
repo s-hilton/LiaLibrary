@@ -6,6 +6,14 @@ import { AppState, Platform } from 'react-native';
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
+/**
+ * Read before the client tidies the address: whether this page was opened from a password-reset
+ * email's link (or from one that had expired, with the reason why).
+ */
+const linkParams = Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.hash.slice(1)) : null;
+export const openedFromResetLink = linkParams?.get('type') === 'recovery' && linkParams.has('access_token');
+export const resetLinkError = linkParams?.get('error_description') ?? null;
+
 if (!supabaseUrl || !supabasePublishableKey) {
   throw new Error(
     'Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Copy .env.example to .env.'
@@ -18,7 +26,8 @@ export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
     ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    // On the web, a link from a password-reset email signs you in through the page address.
+    detectSessionInUrl: Platform.OS === 'web',
   },
 });
 
