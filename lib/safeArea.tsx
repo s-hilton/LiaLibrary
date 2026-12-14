@@ -48,6 +48,20 @@ function fullScreenApp() {
 }
 
 /**
+ * Whether the app is drawn right up to the top of the screen, under the status bar: a home-screen app
+ * on iPhone (its status bar is see-through), or an Android app or browser drawn edge to edge. A page
+ * that starts below the status bar, as most Android browsers and installed apps do, needs no room
+ * kept for it.
+ */
+function underStatusBar() {
+  const portrait = window.innerHeight >= window.innerWidth;
+  const long = Math.max(window.screen.width, window.screen.height);
+  const short = Math.min(window.screen.width, window.screen.height);
+  const screenH = portrait ? long : short;
+  return screenH - window.innerHeight < 4;
+}
+
+/**
  * The least room the device's own status bar, camera and home indicator take, when the app is drawn
  * under them: used when the device reports less (or none) while it starts up. In a browser tab the
  * browser keeps its own bars clear, so there's nothing to add.
@@ -67,9 +81,11 @@ function deviceFloor(): EdgeInsets {
     const side = island ? 59 : notch ? 47 : 0;
     return { top: 0, bottom: notch ? 21 : 0, left: side, right: side };
   }
+  if (!underStatusBar()) return NONE;
   if (iPad) return { top: 24, bottom: 20, left: 0, right: 0 };
-  // Android (a phone, a Fold, a Surface Duo): a status bar, often with the camera in it, across the top.
-  if (/Android/.test(ua)) return { top: 28, bottom: 0, left: 0, right: 0 };
+  // Android (a phone, a Fold, a Surface Duo): a status bar, often with the camera in it, across the
+  // top, and the gesture bar or buttons along the bottom. On its side, the camera is at one end.
+  if (/Android/.test(ua)) return portrait ? { top: 32, bottom: 20, left: 0, right: 0 } : { top: 24, bottom: 20, left: 32, right: 32 };
   return NONE;
 }
 
@@ -130,3 +146,4 @@ export function SafeAreaFix({ children }: PropsWithChildren) {
   if (Platform.OS !== 'web') return <>{children}</>;
   return <SafeAreaInsetsContext.Provider value={insets}>{children}</SafeAreaInsetsContext.Provider>;
 }
+
