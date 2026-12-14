@@ -16,6 +16,7 @@ import { useReleaseFinder } from '@/lib/releaseFinder';
 import { useSpiceFinder } from '@/lib/spiceFinder';
 import { LibraryProvider, useLibrary } from '@/lib/library';
 import { MotionProvider, useMotion } from '@/lib/motion';
+import { SafeAreaFix } from '@/lib/safeArea';
 import { supabase } from '@/lib/supabase';
 
 export { ErrorBoundary } from 'expo-router';
@@ -36,15 +37,18 @@ export default function RootLayout() {
   if (!loaded) return null;
 
   return (
-    <AuthProvider>
-      <LibraryProvider>
-        <FriendsProvider>
-          <MotionProvider>
-            <RootNavigator />
-          </MotionProvider>
-        </FriendsProvider>
-      </LibraryProvider>
-    </AuthProvider>
+    // Every bar keeps its buttons clear of the notch, camera and home indicator (lib/safeArea.tsx).
+    <SafeAreaFix>
+      <AuthProvider>
+        <LibraryProvider>
+          <FriendsProvider>
+            <MotionProvider>
+              <RootNavigator />
+            </MotionProvider>
+          </FriendsProvider>
+        </LibraryProvider>
+      </AuthProvider>
+    </SafeAreaFix>
   );
 }
 

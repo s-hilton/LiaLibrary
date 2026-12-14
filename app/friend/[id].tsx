@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BookCover } from '@/components/library/BookOnPodium';
 import { BookcaseScreen } from '@/components/library/BookcaseScreen';
@@ -27,6 +28,7 @@ import type { Visit } from '@/lib/visit';
 export default function FriendLibraryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { enter } = useMotion();
+  const insets = useSafeAreaInsets();
   const [state, setState] = useState<{ id: string; library: Library | null; books: Book[]; error?: string } | null>(null);
   const [where, setWhere] = useState<Where>('podium');
   const [inside, setInside] = useState(false); // walked in through their door
@@ -93,7 +95,8 @@ export default function FriendLibraryScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.wall }}>
+    // No bottom bar while visiting: keep the room clear of the home indicator, with their floor below.
+    <View style={{ flex: 1, backgroundColor: p.floor, paddingBottom: insets.bottom }}>
       <Stack.Screen options={{ title: library.name }} />
       {where === 'podium' ? <PodiumRoom visit={visit} /> : <BookcaseScreen key={where} shelf={where} visit={visit} />}
       {!inside && <DoorIntro design={design} name={library.name} onDone={walkedIn} onThrough={enter} />}
