@@ -75,7 +75,7 @@ jobs:
         run: npx tsc --noEmit && npx eslint .
 
       - name: Build web app
-        run: npx expo export --platform web
+        run: npx expo export --platform web && node scripts/web-app.js
 
       - name: Add single-page-app fallback
         # Pages serves 404.html for unknown paths, so deep links like /stats still load the app.

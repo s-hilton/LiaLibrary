@@ -58,6 +58,8 @@ export function useReleaseFinder() {
   });
 
   const userId = library?.user_id;
+  // Read during render on purpose: the sets only stop a failed lookup from being retried this visit.
+  // eslint-disable-next-line react-hooks/refs, react-hooks/purity
   const anyWaiting = books.some((b) => needsReleaseDate(b, Date.now(), today) && !tried.current.has(b.id));
 
   // A run belongs to one signed-in reader: signing out (or switching account) stops it.
@@ -175,6 +177,7 @@ export function useReleaseFinder() {
   }, [userId, anyWaiting]);
 
   // 2. Notice books you were waiting for that are out now: their week of celebration starts today.
+  // eslint-disable-next-line react-hooks/refs
   const newlyOut = books.filter((b) => waitedFor(b) && isReleased(b.release_date, today) && !b.release_noticed_at && !b.release_popped && !noticed.current.has(b.id));
   const newlyOutKey = newlyOut.map((b) => b.id).join(',');
   useEffect(() => {
