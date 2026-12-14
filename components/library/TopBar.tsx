@@ -53,7 +53,7 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
   const p = PALETTES[design.palette];
 
   return (
-    <View style={[styles.bar, { paddingTop: insets.top + 6 }]}>
+    <View style={[styles.bar, { paddingTop: insets.top + 6, paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }]}>
       <View style={styles.side}>
         {showHome && (
           // Your own podium's shape, in silhouette.
