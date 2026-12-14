@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type ScrollViewInstance, type ViewStyle } from 'react-native';
 
+import { useDragHandlers, type DragCallbacks } from '@/lib/useDragHandlers';
 import { useKeptScroll } from '@/lib/useKeptScroll';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-import { bookcaseLook, PALETTES, shade, type BookcaseStyleId, type Design, type Knickknack } from '@/lib/design';
+import { bookcaseLook, PALETTES, shade, type BookcaseStyleId, type BookPlace, type Design, type Knickknack } from '@/lib/design';
 import { justReleased, useToday } from '@/lib/releases';
 import type { Book, ShelfKey } from '@/lib/types';
 
@@ -281,19 +282,60 @@ function shelfWindow(geo: Geometry) {
   return { x: left, w: Math.max(0, right - left), top: geo.rows[0]?.y ?? geo.top };
 }
 
+type Places = Record<string, BookPlace>;
+
+/**
+ * With free move, each shelf's own books in their places; books not given a place yet (added since)
+ * go at the end of the last shelf in use. Shelves are counted from the top, 0 first.
+ */
+function freeShelves(books: Book[], places: Places) {
+  const own = new Map<number, { b: Book; i: number; o: number }[]>();
+  const loose: Book[] = [];
+  let last = 0;
+  books.forEach((b, o) => {
+    const p = places[b.id];
+    if (!p || !(p.s >= 0)) return loose.push(b);
+    own.set(p.s, [...(own.get(p.s) ?? []), { b, i: p.i, o }]);
+    last = Math.max(last, p.s);
+  });
+  const byShelf = new Map([...own].map(([s, list]) => [s, list.sort((x, y) => x.i - y.i || x.o - y.o).map((x) => x.b)]));
+  if (loose.length) byShelf.set(last, [...(byShelf.get(last) ?? []), ...loose]);
+  return { byShelf, last };
+}
+
 /**
  * Scrolling layout: the frame shows `rowCount` shelves, and the shelves inside it run on down as far
  * as the books need, at least as many as the frame shows.
+ *
+ * With `places` (free move) each book stands on its own shelf; a shelf with more than fit passes the
+ * rest on to the front of the next shelf down, so books never overlap and are always on a shelf. One
+ * empty shelf is kept below the last one in use, to move books onto.
  */
-function scrollLayout(style: BookcaseStyleId, width: number, books: Book[], knicks: Knickknack[], rowH: number, rowCount: number, design: Design) {
+function scrollLayout(style: BookcaseStyleId, width: number, books: Book[], knicks: Knickknack[], rowH: number, rowCount: number, design: Design, places?: Places | null) {
   const m = measure(design, rowH);
   const geo = geometry(style, width, rowCount, rowH);
   const win = shelfWindow(geo);
   const lastDecorated = knicks.reduce((mx, k) => Math.max(mx, shelfIndexOf(k)), -1);
   const shelves: Item[][] = [];
   const full: boolean[] = [];
-  let bi = 0;
   let carry: Knickknack[] = [];
+  if (places) {
+    const { byShelf, last } = freeShelves(books, places);
+    let passed: Book[] = [];
+    for (let r = 0; r < rowCount || passed.length || r <= last + 1 || r <= lastDecorated || carry.length; r++) {
+      const here = [...passed, ...(byShelf.get(r) ?? [])];
+      const { items, next, spill, full: isFull } = fillRow(win.w, here, 0, shelfDecor(carry, knicks.filter((k) => shelfIndexOf(k) === r)), m);
+      shelves.push(items);
+      full.push(isFull);
+      carry = spill;
+      passed = here.slice(next);
+      // A shelf too narrow for even one book would run on forever; stop once nothing more fits.
+      if (next === 0 && passed.length && r > last + 1 && r >= lastDecorated && !carry.length) break;
+      if (r > 5000) break;
+    }
+    return { geo, win, shelves, full, scale: m.scale };
+  }
+  let bi = 0;
   for (let r = 0; r < rowCount || bi < books.length || r <= lastDecorated || carry.length; r++) {
     const { items, next, spill, full: isFull } = fillRow(win.w, books, bi, shelfDecor(carry, knicks.filter((k) => shelfIndexOf(k) === r)), m);
     shelves.push(items);
@@ -307,16 +349,44 @@ function scrollLayout(style: BookcaseStyleId, width: number, books: Book[], knic
   return { geo, win, shelves, full, scale: m.scale };
 }
 
+/** With free move, the places books are kept in on this bookcase; null when it's sorted instead. */
+export function freePlaces(design: Design, shelf: ShelfKey): Places | null {
+  const order = design.bookOrder[shelf];
+  return order?.sort === 'free' ? (order.places ?? {}) : null;
+}
+
+/** Every book's place as drawn: its shelf, and where it stands among that shelf's books. */
+export function placesOf(shelves: Item[][]): Places {
+  const out: Places = {};
+  shelves.forEach((items, s) => {
+    let i = 0;
+    for (const it of items) if (it.type === 'book') out[it.book.id] = { s, i: i++ };
+  });
+  return out;
+}
+
+/** Where each item on a shelf starts, left to right, as the row draws them (spread out to the frame when full). */
+function itemLefts(items: Item[], shelfW: number, isFull: boolean) {
+  const used = items.reduce((sum, it) => sum + it.width, 0);
+  const gap = isFull && items.length > 1 ? Math.max(0, (shelfW - PAD * 2 - used) / (items.length - 1)) : 0;
+  let x = PAD;
+  return items.map((it) => {
+    const left = x;
+    x += it.width + gap;
+    return left;
+  });
+}
+
 /** Rows exactly as <Bookcase> will draw them at this width (used for moving knickknacks). */
 export function bookcaseRows(shelf: ShelfKey, books: Book[], design: Design, width: number, rowHeight = 120, minRows = 4) {
   const knicks = design.knickknacks.filter((k) => k.shelf === shelf);
   return layout(bookcaseLook(design, shelf).style, width, books, knicks, rowHeight, minRows, design).rows;
 }
 
-/** Every shelf of a scrolling bookcase, top to bottom (used for decorating). */
+/** Every shelf of a scrolling bookcase, top to bottom (used for decorating, and to start free move from what's shown). */
 export function bookcaseShelves(shelf: ShelfKey, books: Book[], design: Design, width: number, rowHeight: number, rowCount: number) {
   const knicks = design.knickknacks.filter((k) => k.shelf === shelf);
-  return scrollLayout(bookcaseLook(design, shelf).style, width, books, knicks, rowHeight, rowCount, design).shelves;
+  return scrollLayout(bookcaseLook(design, shelf).style, width, books, knicks, rowHeight, rowCount, design, freePlaces(design, shelf)).shelves;
 }
 
 /**
@@ -363,9 +433,49 @@ type Props = {
   keepScroll?: string;
   selectedKnickknack?: string | null;
   onKnickknackPress?: (k: Knickknack) => void;
+  /** Free move: books can be picked up and dragged to any shelf (a scrolling bookcase only). */
+  moving?: boolean;
+  /** Where every book now stands, after one was moved. */
+  onPlaces?: (places: Places) => void;
 };
 
-export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, rows: rowCount, onTopShelfChange, revealShelf, onBookPress, keepScroll, selectedKnickknack, onKnickknackPress }: Props) {
+/** How near the top or bottom of the frame a dragged book scrolls the shelves, as a share of a shelf. */
+const EDGE = 0.35;
+const EDGE_EVERY_MS = 450;
+
+type Drag = {
+  book: Book;
+  /** Where in the book it was picked up. */
+  grabX: number;
+  grabY: number;
+  /** The finger, in the shelves' own coordinates (top of the first shelf = 0), and where it started. */
+  x: number;
+  y: number;
+  x0: number;
+  y0: number;
+  /** How far the shelves were scrolled when it was picked up, and now. */
+  scroll0: number;
+  scroll: number;
+  /** The shelf it would go on, and its place among that shelf's books. */
+  target: { s: number; j: number } | null;
+};
+
+/** A book that can be picked up and dragged: the move goes to `onMove`, the drop to `onEnd`. */
+function DragHandle({ children, ...callbacks }: { children: ReactNode } & DragCallbacks) {
+  const { handlers } = useDragHandlers(callbacks);
+  return (
+    <View {...handlers} style={grabbable}>
+      {children}
+    </View>
+  );
+}
+
+/** On the web, dragging a book with the mouse doesn't select the titles it passes over. */
+const noSelect = { userSelect: 'none' } as unknown as ViewStyle;
+/** On the web, a finger on a book drags it rather than scrolling the page. */
+const grabbable = { alignSelf: 'flex-end', touchAction: 'none', cursor: 'grab' } as unknown as ViewStyle;
+
+export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, rows: rowCount, onTopShelfChange, revealShelf, onBookPress, keepScroll, selectedKnickknack, onKnickknackPress, moving, onPlaces }: Props) {
   const [width, setWidth] = useState(0);
   const look = bookcaseLook(design, shelf);
   const palette = PALETTES[design.palette];
@@ -380,6 +490,9 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
   const offset = useRef(0);
   const pitch = rowHeight + BOARD;
   const today = useToday();
+  const [dragging, setDrag] = useState<Drag | null>(null);
+  const drag = moving ? dragging : null; // put away when free move ends
+  const lastEdgeScroll = useRef(0);
 
   useEffect(() => {
     if (revealShelf == null || rowCount === undefined) return;
@@ -391,29 +504,78 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
   if (!width) return <View onLayout={onLayout} style={styles.wrap} />;
 
   const { scale } = measure(design, rowHeight);
-  const renderItems = (items: Item[]) =>
-    items.map((it) =>
-      it.type === 'book' ? (
-        <Cover
-          key={it.book.id}
-          book={it.book}
-          glowing={justReleased(it.book, today)}
-          palette={palette}
-          spineStyle={design.spines.style}
-          shelfHeight={rowHeight}
-          onPress={onBookPress ? () => onBookPress(it.book) : undefined}
-        />
-      ) : (
-        <Pressable
-          key={it.k.id}
-          disabled={!onKnickknackPress}
-          onPress={() => onKnickknackPress?.(it.k)}
-          accessibilityLabel={`${it.k.kind} decoration`}
-          style={[styles.knick, selectedKnickknack === it.k.id && styles.knickSelected]}>
-          <KnickknackArt kind={it.k.kind} scale={scale} accent={palette.accent} />
-        </Pressable>
-      )
+  const renderItem = (it: Item) =>
+    it.type === 'book' ? (
+      <Cover
+        key={it.book.id}
+        book={it.book}
+        glowing={justReleased(it.book, today)}
+        palette={palette}
+        spineStyle={design.spines.style}
+        shelfHeight={rowHeight}
+        onPress={onBookPress ? () => onBookPress(it.book) : undefined}
+      />
+    ) : (
+      <Pressable
+        key={it.k.id}
+        disabled={!onKnickknackPress}
+        onPress={() => onKnickknackPress?.(it.k)}
+        accessibilityLabel={`${it.k.kind} decoration`}
+        style={[styles.knick, selectedKnickknack === it.k.id && styles.knickSelected]}>
+        <KnickknackArt kind={it.k.kind} scale={scale} accent={palette.accent} />
+      </Pressable>
     );
+  const renderItems = (items: Item[]) => items.map(renderItem);
+
+  // Free move. A book being dragged is taken off its shelf; the shelf and place it's over are where it
+  // would go, and the books there make room for it: drawn with it there as it moves, saved on the drop.
+  const stored = freePlaces(design, shelf);
+  const layoutWith = (list: Book[], places: Places | null) => scrollLayout(look.style, width, list, knicks, rowHeight, rowCount ?? 1, design, places);
+  /** Every book's place with `book` put on shelf `s` at place `j`, the rest as they stand without it. */
+  const placedAt = (book: Book, s: number, j: number) => {
+    const without = layoutWith(books.filter((b) => b.id !== book.id), stored ?? {}).shelves;
+    const ids = without.map((items) => items.flatMap((it) => (it.type === 'book' ? [it.book.id] : [])));
+    while (ids.length <= s) ids.push([]);
+    ids[s].splice(j, 0, book.id);
+    const out: Places = {};
+    ids.forEach((list, si) => list.forEach((id, i) => (out[id] = { s: si, i })));
+    return out;
+  };
+  /** The shelf and place under the finger at (x, y), among the books as they stand without `book`. */
+  const targetAt = (book: Book, x: number, y: number) => {
+    const base = layoutWith(books.filter((b) => b.id !== book.id), stored ?? {});
+    const s = Math.max(0, Math.min(base.shelves.length - 1, Math.floor(y / pitch)));
+    const items = base.shelves[s];
+    const lefts = itemLefts(items, base.win.w, base.full[s]);
+    const k = items.filter((it, i) => lefts[i] + it.width / 2 < x).length;
+    return { s, j: items.slice(0, k).filter((it) => it.type === 'book').length };
+  };
+  const startDrag = (book: Book, s: number, left: number, grabX: number, grabY: number) => {
+    const h = coverMetrics(book, palette, rowHeight).height;
+    const x = left + 2 + grabX;
+    const y = s * pitch + (rowHeight - h) + grabY;
+    setDrag({ book, grabX, grabY, x, y, x0: x, y0: y, scroll0: offset.current, scroll: offset.current, target: null });
+  };
+  const moveDrag = (g: PanResponderGestureState, now: number) => {
+    if (!drag || rowCount === undefined) return;
+    const scroll = offset.current;
+    const x = drag.x0 + g.dx;
+    const y = drag.y0 + g.dy + (scroll - drag.scroll0);
+    // Held near the top or bottom of the frame, the shelves scroll a shelf at a time.
+    const inFrame = y - scroll;
+    if (now - lastEdgeScroll.current > EDGE_EVERY_MS && (inFrame < pitch * EDGE || inFrame > rowCount * pitch - pitch * EDGE)) {
+      lastEdgeScroll.current = now;
+      scroller.current?.scrollTo({ y: Math.max(0, scroll + (inFrame < pitch * EDGE ? -pitch : pitch)), animated: true });
+    }
+    setDrag({ ...drag, x, y, scroll, target: targetAt(drag.book, x, y) });
+  };
+  const endDrag = (drop: boolean) => {
+    if (drop && drag?.target) {
+      // Saved as drawn, so a book passed on to the next shelf down is kept there.
+      onPlaces?.(placesOf(layoutWith(books, placedAt(drag.book, drag.target.s, drag.target.j)).shelves));
+    }
+    setDrag(null);
+  };
 
   if (rowCount === undefined) {
     const { geo, rows, full } = layout(look.style, width, books, knicks, rowHeight, minRows, design);
@@ -433,7 +595,8 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
   }
 
   // The frame stays put; the shelves, boards and all, scroll up and down inside it a shelf at a time.
-  const { geo, win, shelves, full } = scrollLayout(look.style, width, books, knicks, rowHeight, rowCount, design);
+  const shown = drag?.target ? placedAt(drag.book, drag.target.s, drag.target.j) : stored;
+  const { geo, win, shelves, full } = scrollLayout(look.style, width, books, knicks, rowHeight, rowCount, design, shown);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     keepOnScroll(e);
     offset.current = e.nativeEvent.contentOffset.y;
@@ -447,6 +610,7 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
         <ScrollView
           ref={scroller}
           nestedScrollEnabled
+          scrollEnabled={!drag}
           snapToInterval={pitch}
           decelerationRate="fast"
           showsVerticalScrollIndicator={shelves.length > rowCount}
@@ -454,13 +618,48 @@ export function Bookcase({ shelf, books, design, rowHeight = 120, minRows = 4, r
           onScroll={onScroll}
           onContentSizeChange={onContentSizeChange}
           accessibilityLabel={`${shelves.length} shelves`}>
-          {shelves.map((items, r) => (
-            <View key={r} style={{ width: win.w, height: pitch }}>
-              <View style={[styles.panelBooks, { height: rowHeight, paddingHorizontal: PAD }, full[r] && styles.fullRow]}>{renderItems(items)}</View>
-              <Board wood={look.wood} floating={look.style === 'floating'} width={win.w} />
+          {moving ? (
+            // Moving books: every book is placed on its own, not inside its shelf, so the one in hand
+            // stays the same as it passes from shelf to shelf, and the others slide over to make room.
+            <View style={[noSelect, { width: win.w, height: shelves.length * pitch }]}>
+              {shelves.map((_, r) => (
+                <View key={`board${r}`} style={[styles.placed, { top: r * pitch + rowHeight, left: 0 }]}>
+                  <Board wood={look.wood} floating={look.style === 'floating'} width={win.w} />
+                </View>
+              ))}
+              {shelves.flatMap((items, r) => {
+                const lefts = itemLefts(items, win.w, full[r]);
+                return items.map((it, k) => (
+                  <View key={it.type === 'book' ? it.book.id : it.k.id} style={[styles.placed, styles.standing, { top: r * pitch, left: lefts[k], height: rowHeight }]}>
+                    {it.type === 'book' ? (
+                      <DragHandle onStart={(gx, gy) => startDrag(it.book, r, lefts[k], gx, gy)} onMove={moveDrag} onEnd={endDrag}>
+                        {/* While it's being dragged, a faint copy shows where it will land. */}
+                        <View style={drag?.book.id === it.book.id && styles.landing}>{renderItem(it)}</View>
+                      </DragHandle>
+                    ) : (
+                      renderItem(it)
+                    )}
+                  </View>
+                ));
+              })}
             </View>
-          ))}
+          ) : (
+            shelves.map((items, r) => (
+              <View key={r} style={{ width: win.w, height: pitch }}>
+                <View style={[styles.panelBooks, { height: rowHeight, paddingHorizontal: PAD }, full[r] && styles.fullRow]}>{renderItems(items)}</View>
+                <Board wood={look.wood} floating={look.style === 'floating'} width={win.w} />
+              </View>
+            ))
+          )}
         </ScrollView>
+        {/* The book in hand, following the finger (or the mouse). */}
+        {drag && (
+          <View pointerEvents="none" style={[styles.inHand, { left: drag.x - drag.grabX - 2, top: drag.y - drag.scroll - drag.grabY - (rowHeight - coverMetrics(drag.book, palette, rowHeight).height) }]}>
+            <View style={{ height: rowHeight, justifyContent: 'flex-end' }}>
+              <Cover book={drag.book} palette={palette} spineStyle={design.spines.style} shelfHeight={rowHeight} />
+            </View>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -1019,5 +1218,9 @@ const styles = StyleSheet.create({
   fullRow: { justifyContent: 'space-between' },
   panelBooks: { flexDirection: 'row', alignItems: 'flex-end', overflow: 'hidden' },
   board: { height: BOARD, overflow: 'visible', zIndex: 1 },
+  landing: { opacity: 0.3 },
+  placed: { position: 'absolute' },
+  standing: { justifyContent: 'flex-end' },
+  inHand: { position: 'absolute', zIndex: 10, transform: [{ scale: 1.06 }, { rotate: '-3deg' }], shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
   knickSelected: { backgroundColor: 'rgba(255,215,120,0.35)', borderColor: '#ffd778' },
 });

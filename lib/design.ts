@@ -96,6 +96,12 @@ export type BookcaseDesign = {
   paint: string | null; // null = natural wood
 };
 
+/** How the books on a bookcase are put in order (the little filter button on each bookcase). */
+export type BookSort = 'added' | 'title' | 'author' | 'free';
+/** With free move, where a book stands: shelf `s` (0 = the top shelf), and its place `i` on that shelf. */
+export type BookPlace = { s: number; i: number };
+export type BookOrder = { sort: BookSort; places?: Record<string, BookPlace> };
+
 export type Knickknack = {
   id: string;
   kind: KnickknackKind;
@@ -144,6 +150,8 @@ export type Design = {
   curtains: { style: CurtainStyleId; color: string | null };
   bookcases: Partial<Record<ShelfKey, BookcaseDesign>>;
   knickknacks: Knickknack[];
+  /** How each bookcase's books are ordered; a bookcase not listed is in the order they were added. */
+  bookOrder: Partial<Record<ShelfKey, BookOrder>>;
 };
 
 export type Wood = { name: string; base: string; dark: string; light: string };
@@ -682,7 +690,7 @@ export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<D
 
 export function designFromVibe(vibe: VibeId): Design {
   const p = VIBES[vibe].preset;
-  return { vibe, ...p, door: { ...doorExtras(p.door.style), ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, weather: 'clear', roomItems: [], roomHide: {}, rug: VIBE_RUGS[vibe], curtains: { style: 'none', color: null }, bookcases: {}, knickknacks: [] };
+  return { vibe, ...p, door: { ...doorExtras(p.door.style), ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, weather: 'clear', roomItems: [], roomHide: {}, rug: VIBE_RUGS[vibe], curtains: { style: 'none', color: null }, bookcases: {}, knickknacks: [], bookOrder: {} };
 }
 
 /** Fill in anything missing (older rows, partial JSON) with the vibe's defaults. */
@@ -720,6 +728,7 @@ export function resolveDesign(partial: Partial<Design> | null | undefined): Desi
     bookcases: partial?.bookcases ?? {},
     knickknacks: (partial?.knickknacks ?? []).filter((k) => KNICKKNACKS[k.kind]),
     roomItems: (partial?.roomItems ?? []).filter((it) => ROOM_ITEMS[it.kind]),
+    bookOrder: partial?.bookOrder && typeof partial.bookOrder === 'object' ? partial.bookOrder : {},
     roomHide: partial?.roomHide ?? {},
     // Before rugs could be chosen, taking the rug out was a switch of its own.
     rug: partial?.rug && RUGS[partial.rug] ? partial.rug : partial?.roomHide?.rug ? 'none' : base.rug,

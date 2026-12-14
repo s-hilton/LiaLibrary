@@ -5,21 +5,22 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, 
 
 import { Icon, type IconName } from '@/components/ui';
 import { notify } from '@/lib/confirm';
-import { bookcaseLook, KNICKKNACK_GROUPS, KNICKKNACKS, PALETTES, shade, type Knickknack, type KnickknackGroup, type KnickknackKind } from '@/lib/design';
+import { bookcaseLook, type BookSort, KNICKKNACK_GROUPS, KNICKKNACKS, PALETTES, shade, type Knickknack, type KnickknackGroup, type KnickknackKind } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useDecoratingTray } from '@/lib/decoratingNow';
 import { useKeptScroll } from '@/lib/useKeptScroll';
 import { usePinchSteps } from '@/lib/usePinchSteps';
 import { useLibrary } from '@/lib/library';
 import { useDecorUndo } from '@/lib/useDecorUndo';
-import { shelfBooks, shelfLabel } from '@/lib/queries';
+import { arrangeBooks, shelfLabel } from '@/lib/queries';
 import type { ShelfKey } from '@/lib/types';
 
 import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Atmosphere } from './Atmosphere';
 import { Backdrop } from './Backdrop';
-import { Bookcase, bookcaseShelves, decorationRoom, fitBookcase, geometry, shelfIndexOf, shelfPosition } from './Bookcase';
+import { ArrangeSheet } from './ArrangeSheet';
+import { Bookcase, bookcaseShelves, placesOf, decorationRoom, fitBookcase, geometry, shelfIndexOf, shelfPosition } from './Bookcase';
 import { BookScroll } from './BookScroll';
 import { Depth } from './Depth';
 import { FilmGrain } from './materials';
@@ -86,7 +87,13 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const [caseBottom, setCaseBottom] = useState(0); // where the bookcase meets the floor, in the scroll content
   const [contentH, setContentH] = useState(0);
   const palette = PALETTES[design.palette];
-  const onShelf = shelfBooks(books, shelf);
+  // The little filter button: how the books are ordered, or free move, where you drag them about.
+  const order = design.bookOrder[shelf];
+  const sort: BookSort = order?.sort ?? 'added';
+  const onShelf = arrangeBooks(books, shelf, sort);
+  const [arranging, setArranging] = useState(false);
+  const [movingBooks, setMovingBooks] = useState(false);
+  const moving = movingBooks && sort === 'free';
   const label = shelfLabel(shelf, library);
   const shelfBack = bookcaseLook(design, shelf).back;
 
@@ -159,6 +166,24 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const { attach: pinchArea, handlers: pinchHandlers } = usePinchSteps(zoom);
   const shelves = width ? bookcaseShelves(shelf, onShelf, design, width, rowHeight, shelfCount) : [];
   const { ref: pageRef, onScroll: onPageScroll, onContentSizeChange: onPageSize } = useKeptScroll<ScrollViewInstance>(`bookcase:${shelf}`);
+  const saveOrder = (next: { sort: BookSort; places?: Record<string, { s: number; i: number }> }) =>
+    updateDesign((d) => ({ ...d, bookOrder: { ...d.bookOrder, [shelf]: { ...d.bookOrder[shelf], ...next } } })).catch((e) => notify('Couldn’t arrange the books', (e as Error).message));
+  const chooseSort = (next: BookSort) => {
+    setArranging(false);
+    if (next !== 'free') {
+      setMovingBooks(false);
+      if (next !== sort) saveOrder({ sort: next }); // free-move places are kept, for going back to them
+      return;
+    }
+    // Free move starts from the books where they stand now (or where you last left them), then you drag.
+    if (sort !== 'free') saveOrder({ sort: 'free', places: order?.places && Object.keys(order.places).length ? order.places : placesOf(shelves) });
+    if (decorating) {
+      decor.finish();
+      setDecorating(false);
+      setSelected(null);
+    }
+    setMovingBooks(true);
+  };
   const [topShelf, setTopShelf] = useState(0); // the shelf at the top of the frame, as the shelves scroll
   const chosen = design.knickknacks.find((k) => k.id === selected) ?? null;
 
@@ -318,21 +343,32 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
             {phone ? (
               <Text style={[styles.plaqueText, styles.plaqueTextPhone, { color: palette.ink }]} numberOfLines={1}>
                 {label}
-                <Text style={[styles.plaqueCount, { color: palette.ink }]}>  ·  {onShelf.length} {onShelf.length === 1 ? 'book' : 'books'}</Text>
+                <Text style={[styles.plaqueCount, { color: palette.ink }]}>  ·  {moving ? 'drag to move' : `${onShelf.length} ${onShelf.length === 1 ? 'book' : 'books'}`}</Text>
               </Text>
             ) : (
               <>
                 <Text style={[styles.plaqueText, { color: palette.ink }]}>{label}</Text>
                 <Text style={[styles.plaqueCount, { color: palette.ink }]}>
                   {onShelf.length} {onShelf.length === 1 ? 'book' : 'books'}
-                  {shelves.length > shelfCount ? `  ·  scroll the shelves for more` : ''}
+                  {moving ? '  ·  drag a book to any shelf' : shelves.length > shelfCount ? `  ·  scroll the shelves for more` : ''}
                 </Text>
               </>
             )}
           </View>
+          {/* A tiny filter button: put the books in order, or move them about freely. */}
+          {phone && !decorating && !moving && (
+            <Pressable onPress={() => setArranging(true)} style={[styles.decorate, styles.filterPhone, { borderColor: palette.ink, backgroundColor: shade(palette.wallTrim, -0.1) }]} accessibilityRole="button" accessibilityLabel="Arrange books">
+              <Icon name="filter-variant" size={16} color={palette.ink} />
+            </Pressable>
+          )}
           {/* On a phone you pinch to zoom; a bigger screen (maybe with a mouse) has buttons too. */}
           {!phone && !decorating && (
             <View style={styles.zoomButtons}>
+              {!moving && (
+                <Pressable onPress={() => setArranging(true)} style={[styles.zoomButton, { borderColor: palette.ink }]} accessibilityRole="button" accessibilityLabel="Arrange books">
+                  <Icon name="filter-variant" size={18} color={palette.ink} />
+                </Pressable>
+              )}
               <Pressable onPress={() => zoom(-1)} disabled={shelfCount >= ZOOM_MAX} style={[styles.zoomButton, { borderColor: palette.ink }, shelfCount >= ZOOM_MAX && styles.zoomOff]} accessibilityRole="button" accessibilityLabel="Zoom out: more shelves, smaller books">
                 <Icon name="magnify-minus-outline" size={18} color={palette.ink} />
               </Pressable>
@@ -341,6 +377,16 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
               </Pressable>
             </View>
           )}
+          {moving ? (
+            <Pressable
+              onPress={() => setMovingBooks(false)}
+              style={[styles.decorate, phone && styles.decoratePhone, { borderColor: palette.ink, backgroundColor: phone ? shade(palette.wallTrim, -0.1) : undefined }]}
+              accessibilityRole="button"
+              accessibilityLabel="Done moving books">
+              <Icon name="check" size={16} color={palette.ink} />
+              <Text style={{ color: palette.ink, fontWeight: '600' }}>Done</Text>
+            </Pressable>
+          ) : (
           <Pressable
             onPress={() => {
               if (decorating) decor.finish();
@@ -353,6 +399,7 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
             <Icon name={decorating ? 'check' : 'flower-tulip-outline'} size={16} color={palette.ink} />
             {(!phone || decorating) && <Text style={{ color: palette.ink, fontWeight: '600' }}>{decorating ? 'Done' : 'Decorate'}</Text>}
           </Pressable>
+          )}
         </View>
 
         {/* The bookcase's feet always rest at the same spot on the floor, however tall it is. */}
@@ -372,7 +419,9 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
             keepScroll={`shelves:${shelf}`}
             onTopShelfChange={setTopShelf}
             revealShelf={chosen ? drawnShelf(chosen) : null}
-            onBookPress={decorating ? undefined : (b) => router.push({ pathname: '/book/[id]', params: { id: b.id } })}
+            moving={moving}
+            onPlaces={(places) => saveOrder({ sort: 'free', places })}
+            onBookPress={decorating || moving ? undefined : (b) => router.push({ pathname: '/book/[id]', params: { id: b.id } })}
             selectedKnickknack={selected}
             onKnickknackPress={decorating ? (k) => setSelected(k.id === selected ? null : k.id) : undefined}
           />
@@ -395,6 +444,8 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
       {/* The scroll lists exactly the books on this bookcase. */}
       {!decorating && area.width > 0 && <BookScroll books={onShelf} title={label} design={design} width={area.width} height={area.height} />}
       </View>
+
+      <ArrangeSheet open={arranging} sort={sort} palette={palette} onChoose={chooseSort} onMoveBooks={() => chooseSort('free')} onClose={() => setArranging(false)} />
 
       {decorating && (
         <View style={[styles.tray, { backgroundColor: shade(palette.paper, -0.03), borderTopColor: palette.wallTrim }]}>
@@ -460,6 +511,7 @@ const styles = StyleSheet.create({
   titleRowPhone: { justifyContent: 'center', marginBottom: -PLATE_OVERLAP, zIndex: 2, minHeight: 32 },
   plaquePhone: { paddingHorizontal: 12, paddingVertical: 3, maxWidth: '70%' },
   plaqueTextPhone: { fontSize: 17 },
+  filterPhone: { position: 'absolute', left: GUTTER, paddingHorizontal: 8 },
   decoratePhone: { position: 'absolute', right: GUTTER, paddingHorizontal: 8 },
   zoomButtons: { flexDirection: 'row', gap: 6, marginLeft: 'auto', marginRight: 8 },
   zoomButton: { borderWidth: 1, borderRadius: 16, padding: 6 },
