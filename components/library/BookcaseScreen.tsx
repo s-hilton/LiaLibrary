@@ -51,6 +51,7 @@ const MAX_WIDTH = 1100; // how wide a bookcase grows on a big screen
 const MIN_ROW = 70; // the shortest a shelf gets before a tall bookcase stands further forward instead
 const SINK = 34; // how far in front of the wall the bookcase stands: floor showing beside its feet
 const GUTTER = 6; // a little wall showing beside the bookcase
+const PLATE_OVERLAP = 14; // on a phone, how far the name plate comes down over the bookcase's top
 
 export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
   const { books, design, library, updateDesign } = useLibrary();
@@ -261,13 +262,24 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
             </View>
           );
         })()}
-        <View style={styles.titleRow}>
-          <View style={[styles.plaque, { backgroundColor: shade(palette.wallTrim, -0.1), borderColor: '#d8aa36' }]}>
-            <Text style={[styles.plaqueText, { color: palette.ink }]}>{label}</Text>
-            <Text style={[styles.plaqueCount, { color: palette.ink }]}>
-              {onShelf.length} {onShelf.length === 1 ? 'book' : 'books'}
-              {shelves.length > shelfCount ? `  ·  scroll the shelves for more` : ''}
-            </Text>
+        {/* On a phone the name is a slim plate fixed to the top of the bookcase, so the bookcase can
+            have the room a separate row would take and stand as tall as the screen allows. */}
+        <View style={[styles.titleRow, phone && styles.titleRowPhone]}>
+          <View style={[styles.plaque, phone && styles.plaquePhone, { backgroundColor: shade(palette.wallTrim, -0.1), borderColor: '#d8aa36' }]}>
+            {phone ? (
+              <Text style={[styles.plaqueText, styles.plaqueTextPhone, { color: palette.ink }]} numberOfLines={1}>
+                {label}
+                <Text style={[styles.plaqueCount, { color: palette.ink }]}>  ·  {onShelf.length} {onShelf.length === 1 ? 'book' : 'books'}</Text>
+              </Text>
+            ) : (
+              <>
+                <Text style={[styles.plaqueText, { color: palette.ink }]}>{label}</Text>
+                <Text style={[styles.plaqueCount, { color: palette.ink }]}>
+                  {onShelf.length} {onShelf.length === 1 ? 'book' : 'books'}
+                  {shelves.length > shelfCount ? `  ·  scroll the shelves for more` : ''}
+                </Text>
+              </>
+            )}
           </View>
           <Pressable
             onPress={() => {
@@ -275,10 +287,11 @@ export function BookcaseScreen({ shelf }: { shelf: ShelfKey }) {
               setDecorating(!decorating);
               setSelected(null);
             }}
-            style={[styles.decorate, { borderColor: palette.ink }]}
-            accessibilityRole="button">
+            style={[styles.decorate, phone && styles.decoratePhone, { borderColor: palette.ink, backgroundColor: phone ? shade(palette.wallTrim, -0.1) : undefined }]}
+            accessibilityRole="button"
+            accessibilityLabel={decorating ? 'Done decorating' : 'Decorate'}>
             <Icon name={decorating ? 'check' : 'flower-tulip-outline'} size={16} color={palette.ink} />
-            <Text style={{ color: palette.ink, fontWeight: '600' }}>{decorating ? 'Done' : 'Decorate'}</Text>
+            {(!phone || decorating) && <Text style={{ color: palette.ink, fontWeight: '600' }}>{decorating ? 'Done' : 'Decorate'}</Text>}
           </Pressable>
         </View>
 
@@ -383,6 +396,11 @@ const styles = StyleSheet.create({
   plaque: { borderWidth: 2, borderRadius: 6, paddingHorizontal: 14, paddingVertical: 6 },
   plaqueText: { fontFamily: serif, fontSize: 22, fontWeight: '700' },
   plaqueCount: { fontSize: 12, opacity: 0.75 },
+  // On a phone: one slim line, centred, overlapping the bookcase's top rail like a nameplate.
+  titleRowPhone: { justifyContent: 'center', marginBottom: -PLATE_OVERLAP, zIndex: 2, minHeight: 32 },
+  plaquePhone: { paddingHorizontal: 12, paddingVertical: 3, maxWidth: '70%' },
+  plaqueTextPhone: { fontSize: 17 },
+  decoratePhone: { position: 'absolute', right: GUTTER, paddingHorizontal: 8 },
   decorate: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
   caseSlot: { width: '100%', alignItems: 'center', justifyContent: 'flex-end' },
   caseRow: { width: '100%', maxWidth: MAX_WIDTH + GUTTER * 2, paddingHorizontal: GUTTER, justifyContent: 'center' },
