@@ -182,7 +182,7 @@ export function bookBreakdown(books: Book[], tagNames: Map<string, string>) {
   };
 }
 
-/** Mirrors create_library() in the database so setup can preview the username. */
+/** Mirrors username_base() in the database (used by create_library and rename_library) so the username can be previewed. */
 export function usernameFromName(name: string) {
   let base = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   base = base.slice(0, 30).replace(/^_+|_+$/g, '');

@@ -26,7 +26,9 @@ type LibraryState = {
   settleBook: (id: string) => Promise<void>;
   reload: () => Promise<void>;
   createLibrary: (name: string, design: Design) => Promise<Library>;
-  updateLibrary: (patch: Partial<Pick<Library, 'name' | 'custom_shelf_name' | 'custom_shelf_name_2' | 'custom_shelf_name_3'>>) => Promise<void>;
+  /** Renames your library, and your username to match (with a few digits if someone else has it). */
+  renameLibrary: (name: string) => Promise<Library>;
+  updateLibrary: (patch: Partial<Pick<Library, 'custom_shelf_name' | 'custom_shelf_name_2' | 'custom_shelf_name_3'>>) => Promise<void>;
   updateDesign: (change: (d: Design) => Design) => Promise<void>;
   addBook: (input: BookInput, tagIds?: string[]) => Promise<Book>;
   updateBook: (id: string, patch: Partial<BookInput>) => Promise<void>;
@@ -225,6 +227,13 @@ export function LibraryProvider({ children }: PropsWithChildren) {
       const { data, error } = await supabase.rpc('create_library', { p_name: name, p_design: d });
       fail(error);
       setData((d) => ({ books: [], tags: [], ...d, userId: userId!, library: data as Library }));
+      return data as Library;
+    },
+
+    async renameLibrary(name) {
+      const { data, error } = await supabase.rpc('rename_library', { p_name: name });
+      fail(error);
+      setLibrary(() => data as Library);
       return data as Library;
     },
 

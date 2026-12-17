@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { applyVibe, BackdropPicker, BookcaseStylePicker, PalettePicker, VibePicker, WoodPicker, woodOptions } from '@/components/DesignPickers';
@@ -16,7 +16,7 @@ import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { WEATHER, DAGGER_STYLES, DOOR_FACES, DOOR_HANDLES, DOOR_KNOCKERS, DOOR_PLAQUES, DOOR_STYLES, GEMS, GRIPS, HARDWARE, METALS, PAINTS, PALETTES, PLAQUE_INKS, PODIUM_STYLES, shade, SPINE_STYLES, WOODS, type Design, type GemId, type GripId, type HardwareId, type MetalId } from '@/lib/design';
 import { useLibrary } from '@/lib/library';
-import { customShelves, finishedThisYear, shelfLabel } from '@/lib/queries';
+import { customShelves, finishedThisYear, shelfLabel, usernameFromName } from '@/lib/queries';
 import { SAMPLE_BOOKS } from '@/lib/sample';
 import { supabase } from '@/lib/supabase';
 import { CUSTOM_SHELF_COLUMN, CUSTOM_SHELVES, type CustomShelf, type ShelfKey } from '@/lib/types';
@@ -31,7 +31,7 @@ const plaqueColors = [
 const WINDOWLESS: Design['backdrop'][] = ['hearth', 'rose_window', 'chandelier', 'sunburst'];
 
 export default function CustomizeScreen() {
-  const { library, design, books, updateDesign, updateLibrary } = useLibrary();
+  const { library, design, books, updateDesign, renameLibrary } = useLibrary();
   const p = usePalette();
   const [name, setName] = useState(library?.name ?? '');
   const [plaqueText, setPlaqueText] = useState(design.door.plaqueText);
@@ -51,13 +51,17 @@ export default function CustomizeScreen() {
   const saveName = async () => {
     if (!name.trim()) return setError('Your library needs a name.');
     try {
-      await updateLibrary({ name: name.trim() });
+      const renamed = await renameLibrary(name.trim());
+      setName(renamed.name);
       setError(null);
-      flash('Name saved');
+      flash(`Saved · you’re now @${renamed.username}`);
     } catch (e) {
       setError((e as Error).message);
     }
   };
+
+  const nameChanged = !!name.trim() && name.trim() !== library?.name;
+  const nextUsername = useNextUsername(nameChanged ? name : null, library?.username);
 
   const shelves: ShelfKey[] = ['read', 'tbr', 'dnf', ...customShelves(library).map((c) => c.shelf)];
   const previewBooks = books.length ? books.slice(0, 14) : SAMPLE_BOOKS;
@@ -70,8 +74,16 @@ export default function CustomizeScreen() {
 
       <Section title="Library name">
         <Field label="Name" value={name} onChangeText={setName} onSubmitEditing={saveName} />
-        <Button label="Save name" kind="secondary" onPress={saveName} disabled={name.trim() === library?.name} />
-        <Body muted style={{ marginTop: 6, fontSize: 13 }}>Your username (@{library?.username}) stays the same.</Body>
+        <Button label="Save name" kind="secondary" onPress={saveName} disabled={!nameChanged} />
+        <Body muted style={{ marginTop: 6, fontSize: 13 }}>
+          {!nameChanged || !nextUsername
+            ? `Your username is @${library?.username}. Renaming your library changes it to match; no two readers can have the same one.`
+            : nextUsername.username === library?.username
+              ? `Your username stays @${library?.username}.`
+              : nextUsername.free === false
+                ? `@${nextUsername.username} is taken, so you’ll get it with a few digits added (like @${nextUsername.username}_4821).`
+                : `Your username will change from @${library?.username} to @${nextUsername.username}.${nextUsername.free == null ? '' : ' It’s free.'} Friends will still find you.`}
+        </Body>
       </Section>
 
       <Section title="Vibe">
@@ -362,4 +374,29 @@ function CustomShelvesEditor({ onError, onSaved }: { onError: (msg: string | nul
       )}
     </View>
   );
+}
+
+/**
+ * The username a new library name would give (as rename_library() makes it), and whether anyone else
+ * has it: null while you haven't changed the name. `free` is null until the check comes back.
+ */
+function useNextUsername(name: string | null, current: string | undefined) {
+  const username = name ? usernameFromName(name) : null;
+  const keeps = !!username && !!current && (current === username || new RegExp(`^${username}_\\d{4}$`).test(current));
+  const [checked, setChecked] = useState<{ username: string; free: boolean } | null>(null);
+  useEffect(() => {
+    if (!username || keeps) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const { data, error } = await supabase.rpc('username_available', { p_username: username });
+      if (!cancelled && !error && typeof data === 'boolean') setChecked({ username, free: data });
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [username, keeps]);
+  if (!username) return null;
+  if (keeps) return { username: current!, free: true };
+  return { username, free: checked?.username === username ? checked.free : null };
 }
