@@ -106,6 +106,10 @@ function snout(x: number, y: number, s: number, nose: string, ink: string) {
     </>
   );
 }
+/** A foreleg: a rounded column from the chest (behind the head, which hides its top) down to its paw. */
+const leg = (x: number, top: number, bottom: number, w: number, fill: string, ink: string) => (
+  <Path d={`M${x - w} ${bottom} L${x - w} ${top + w} Q${x - w} ${top} ${x} ${top} Q${x + w} ${top} ${x + w} ${top + w} L${x + w} ${bottom} Z`} fill={fill} {...inked(ink)} />
+);
 /** A front paw resting on the floor, toes toward you. */
 function paw(cx: number, cy: number, rx: number, ry: number, fill: string, ink: string) {
   return (
@@ -224,6 +228,8 @@ function catArt(c: CatCoat, id: Id): Art {
         <Path d={CAT_TAIL} fill={url(id('tail'))} {...inked(ink)} />
         {c.stripes && <G clipPath={url(id('tailc'))}><Path d="M42 42 v6 M50 42 v6 M58 42 v6" stroke={c.stripes} strokeWidth={2.4} opacity={0.6} /></G>}
         {c.patches && <G clipPath={url(id('tailc'))}><Path d="M28 42 h8 v6 h-8 Z" fill={c.patches[0].color} /></G>}
+        {leg(15.4, 34, 43.4, 4, paws, ink)}
+        {leg(28.6, 34, 43.6, 4, paws, ink)}
         {/* ears, then the head turned toward you */}
         {ear('M8.6 25 C7.4 18 8.2 11.4 10.6 7.6 C14.8 9.4 18.2 12.6 19.8 16.4 Z', 'M10.6 20.6 C10.2 16.4 10.6 13 11.8 10.8 C14 12.2 15.6 13.8 16.6 15.8 Z')}
         {ear('M35.4 25 C36.6 18 35.8 11.4 33.4 7.6 C29.2 9.4 25.8 12.6 24.2 16.4 Z', 'M33.4 20.6 C33.8 16.4 33.4 13 32.2 10.8 C30 12.2 28.4 13.8 27.4 15.8 Z')}
@@ -382,7 +388,9 @@ function dogArt(b: Breed, id: Id): Art {
         {tufts('M44 25 q2 -1.4 4 0 M56 22 q2 -1.4 4 0 M78 33 q2 -1.4 4 0 M70 21 q2 -1.4 4 0', marks)}
         <Ellipse cx={60} cy={57} rx={6.4} ry={3} fill={paws} {...out} />
         {front}
-        {b.chest && <Path d="M48 42 C53 38 60 41 60 48 C60 53 56 57 51 57 C48.6 52 47.4 46.6 48 42 Z" fill={b.chest} {...out} />}
+        {b.chest && <G clipPath={url(id('body'))}><Path d="M46 40 C53 36 61 40 61 48 C61 53 57 57 51 57 C47.6 52 45.4 46.6 46 40 Z" fill={b.chest} /></G>}
+        {leg(18.6, 42, 55.4, 5.6, b.paws ?? coat, ink)}
+        {leg(45.4, 42, 55.6, 5.6, b.paws ?? coat, ink)}
         {b.ears === 'pointy' && ears}
         {b.fluffy && [[20, 22], [27, 17], [34, 15.6], [41, 17], [46, 22]].map(([x, y]) => <Circle key={`${x}${y}`} cx={x} cy={y} r={5.4} fill={coat} {...out} />)}
         <Path d={DOG_HEAD} fill={coat} {...out} />
@@ -425,6 +433,8 @@ function bunnyArt(id: Id): Art {
         <Circle cx={54} cy={31} r={4.6} fill="#fbf6f0" {...inked(ink)} />
         <Ellipse cx={45} cy={43} rx={7.4} ry={2.6} fill={shade(fur, 0.08)} {...inked(ink)} />
         {tufts('M34 20.6 q1.6 -1.2 3.2 0 M44 22 q1.6 -1.2 3.2 0', shade(fur, -0.2))}
+        {leg(15, 34, 42.6, 3.4, '#f6ece2', ink)}
+        {leg(27, 34, 42.6, 3.4, '#f6ece2', ink)}
         <Path d="M5.6 30 C4.6 21 11.6 15.6 21 15.6 C30.4 15.6 37.4 21 36.4 30 C36 37 30 41.6 21 41.6 C12 41.6 6 37 5.6 30 Z" fill={url(id('fur'))} {...inked(ink)} />
         <Ellipse cx={21} cy={34} rx={6} ry={4} fill="#f6ece2" />
         {[earL, mx(earL)].map((d) => <Path key={d} d={d} fill={shade(fur, -0.04)} {...inked(ink)} />)}
@@ -510,6 +520,8 @@ function hedgehogArt(id: Id): Art {
             <Circle cx={x} cy={22} r={1.9} fill="#a8907a" />
           </G>
         ))}
+        {leg(14, 32, 40.8, 3, shade(face, -0.04), ink)}
+        {leg(26, 32, 40.8, 3, shade(face, -0.04), ink)}
         <Path d="M4.6 33 C3.8 24.4 10.6 19 20 19 C29.4 19 36.2 24.4 35.4 33 C35 38.4 28.6 40.8 20 40.8 C11.4 40.8 5 38.4 4.6 33 Z" fill={face} {...inked(ink)} />
         {sleepy(11.4, 29.6, 5, ink)}
         {sleepy(23.6, 29.6, 5, ink)}
@@ -606,7 +618,7 @@ function dragonArt(kind: DragonKind, id: Id): Art {
         {/* wings held up over its back: the far one, then the near one */}
         {wing('M62 48 C61 34 66 20 78 9', 'M62 48 C61 34 66 20 78 9 C76 17 76.6 23 79 29 C75 29.6 73.4 33 74 37.4 C70 37.6 68 41.6 69 47 Z', 'M68 30 L79 29 M66 38 L74 37.4', shade(d.membrane, -0.12))}
         {wing('M78 50 C84 38 91 28 99 24 C113 18 127 15.6 144 16', 'M78 50 C84 38 91 28 99 24 C113 18 127 15.6 144 16 C137 20 133 26 131 34 C125 32 119 34 117 40.4 C111 38.4 105 42 105 48.6 C97 46.6 89 48.6 83 54 Z', 'M99 24 L131 34 M99 24 L117 40.4 M99 24 L105 48.6', d.membrane)}
-        {ridge.map(([x, y]) => <Path key={x} d={`M${x - 2.6} ${y + 1.4} L${x} ${y - 4} L${x + 2.6} ${y + 1.4} Z`} fill={d.spikes} {...inked(ink, 0.8)} />)}
+        {ridge.map(([x, y]) => <Path key={x} d={`M${x - 2.8} ${y + 4} L${x} ${y - 4} L${x + 2.8} ${y + 4} Z`} fill={d.spikes} {...inked(ink, 0.8)} />)}
         <Path d="M113 66 C127 66 140 70 146.6 78.4 C148 81 146.4 82.8 144 81 C137.4 75.6 126 74.6 112 77 Z" fill={url(id('scales'))} {...inked(ink)} />
         <Path d={BODY} fill={url(id('scales'))} {...inked(ink)} />
         <Path d={HAUNCH} fill={url(id('scales'))} {...inked(ink)} />
@@ -615,14 +627,15 @@ function dragonArt(kind: DragonKind, id: Id): Art {
           {glow(id, 84, 47, 22, 3.4, 0.5)}
         </G>
         <Path d="M48 60 C58 58 64 66 62.6 80.4 L48 80.4 Z" fill={url(id('scales'))} {...inked(ink)} />
+        <Path d="M22 58 C14 58 9.4 66 10.6 80.4 L24 80.4 Z" fill={url(id('scales'))} {...inked(ink)} />
         <Ellipse cx={98} cy={80.2} rx={7.6} ry={3.2} fill={d.scales} {...inked(ink)} />
         <Path d="M92.4 81.6 l-1 1.6 M96 82.4 l-0.6 1.6 M99.6 82.4 l0 1.6" stroke={d.horn} strokeWidth={1} strokeLinecap="round" />
         {/* head, resting on the floor against its shoulder: horns sweeping back, a crest of little spikes between them */}
         <G transform="translate(0 2.4)">
-        <Path d="M20 42 C13 36 12 27 15.6 20 C18 27 22 32 28 37.4 Z" fill={d.horn} {...inked(ink)} />
-        <Path d="M46 39 C48 32 52 27.6 58.6 25.6 C56.6 31 54.6 36 52 41.4 Z" fill={d.horn} {...inked(ink)} />
+        <Path d="M18 48 C11 39 11 28 15.6 20 C18 28 23 34 30 41 Z" fill={d.horn} {...inked(ink)} />
+        <Path d="M42 41 C47 33 52 28 58.6 25.6 C57.4 32 55.4 39 51.4 47 Z" fill={d.horn} {...inked(ink)} />
         <Path d="M16.6 30 l3 -1 M17.6 34 l3.4 -1.4 M51 33 l2.4 1.6 M49.6 36.6 l2.4 1.4" stroke={ink} strokeWidth={0.7} strokeLinecap="round" />
-        {[[28, 37.6], [33, 36.4], [38, 36.6], [43, 38]].map(([x, y]) => <Path key={x} d={`M${x - 2.2} ${y + 1.6} L${x} ${y - 3.4} L${x + 2.2} ${y + 1.6} Z`} fill={d.spikes} {...inked(ink, 0.8)} />)}
+        {[[27, 39.6], [32, 38.4], [37, 38.4], [42, 39.6]].map(([x, y]) => <Path key={x} d={`M${x - 2.4} ${y + 4} L${x} ${y - 3.6} L${x + 2.4} ${y + 4} Z`} fill={d.spikes} {...inked(ink, 0.8)} />)}
         <Path d={HEAD} fill={url(id('scales'))} {...inked(ink)} />
         <G clipPath={url(id('head'))}>
           {[[24, 46, 1], [40, 44, 1.2], [46, 50, 0.9], [20, 52, 0.9]].map(([x, y, r]) => <Circle key={`${x}${y}`} cx={x} cy={y} r={r} fill={shade(d.scales, -0.2)} />)}
@@ -636,7 +649,7 @@ function dragonArt(kind: DragonKind, id: Id): Art {
         <Path d="M27 71.4 C30.6 74 37.4 74 41 71.4" stroke={ink} strokeWidth={1} fill="none" strokeLinecap="round" />
         </G>
         {/* front paws with little claws */}
-        {[13, 56].map((x) => (
+        {[15, 56].map((x) => (
           <G key={x}>
             <Ellipse cx={x} cy={80} rx={7.4} ry={3.6} fill={d.scales} {...inked(ink)} />
             <Path d={`M${x - 4.4} ${83} l-1 1.6 M${x - 1} ${83.8} l-0.4 1.6 M${x + 2.6} ${83.6} l0.4 1.6`} stroke={d.horn} strokeWidth={1} strokeLinecap="round" />
@@ -674,11 +687,13 @@ function griffinArt(id: Id): Art {
         <Path d="M122 82 C132 82 138 75 136.4 67" stroke={ink} strokeWidth={4} fill="none" strokeLinecap="round" />
         <Path d="M122 82 C132 82 138 75 136.4 67" stroke={lion} strokeWidth={2.2} fill="none" strokeLinecap="round" />
         <Path d={plume([136.4, 69], [135, 58], 3.4)} fill="#8a5a30" {...inked(ink)} />
-        <Path d="M46 90 C42 74 54 60 80 58 C104 56 124 64 128 78 C130 86 126 92 118 92 Z" fill={url(id('lion'))} {...inked(ink)} />
+        <Path d="M44 92 C40 74 54 60 80 58 C104 56 124 64 128 78 C130 86 126 92 118 92 Z" fill={url(id('lion'))} {...inked(ink)} />
         <Path d="M98 92 C92 82 96 70 108 69 C118 68 126 75 124 84 C123 89 120 92 116 92 Z" fill={url(id('lion'))} {...inked(ink)} />
         {tufts('M84 62 q2 -1.4 4 0 M100 63 q2 -1.4 4 0', shade(lion, -0.2))}
         <Ellipse cx={102} cy={92} rx={7} ry={3} fill={lion} {...inked(ink)} />
-        {/* the eagle: a feather ruff, ear-tufts, a white head and a hooked golden beak */}
+        {/* the eagle: feathered legs down to its feet, a ruff, ear-tufts, a white head and a hooked golden beak */}
+        <Path d="M12 92 C9 76 16 62 34 60 C50 58 62 64 64 76 C65 82 64 88 62 92 Z" fill={url(id('white'))} {...inked(ink)} />
+        <Path d="M24 76 l3 2.4 l3 -2.4 M38 74 l3 2.4 l3 -2.4 M30 84 l3 2.4 l3 -2.4 M46 82 l3 2.4 l3 -2.4" stroke={shade(white, -0.3)} strokeWidth={0.8} fill="none" strokeLinecap="round" />
         <Path d={scallops(36, 54, 23, 18, 10, 170, 8, 2)} fill={url(id('white'))} {...inked(ink)} />
         {['M19 37 C14 31 14 24 16.6 19.4 C21 23.4 24.4 27.6 26.4 32 Z', 'M53 37 C58 31 58 24 55.4 19.4 C51 23.4 47.6 27.6 45.6 32 Z'].map((p) => <Path key={p} d={p} fill="#e6dccb" {...inked(ink)} />)}
         <Path d="M14 52 C12 38 22 28.6 36 28.6 C50 28.6 60 38 58 52 C57 61.4 48 67.6 36 67.6 C24 67.6 15 61.4 14 52 Z" fill={url(id('white'))} {...inked(ink)} />
@@ -692,7 +707,7 @@ function griffinArt(id: Id): Art {
         {/* yellow eagle's feet, talons curled */}
         {[20, 52].map((x) => (
           <G key={x}>
-            <Path d={`M${x - 7} 92 C${x - 8} 88 ${x - 5} 86 ${x} 86 C${x + 5} 86 ${x + 8} 88 ${x + 7} 92 Z`} fill={gold} {...inked(shade(gold, -0.5))} />
+            <Path d={`M${x - 7.4} 92 C${x - 8.4} 88.6 ${x - 5.4} 86.6 ${x} 86.6 C${x + 5.4} 86.6 ${x + 8.4} 88.6 ${x + 7.4} 92 Z`} fill={gold} {...inked(shade(gold, -0.5))} />
             <Path d={`M${x - 4} 92 l-0.6 1.8 M${x} 92.4 l0 1.8 M${x + 4} 92 l0.6 1.8`} stroke="#3a2a1a" strokeWidth={1.2} strokeLinecap="round" />
           </G>
         ))}
@@ -749,7 +764,7 @@ function unicornArt(id: Id): Art {
         <Path d="M34.6 39 l-1.2 1.6 M36.8 39.8 l-0.6 1.8" stroke="#5a4a62" strokeWidth={0.8} strokeLinecap="round" />
         {blush(40, 42, 2.6, 1.6, '#ff9ab8')}
         {/* the horn, from its forehead */}
-        <Path d="M42 28 L36 6 L48 25 Z" fill={url(id('horn'))} {...inked('#c8a040', 0.8)} />
+        <Path d="M41.4 30 L36 6 L49 27 Z" fill={url(id('horn'))} {...inked('#c8a040', 0.8)} />
         <Path d="M40.4 22 L45 20.6 M39 16 L42.6 15 M37.6 11 L40 10.4" stroke="#c8a040" strokeWidth={0.8} strokeLinecap="round" />
         {/* the mane: long and wavy, from its crown down over its shoulder */}
         <Path d="M52 22 C62 21 69 29 67 39 C73 45 77 50 75 58 C81 62 85 69 80 77 C77 71 72 67 66 65 C68 71 66 77 60 79 C60 71 58 65 54 61 C56 53 56 47 52 41 C54 35 54 28 52 22 Z" fill={url(id('mane'))} {...inked(ink)} />
@@ -787,6 +802,8 @@ function kitsuneArt(id: Id): Art {
         <Path d="M28 70 C22 54 34 40 56 38 C76 36 92 46 92 58 C92 66 86 70 80 70 Z" fill={url(id('fur'))} {...inked(ink)} />
         <Path d="M66 70 C62 62 66 52 76 51 C86 50 92 57 90 64 C89 68 86 70 82 70 Z" fill={url(id('fur'))} {...inked(ink)} />
         <Ellipse cx={66} cy={70.4} rx={6} ry={2.6} fill={fur} {...inked(ink)} />
+        {leg(23, 58, 70, 4.4, fur, ink)}
+        {leg(41, 58, 70.2, 4.4, fur, ink)}
         {/* the head turned toward you: tall ears with red insides, red markings */}
         {['M16 50 C13 40 13 30 16 23 C22 27 27 33 29 40 Z', mirror('M16 50 C13 40 13 30 16 23 C22 27 27 33 29 40 Z')].map((d) => <Path key={d} d={d} fill={fur} {...inked(ink)} />)}
         {['M17.6 43 C16.6 37 16.8 31 18 28 C21 31 23.6 34 25 37.6 Z', mirror('M17.6 43 C16.6 37 16.8 31 18 28 C21 31 23.6 34 25 37.6 Z')].map((d) => <Path key={d} d={d} fill={red} opacity={0.85} />)}
@@ -916,39 +933,6 @@ function Breathing({ w, h, scale, ms = 3800, amount = 0.045, art, over }: { w: n
         </Svg>
       </Animated.View>
       {over}
-    </>
-  );
-}
-
-/** Wisps rising from a dragon's nostrils as it sleeps. */
-function Smoke({ x, y, scale }: { x: number; y: number; scale: number }) {
-  const t = useLoop(3600);
-  return (
-    <>
-      {[0, 0.5].map((phase) => {
-        const p = Animated.modulo(Animated.add(t, phase), 1);
-        return (
-          <Animated.View
-            key={phase}
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              left: (x - 5) * scale,
-              top: (y - 5) * scale,
-              width: 10 * scale,
-              height: 10 * scale,
-              borderRadius: 5 * scale,
-              backgroundColor: '#d8d4cc',
-              opacity: p.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.3, 0] }),
-              transform: [
-                { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -24 * scale] }) },
-                { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, -6 * scale] }) },
-                { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1.3] }) },
-              ],
-            }}
-          />
-        );
-      })}
     </>
   );
 }
@@ -1094,7 +1078,7 @@ export function Pet({ kind, scale }: { kind: PetKind; scale: number }) {
   );
   if (kind in CATS) return breathe(catArt(CATS[kind as CatKind], id), 3600);
   if (kind in DOGS) return breathe(dogArt(DOGS[kind as DogKind], id), 4200);
-  if (kind in DRAGONS) return breathe(dragonArt(kind as DragonKind, id), 5200, 0.04, <Sparkles scale={scale} color="#fffbe8" spots={[[8, 30], [14, 14], [62, 22], [4, 50]]} />);
+  if (kind in DRAGONS) return breathe(dragonArt(kind as DragonKind, id), 5200, 0.04);
   switch (kind) {
     case 'bunny':
       return breathe(bunnyArt(id), 2400, 0.04);
