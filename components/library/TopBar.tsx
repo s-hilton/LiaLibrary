@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Mask, Path, Rect } from 'react-native-svg';
 
 import { Icon, type IconName } from '@/components/ui';
@@ -10,6 +10,12 @@ import { useLibrary } from '@/lib/library';
 import { useTopBarPadding } from '@/lib/safeArea';
 
 import { PodiumIcon } from './Podium';
+
+/**
+ * The top bar's buttons (podium, add a book, friends, settings) are white whatever the colour scheme,
+ * with a soft shadow so they still stand out against a pale wall.
+ */
+const ICON = '#ffffff';
 
 function IconButton({ name, label, color, onPress }: { name: IconName; label: string; color: string; onPress: () => void }) {
   return (
@@ -60,7 +66,7 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
         {showHome && (
           // Your own podium's shape, in silhouette.
           <Pressable onPress={() => router.navigate('/')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the podium" style={styles.iconButton}>
-            <PodiumIcon style={design.podium.style} size={26} color={p.ink} />
+            <PodiumIcon style={design.podium.style} size={26} color={ICON} />
           </Pressable>
         )}
       </View>
@@ -76,7 +82,7 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
       </Pressable>
       <View style={[styles.side, { justifyContent: 'flex-end' }]}>
         <Pressable onPress={() => router.push('/book/new')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Add a book" style={styles.iconButton}>
-          <AddBookIcon color={p.ink} />
+          <AddBookIcon color={ICON} />
         </Pressable>
         <Pressable
           onPress={() => router.push('/friends')}
@@ -84,14 +90,14 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
           accessibilityRole="button"
           accessibilityLabel={letters.length ? `Friends: ${letters.length} ${letters.length === 1 ? 'request' : 'requests'} waiting` : 'Add friends'}
           style={styles.iconButton}>
-          <Icon name="account-multiple-plus-outline" size={26} color={p.ink} />
+          <Icon name="account-multiple-plus-outline" size={26} color={ICON} />
           {letters.length > 0 && (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{letters.length}</Text>
             </View>
           )}
         </Pressable>
-        <IconButton color={p.ink} name="cog-outline" label="Settings" onPress={() => router.push('/customize')} />
+        <IconButton color={ICON} name="cog-outline" label="Settings" onPress={() => router.push('/customize')} />
       </View>
     </View>
   );
@@ -100,7 +106,12 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 6 },
   side: { flex: 1, flexDirection: 'row', gap: 6 },
-  iconButton: { padding: 6 },
+  iconButton: {
+    padding: 6,
+    ...(Platform.OS === 'web'
+      ? ({ filter: 'drop-shadow(0px 1px 2px rgba(0,0,0,0.55)) drop-shadow(0px 0px 6px rgba(0,0,0,0.25))' } as object)
+      : { shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }),
+  },
   badge: { position: 'absolute', top: 0, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#a3221d', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   discover: { alignItems: 'center' },

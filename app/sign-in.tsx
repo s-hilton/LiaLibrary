@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Logo } from '@/components/Logo';
-import { Body, Button, ErrorText, Field, Page, usePalette } from '@/components/ui';
+import { Body, Button, ErrorText, Field, FormScreen, usePalette } from '@/components/ui';
 import { serif } from '@/lib/fonts';
 import { MIN_PASSWORD } from '@/components/NewPasswordPage';
 import { resetLinkError, supabase } from '@/lib/supabase';
@@ -97,7 +97,24 @@ export default function SignInScreen() {
           : 'Choose a new password.';
 
   return (
-    <Page contentStyle={{ justifyContent: 'center', flexGrow: 1 }}>
+    <FormScreen
+      footer={
+        <>
+          {mode === 'forgot' && <Button label="Email me a reset link" onPress={sendCode} busy={busy} disabled={!email.trim()} />}
+          {mode === 'reset' && (
+            <>
+              <Button label="Reset password" onPress={resetPassword} busy={busy} disabled={!code.trim() || !password} />
+              <Button label="Send another email" kind="ghost" onPress={sendCode} disabled={busy} />
+            </>
+          )}
+          {!forgotten && <Button label={mode === 'signUp' ? 'Create account' : 'Sign in'} onPress={submit} busy={busy} disabled={!email.trim() || !password} />}
+          <Button
+            label={mode === 'signUp' ? 'I already have an account' : mode === 'signIn' ? 'Create a new account' : 'Back to sign in'}
+            kind="ghost"
+            onPress={() => go(mode === 'signUp' ? 'signIn' : mode === 'signIn' ? 'signUp' : 'signIn')}
+          />
+        </>
+      }>
       <View style={styles.head}>
         <Logo size={64} color={p.accent} />
         <Text style={[styles.title, { color: p.paperInk }]}>Lore</Text>
@@ -129,23 +146,7 @@ export default function SignInScreen() {
 
       <ErrorText>{error}</ErrorText>
       {message && <Body style={{ marginBottom: 8 }}>{message}</Body>}
-
-      {mode === 'forgot' && <Button label="Email me a reset link" onPress={sendCode} busy={busy} disabled={!email.trim()} />}
-      {mode === 'reset' && (
-        <>
-          <Button label="Reset password" onPress={resetPassword} busy={busy} disabled={!code.trim() || !password} />
-          <Button label="Send another email" kind="ghost" onPress={sendCode} disabled={busy} style={{ marginTop: 8 }} />
-        </>
-      )}
-      {!forgotten && <Button label={mode === 'signUp' ? 'Create account' : 'Sign in'} onPress={submit} busy={busy} disabled={!email.trim() || !password} />}
-
-      <Button
-        label={mode === 'signUp' ? 'I already have an account' : mode === 'signIn' ? 'Create a new account' : 'Back to sign in'}
-        kind="ghost"
-        onPress={() => go(mode === 'signUp' ? 'signIn' : mode === 'signIn' ? 'signUp' : 'signIn')}
-        style={{ marginTop: 8 }}
-      />
-    </Page>
+    </FormScreen>
   );
 }
 

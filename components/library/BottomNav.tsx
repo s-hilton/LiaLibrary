@@ -64,7 +64,7 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
   );
 
   return (
-    <View style={[styles.bar, crowded && styles.crowdedBar, { paddingBottom: insets.bottom + 6, paddingLeft: insets.left + (crowded ? 2 : 8), paddingRight: insets.right + (crowded ? 2 : 8), backgroundColor: wood.dark, borderTopColor: wood.light }]}>
+    <View style={[styles.bar, crowded && styles.crowdedBar, { paddingBottom: bottomRoom(insets.bottom), paddingLeft: insets.left + (crowded ? 2 : 8), paddingRight: insets.right + (crowded ? 2 : 8), backgroundColor: wood.dark, borderTopColor: wood.light }]}>
       <View style={styles.side}>{tabs.slice(0, half).map(label)}</View>
       {/* The dagger is stabbed into the bar; its blade shows this year's count. */}
       {/* Under where the blade goes in, a label so it's clear the dagger opens Stats. */}
@@ -85,17 +85,23 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
   );
 }
 
+/**
+ * Room under the labels: a little into the home indicator's strip (it's only a thin line, and the
+ * labels sit clear of it), so the bar takes no more height than it needs.
+ */
+const bottomRoom = (inset: number) => (inset > 0 ? Math.round(inset * 0.55) : 4);
+
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 3, paddingTop: 8, paddingHorizontal: 8 },
+  bar: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 3, paddingTop: 3, paddingHorizontal: 8 },
   side: { flex: 1, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end' },
-  tab: { alignItems: 'center', paddingHorizontal: 6, paddingVertical: 6, maxWidth: 110 },
+  tab: { alignItems: 'center', paddingHorizontal: 6, paddingVertical: 4, maxWidth: 110 },
   crowdedTab: { paddingHorizontal: 3 },
   /** Only longer names give way (wrapping onto a second line); Read, TBR and DNF keep their size. */
   shrinks: { flexShrink: 1 },
   label: { fontFamily: serif, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   crowdedLabel: { fontSize: 12, lineHeight: 14 },
   crowdedBar: { paddingHorizontal: 2 },
-  underline: { height: 3, width: 24, borderRadius: 2, marginTop: 4 },
+  underline: { height: 3, width: 24, borderRadius: 2, marginTop: 2 },
   gap: { alignSelf: 'stretch', justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 0 },
   stats: { fontFamily: serif, fontSize: 13, fontWeight: '700', opacity: 0.85 },
   daggerGap: { width: 70 },

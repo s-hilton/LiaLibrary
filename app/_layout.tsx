@@ -2,7 +2,7 @@ import { useFonts } from 'expo-font';
 import { DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import 'react-native-reanimated';
 
 import { DoorIntro } from '@/components/library/Door';
@@ -17,7 +17,7 @@ import { useSequelFinder } from '@/lib/sequelFinder';
 import { useSpiceFinder } from '@/lib/spiceFinder';
 import { LibraryProvider, useLibrary } from '@/lib/library';
 import { MotionProvider, useMotion } from '@/lib/motion';
-import { SafeAreaFix } from '@/lib/safeArea';
+import { SafeAreaFix, useTopRoom } from '@/lib/safeArea';
 import { supabase } from '@/lib/supabase';
 
 export { ErrorBoundary } from 'expo-router';
@@ -65,6 +65,10 @@ function RootNavigator() {
   useReleaseFinder(); // and a release date, and books you were waiting for are noticed when they come out
   useSequelFinder(); // and books you said have more to come are watched for their next book
   const palette = PALETTES[design.palette];
+  // On the web (and the home-screen app) the screens' header bars keep their back buttons well clear
+  // of the top of the screen, like the room's own bars (lib/safeArea.tsx). Native builds use the
+  // system's header, which already does.
+  const topRoom = useTopRoom();
   const showDoor = !!session && !!library && !doorOpened && !recovering;
 
   // The door always opens onto the podium: whatever screen was open last (Stats, a bookcase, a
@@ -86,7 +90,7 @@ function RootNavigator() {
   if (session && error && !library) {
     // Don't send someone to setup just because the network is down.
     return (
-      <Page>
+      <Page noHeader contentStyle={{ justifyContent: 'center', flexGrow: 1 }}>
         <Heading sub={error}>Couldn’t reach your library</Heading>
         <Button label="Try again" icon="refresh" onPress={reload} />
         <Button label="Sign out" kind="ghost" onPress={() => supabase.auth.signOut()} style={{ marginTop: 8 }} />
@@ -101,7 +105,7 @@ function RootNavigator() {
 
   return (
     <ThemeProvider value={theme}>
-      <Stack screenOptions={{ headerTitleStyle: { fontFamily: serif }, headerTintColor: palette.ink, headerBackButtonDisplayMode: 'minimal' }}>
+      <Stack screenOptions={{ headerTitleStyle: { fontFamily: serif }, headerTintColor: palette.ink, headerBackButtonDisplayMode: 'minimal', ...(Platform.OS === 'web' ? { headerStatusBarHeight: topRoom } : {}) }}>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         </Stack.Protected>

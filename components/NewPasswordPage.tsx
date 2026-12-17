@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Body, Button, ErrorText, Field, Heading, Page } from '@/components/ui';
+import { Body, Button, ErrorText, Field, FormScreen, Heading } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 
@@ -26,13 +26,12 @@ export function NewPasswordPage() {
   };
 
   return (
-    <Page contentStyle={{ justifyContent: 'center', flexGrow: 1 }}>
+    <FormScreen footer={<Button label="Save new password" onPress={save} busy={busy} disabled={!password || !again} />}>
       <Heading sub={session?.user.email ? `For ${session.user.email}` : undefined}>Choose a new password</Heading>
       <Field label="New password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" placeholder={`At least ${MIN_PASSWORD} characters`} />
       <Field label="New password again" value={again} onChangeText={setAgain} secureTextEntry autoComplete="new-password" onSubmitEditing={save} />
       <ErrorText>{error}</ErrorText>
-      <Button label="Save new password" onPress={save} busy={busy} disabled={!password || !again} />
       <Body muted style={{ marginTop: 12, textAlign: 'center' }}>You’re signed in. Once it’s saved, use this password from now on.</Body>
-    </Page>
+    </FormScreen>
   );
 }

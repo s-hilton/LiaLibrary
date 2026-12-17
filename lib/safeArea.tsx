@@ -155,16 +155,27 @@ const touchScreen = () =>
   Platform.OS !== 'web' || (typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.navigator.maxTouchPoints > 0));
 
 /**
- * The padding a bar along the top of the screen gives its buttons: the safe area, and then some.
- * Below a notch or Dynamic Island the status bar blurs what's just under it, so the buttons sit a
- * little further down; and at the sides they keep clear of the screen's rounded corners, which the
- * safe area doesn't count.
+ * How far down from the very top of the screen the first button goes: past the safe area (the notch,
+ * Dynamic Island, status bar and camera), and then a good deal further on a touch screen, so nothing
+ * you tap sits in the corner your thumb can't reach comfortably, nor in the blur iOS draws under the
+ * status bar.
+ */
+export function useTopRoom() {
+  const insets = useSafeAreaInsets();
+  if (!touchScreen()) return insets.top + 6;
+  return insets.top + (insets.top >= 40 ? 30 : insets.top > 0 ? 24 : 16);
+}
+
+/**
+ * The padding a bar along the top of the screen gives its buttons: the room above (useTopRoom), and at
+ * the sides room clear of the screen's rounded corners, which the safe area doesn't count.
  */
 export function useTopBarPadding() {
   const insets = useSafeAreaInsets();
+  const top = useTopRoom();
   const corner = touchScreen() ? CORNER_ROOM : 0;
   return {
-    paddingTop: insets.top + (insets.top >= 40 ? 16 : insets.top > 0 ? 10 : 6),
+    paddingTop: top,
     paddingLeft: Math.max(insets.left, corner) + 8,
     paddingRight: Math.max(insets.right, corner) + 8,
   };
