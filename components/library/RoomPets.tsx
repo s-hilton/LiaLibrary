@@ -1,361 +1,435 @@
 // Pets and magical creatures for the podium room: cats in many coats, dogs of many breeds, a bunny,
 // a parrot, a goldfish, a tortoise and a hedgehog, and dragons, a phoenix, a griffin, a unicorn and a
-// nine-tailed fox. Like the rest of RoomItems each is drawn in its own unit box (PET_SIZE), facing
-// left (an item can be flipped), and breathes, flickers, swims or sparkles on a looping clock.
-// The first cat and dog ('cat', 'dog') are drawn in RoomItems and RoomItemsMore.
+// nine-tailed fox. Each is drawn in its own unit box (PET_SIZE), facing left (an item can be flipped),
+// as one connected animal: head on neck, legs under body, ears and horns growing from the head and
+// tails from the rump, shaded from a lit back to a darker belly. They breathe, flicker, swim or
+// sparkle on looping clocks.
 import { useId, type ReactNode } from 'react';
 import { Animated } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { shade, type RoomItemKind } from '@/lib/design';
 
 import { LiveFlame, useLoop } from './RoomLife';
 
-export type CatKind = 'cat_ginger' | 'cat_white' | 'cat_grey' | 'cat_tabby' | 'cat_calico' | 'cat_siamese' | 'cat_tuxedo';
-export type DogKind = 'dog_golden' | 'dog_black_lab' | 'dog_dachshund' | 'dog_corgi' | 'dog_dalmatian' | 'dog_pug' | 'dog_poodle' | 'dog_husky' | 'dog_beagle';
+export type CatKind = 'cat' | 'cat_ginger' | 'cat_white' | 'cat_grey' | 'cat_tabby' | 'cat_calico' | 'cat_siamese' | 'cat_tuxedo';
+export type DogKind = 'dog' | 'dog_golden' | 'dog_black_lab' | 'dog_dachshund' | 'dog_corgi' | 'dog_dalmatian' | 'dog_pug' | 'dog_poodle' | 'dog_husky' | 'dog_beagle';
 export type SmallPetKind = 'bunny' | 'parrot' | 'goldfish' | 'tortoise' | 'hedgehog';
-export type MagicKind = 'dragon_emerald' | 'dragon_ruby' | 'dragon_midnight' | 'phoenix' | 'griffin' | 'unicorn' | 'kitsune';
+export type DragonKind = 'dragon_emerald' | 'dragon_ruby' | 'dragon_midnight';
+export type MagicKind = DragonKind | 'phoenix' | 'griffin' | 'unicorn' | 'kitsune';
 export type PetKind = Extract<RoomItemKind, CatKind | DogKind | SmallPetKind | MagicKind>;
 
-const CAT_BOX = { w: 74, h: 40 };
+type Id = (n: string) => string;
+type Art = { defs?: ReactNode; still?: ReactNode; body: ReactNode };
 
-// ---- cats ----------------------------------------------------------------------------------------
+/**
+ * Light along the back, darker toward the belly: what makes a flat shape read as a body. Given the
+ * animal's top and bottom, every part (body, neck, head, legs) shares the one light, with no seams.
+ */
+function bodyGrad(id: string, color: string, light = 0.16, dark = -0.2, span?: [number, number]) {
+  return (
+    <LinearGradient id={id} x1="0" y1={span ? span[0] : 0} x2="0" y2={span ? span[1] : 1} gradientUnits={span ? 'userSpaceOnUse' : 'objectBoundingBox'}>
+      <Stop offset="0" stopColor={shade(color, light)} />
+      <Stop offset="0.55" stopColor={color} />
+      <Stop offset="1" stopColor={shade(color, dark)} />
+    </LinearGradient>
+  );
+}
+
+const url = (id: string) => `url(#${id})`;
+const shadow = (cx: number, cy: number, rx: number, ry = 3) => <Ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="#000" opacity={0.3} />;
+
+/** A point on a cubic Bézier curve. */
+function bez(p: [number, number][], t: number): [number, number] {
+  const u = 1 - t;
+  const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+  return [a * p[0][0] + b * p[1][0] + c * p[2][0] + d * p[3][0], a * p[0][1] + b * p[1][1] + c * p[2][1] + d * p[3][1]];
+}
+
+// ---- cats (74 × 40): curled up asleep, head tucked on its paws, tail wrapped round the front ------
 
 type CatCoat = {
   fur: string;
-  /** The soft light along its back. */
-  sheen: string;
-  /** Ears, face mask and tail, when they differ (a Siamese's points). */
   points?: string;
   stripes?: string;
-  /** Patches of other colours: [colour, x, y, rx, ry] as fractions of the box. */
-  patches?: [string, number, number, number, number][];
-  chest?: string;
+  patches?: { color: string; cx: number; cy: number; rx: number; ry: number }[];
+  /** Muzzle, chest and paws, when they're paler. */
+  bib?: string;
   paws?: string;
-  /** Its closed eyes. */
   lids: string;
+  nose: string;
+  dark?: boolean;
 };
 
 const CATS: Record<CatKind, CatCoat> = {
-  cat_ginger: { fur: '#d9843a', sheen: '#f0a85e', stripes: '#a95a1c', chest: '#f6dcb4', lids: '#6a3a14' },
-  cat_white: { fur: '#f3eee6', sheen: '#ffffff', lids: '#8a7a70' },
-  cat_grey: { fur: '#8a909a', sheen: '#a8aeb8', lids: '#3e4248' },
-  cat_tabby: { fur: '#8f6e4c', sheen: '#b08f6a', stripes: '#4e3a28', chest: '#d6c2a2', lids: '#3a2a1a' },
+  cat: { fur: '#3a3330', lids: '#c9b88a', nose: '#6a4a4a', dark: true },
+  cat_tuxedo: { fur: '#242022', bib: '#f6f2ea', paws: '#f6f2ea', lids: '#a89a8a', nose: '#d98a8a', dark: true },
+  cat_ginger: { fur: '#d9843a', stripes: '#a95a1c', bib: '#f6dcb4', lids: '#6a3a14', nose: '#d97a6a' },
+  cat_white: { fur: '#f3eee6', lids: '#8a7a70', nose: '#e8a0a0' },
+  cat_grey: { fur: '#868c96', lids: '#3e4248', nose: '#7a6a70' },
+  cat_tabby: { fur: '#8f6e4c', stripes: '#4e3a28', bib: '#d6c2a2', lids: '#3a2a1a', nose: '#b06a5a' },
   cat_calico: {
     fur: '#f6f0e6',
-    sheen: '#ffffff',
     patches: [
-      ['#d9843a', 0.62, 0.48, 0.16, 0.16],
-      ['#2e2826', 0.8, 0.62, 0.1, 0.18],
-      ['#2e2826', 0.42, 0.42, 0.08, 0.12],
-      ['#d9843a', 0.22, 0.42, 0.08, 0.12],
+      { color: '#d9843a', cx: 48, cy: 13, rx: 10, ry: 7 },
+      { color: '#2e2826', cx: 64, cy: 27, rx: 7, ry: 10 },
+      { color: '#2e2826', cx: 33, cy: 22, rx: 5, ry: 6 },
+      { color: '#d9843a', cx: 23, cy: 19, rx: 6, ry: 4.5 },
     ],
     lids: '#6a5a50',
+    nose: '#e8a0a0',
   },
-  cat_siamese: { fur: '#efe2c8', sheen: '#fbf2de', points: '#4a3428', lids: '#c9b88a' },
-  cat_tuxedo: { fur: '#232021', sheen: '#3a3436', chest: '#f6f2ea', paws: '#f6f2ea', lids: '#a89a8a' },
+  cat_siamese: { fur: '#efe2c8', points: '#4a3428', lids: '#c9b88a', nose: '#5a3a30' },
 };
 
-/** Triangle points pulled toward their middle: the pink inside an ear. */
-function inner(pts: [number, number][], k = 0.5) {
-  const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
-  const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-  return 'M' + pts.map(([x, y]) => `${cx + (x - cx) * k} ${cy + (y - cy) * k}`).join(' L') + ' Z';
-}
+const CAT_BODY = 'M18 38 L60 38 C69 38 73 31 71 23 C69 14 59 9 46 9 C35 9 27 13 23 19 C20 24 18 30 18 38 Z';
+const CAT_HEAD = 'M7 28 C7 21 12 17 18 17 C24 17 28 21 28 27 C28 33 23 36 17 36 C11 36 7 33 7 28 Z';
+const CAT_TAIL = 'M68 29 C75 35 71 40.5 58 40.5 L30 40.5 C25 40.5 22 39.6 22 38.2 C22 37 25 36.7 30 36.8 L56 37 C64 37 67 34.5 65.5 30.5 Z';
 
-function catArt(c: CatCoat, w: number, h: number): { still: ReactNode; body: ReactNode } {
-  const tail = c.points ?? c.fur;
-  const ear1: [number, number][] = [[w * 0.1, h * 0.46], [w * 0.1, h * 0.22], [w * 0.2, h * 0.38]];
-  const ear2: [number, number][] = [[w * 0.22, h * 0.38], [w * 0.3, h * 0.2], [w * 0.32, h * 0.44]];
-  const tri = (pts: [number, number][]) => 'M' + pts.map(([x, y]) => `${x} ${y}`).join(' L') + ' Z';
+function catArt(c: CatCoat, id: Id): Art {
+  const ends = c.points ?? c.fur;
+  const paws = c.paws ?? c.points ?? c.fur;
   return {
-    still: (
+    defs: (
       <>
-        <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 2} ry={3.5} fill="#000" opacity={0.3} />
-        <Path d={`M${w * 0.12} ${h * 0.86} Q ${w * 0.02} ${h * 0.96} ${w * 0.3} ${h - 3} L${w * 0.86} ${h - 3} Q ${w * 1.02} ${h * 0.9} ${w * 0.8} ${h * 0.86}`} stroke={tail} strokeWidth={6} fill="none" strokeLinecap="round" />
+        {bodyGrad(id('fur'), c.fur, 0.16, -0.2, [9, 41])}
+        {bodyGrad(id('tail'), ends, 0.1, -0.2, [28, 41])}
+        <ClipPath id={id('body')}><Path d={CAT_BODY} /></ClipPath>
+        <ClipPath id={id('head')}><Path d={CAT_HEAD} /></ClipPath>
+        {c.points && (
+          <RadialGradient id={id('mask')} cx="35%" cy="65%" r="55%">
+            <Stop offset="0" stopColor={c.points} stopOpacity={1} />
+            <Stop offset="0.6" stopColor={c.points} stopOpacity={0.75} />
+            <Stop offset="1" stopColor={c.points} stopOpacity={0} />
+          </RadialGradient>
+        )}
       </>
     ),
+    still: shadow(40, 38.5, 35, 3),
     body: (
       <>
-        <Ellipse cx={w * 0.52} cy={h * 0.62} rx={w * 0.4} ry={h * 0.36} fill={c.fur} />
-        <Ellipse cx={w * 0.5} cy={h * 0.48} rx={w * 0.24} ry={h * 0.15} fill={c.sheen} opacity={0.6} />
-        {c.patches?.map(([col, x, y, rx, ry], i) => <Ellipse key={i} cx={w * x} cy={h * y} rx={w * rx} ry={h * ry} fill={col} />)}
-        {c.stripes &&
-          [0.44, 0.54, 0.64, 0.74].map((f) => (
-            <Path key={f} d={`M${w * f} ${h * 0.28} q 3 ${h * 0.12} 0 ${h * 0.26}`} stroke={c.stripes} strokeWidth={2.2} strokeLinecap="round" fill="none" opacity={0.75} />
-          ))}
-        {c.chest && <Ellipse cx={w * 0.27} cy={h * 0.8} rx={w * 0.1} ry={h * 0.14} fill={c.chest} />}
-        {c.paws && [0.15, 0.28].map((f) => <Ellipse key={f} cx={w * f} cy={h - 5} rx={4.5} ry={3} fill={c.paws} />)}
-        <Path d={tri(ear1)} fill={c.points ?? c.fur} />
-        <Path d={tri(ear2)} fill={c.points ?? c.fur} />
-        <Path d={inner(ear1)} fill="#e6a3a0" opacity={0.7} />
-        <Path d={inner(ear2)} fill="#e6a3a0" opacity={0.7} />
-        <Circle cx={w * 0.2} cy={h * 0.6} r={h * 0.25} fill={c.fur} />
-        {c.patches && <Ellipse cx={w * 0.24} cy={h * 0.46} rx={w * 0.08} ry={h * 0.09} fill={c.patches[0][0]} />}
-        {c.points && <Ellipse cx={w * 0.18} cy={h * 0.64} rx={h * 0.17} ry={h * 0.16} fill={c.points} opacity={0.85} />}
-        {c.chest && c.paws && <Path d={`M${w * 0.2} ${h * 0.66} L${w * 0.15} ${h * 0.85} L${w * 0.26} ${h * 0.85} Z`} fill={c.chest} />}
-        {c.stripes && <Path d={`M${w * 0.17} ${h * 0.4} l 0 3 M${w * 0.21} ${h * 0.39} l 0 3.4 M${w * 0.25} ${h * 0.41} l 0 3`} stroke={c.stripes} strokeWidth={1.4} strokeLinecap="round" />}
-        <Path d={`M${w * 0.12} ${h * 0.6} q 3 2 6 0 M${w * 0.22} ${h * 0.6} q 3 2 6 0`} stroke={c.lids} strokeWidth={1.1} fill="none" />
-        <Path d={`M${w * 0.8} ${h * 0.82} Q ${w * 0.6} ${h * 0.98} ${w * 0.3} ${h * 0.86}`} stroke={shade(tail, -0.18)} strokeWidth={5} fill="none" strokeLinecap="round" />
-        {c.stripes && <Path d={`M${w * 0.62} ${h * 0.9} l -1 4 M${w * 0.5} ${h * 0.9} l -1 4 M${w * 0.4} ${h * 0.88} l -1 4`} stroke={c.stripes} strokeWidth={1.6} opacity={0.8} />}
+        <Path d={CAT_BODY} fill={url(id('fur'))} />
+        <G clipPath={url(id('body'))}>
+          {c.patches?.slice(0, 3).map((p, i) => <Ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} fill={p.color} />)}
+          {c.stripes && [34, 41, 48, 55, 62].map((x) => <Path key={x} d={`M${x} 8 q 3.5 7 0.5 13`} stroke={c.stripes} strokeWidth={2} strokeLinecap="round" fill="none" opacity={0.75} />)}
+          {/* the curve of its hind leg */}
+          <Path d="M63 38 C55 34 55 22 65 19" stroke={shade(c.fur, c.dark ? 0.3 : -0.35)} strokeWidth={0.9} fill="none" opacity={0.6} />
+        </G>
+        {/* tail wrapped round the front, to just under its chin */}
+        <Path d={CAT_TAIL} fill={url(id('tail'))} />
+        {c.stripes && [36, 44, 52].map((x) => <Path key={x} d={`M${x} 36.9 l -1 3.6`} stroke={c.stripes} strokeWidth={1.6} opacity={0.8} />)}
+        {c.patches && <Path d="M30 40.5 C25 40.5 22 39.6 22 38.2 C22 37 25 36.7 30 36.8 Z" fill={c.patches[0].color} />}
+        {/* chest and front paws, under the head */}
+        {c.bib && <Ellipse cx={25} cy={35.5} rx={5} ry={3} fill={c.bib} />}
+        <Ellipse cx={13.5} cy={37.4} rx={5.2} ry={2.6} fill={paws} />
+        <Ellipse cx={21.5} cy={38.4} rx={4.4} ry={2.2} fill={shade(paws, -0.06)} />
+        <Path d="M9.5 38 l0 1.4 M12 38.6 l0 1.4" stroke={shade(paws, c.dark && !c.paws ? 0.35 : -0.35)} strokeWidth={0.5} />
+        {/* ears, set into the head */}
+        <Path d="M8.5 24 L7 12.5 L15 18.5 Z" fill={c.points ?? c.fur} />
+        <Path d="M19 17.5 L25.5 10.5 L26.6 22 Z" fill={shade(c.points ?? c.fur, -0.08)} />
+        <Path d="M9.6 21.5 L8.6 15 L13.2 18.8 Z" fill="#e6a3a0" opacity={0.75} />
+        <Path d="M20.6 18 L24.6 13.6 L25.2 20.5 Z" fill="#e6a3a0" opacity={0.65} />
+        <Path d={CAT_HEAD} fill={url(id('fur'))} />
+        <G clipPath={url(id('head'))}>
+          {c.patches?.slice(3, 4).map((p, i) => <Ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} fill={p.color} />)}
+          {c.points && <Ellipse cx={13} cy={29} rx={9} ry={8} fill={url(id('mask'))} />}
+          {c.stripes && <Path d="M15 18.2 l0.3 3.4 M18 17.6 l0 3.8 M21 18.4 l-0.3 3.4" stroke={c.stripes} strokeWidth={1.2} strokeLinecap="round" />}
+          <Ellipse cx={12.5} cy={31.4} rx={5.5} ry={3.6} fill={c.bib ?? shade(c.fur, 0.3)} opacity={c.bib ? 1 : 0.35} />
+        </G>
+        <Path d="M11 26.2 q1.8 1.3 3.6 0 M18 25.8 q1.8 1.3 3.6 0" stroke={c.lids} strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        <Path d="M8.6 29.4 l2.4 0 l-1.2 1.4 Z" fill={c.nose} />
+        <Path d="M9.8 30.8 q-0.5 1.2 -1.6 1.2 M9.8 30.8 q0.5 1.2 1.6 1.2" stroke={c.dark && !c.bib ? '#8a7a70' : shade(c.fur, -0.45)} strokeWidth={0.45} fill="none" />
+        <Path d="M8 31 l-6 -1.2 M8 31.8 l-6 0.4 M14 31 l5 -0.8" stroke={c.dark ? '#bdb2a4' : '#ffffff'} strokeWidth={0.35} opacity={0.7} />
       </>
     ),
   };
 }
 
-// ---- dogs ----------------------------------------------------------------------------------------
+// ---- dogs: lying down asleep, head on outstretched front legs (drawn on a 100 × 50 dog and fitted
+// to each breed's box, which stretches a dachshund long and squashes a pug short) -------------------
 
 type Breed = {
   w: number;
   h: number;
   fur: string;
-  /** Muzzle, paws and chest. */
-  light: string;
   ear: string;
   ears: 'floppy' | 'long' | 'pointy' | 'fold';
   tail: 'wrap' | 'feather' | 'whip' | 'stub' | 'curl' | 'plume' | 'pompom';
-  /** A darker face (a pug's). */
-  mask?: string;
-  /** A black saddle on its back (a beagle's). */
+  muzzle?: string;
+  chest?: string;
+  paws?: string;
   saddle?: string;
   spots?: string;
-  chest?: string;
+  /** A husky's pale face under a darker cap. */
+  face?: string;
   fluffy?: boolean;
-  head?: number;
   snout?: number;
   lids?: string;
 };
 
 const DOGS: Record<DogKind, Breed> = {
-  dog_golden: { w: 104, h: 52, fur: '#d9a457', light: '#efc988', ear: '#c48a3e', ears: 'floppy', tail: 'feather' },
-  dog_black_lab: { w: 104, h: 52, fur: '#2a2624', light: '#3d3633', ear: '#1d1a18', ears: 'floppy', tail: 'whip', lids: '#8a7a6a' },
-  dog_dachshund: { w: 112, h: 38, fur: '#7a3f1d', light: '#a8643a', ear: '#5a2c12', ears: 'long', tail: 'whip', snout: 1.4, head: 1.05 },
-  dog_corgi: { w: 92, h: 46, fur: '#d98a3d', light: '#fbf1e2', ear: '#d98a3d', ears: 'pointy', tail: 'stub', chest: '#fbf1e2' },
-  dog_dalmatian: { w: 104, h: 50, fur: '#f6f3ee', light: '#ffffff', ear: '#2a2624', ears: 'floppy', tail: 'whip', spots: '#2a2624' },
-  dog_pug: { w: 74, h: 44, fur: '#d8c09a', light: '#e6d2b0', ear: '#3a302a', ears: 'fold', tail: 'curl', mask: '#3a302a', snout: 0.6, head: 1.1, lids: '#a8988a' },
-  dog_poodle: { w: 86, h: 54, fur: '#f1e8de', light: '#fbf6f0', ear: '#e6dacc', ears: 'long', tail: 'pompom', fluffy: true, snout: 1.15 },
-  dog_husky: { w: 104, h: 52, fur: '#6f7780', light: '#f2f2f0', ear: '#5a616a', ears: 'pointy', tail: 'plume', mask: '#f2f2f0', chest: '#f2f2f0' },
-  dog_beagle: { w: 92, h: 46, fur: '#c88a48', light: '#fbf5ea', ear: '#9a5e28', ears: 'long', tail: 'whip', saddle: '#2c2420', chest: '#fbf5ea' },
+  dog: { w: 96, h: 48, fur: '#b5824e', muzzle: '#c99a68', ear: '#7a5230', ears: 'floppy', tail: 'wrap' },
+  dog_golden: { w: 104, h: 52, fur: '#d9a457', muzzle: '#e6b874', ear: '#c48a3e', ears: 'floppy', tail: 'feather', chest: '#ecc88a' },
+  dog_black_lab: { w: 104, h: 52, fur: '#2a2624', ear: '#1d1a18', ears: 'floppy', tail: 'whip', lids: '#8a7a6a' },
+  dog_dachshund: { w: 112, h: 38, fur: '#7a3f1d', muzzle: '#8a4a24', ear: '#5a2c12', ears: 'long', tail: 'whip' },
+  dog_corgi: { w: 92, h: 46, fur: '#d98a3d', muzzle: '#fbf1e2', chest: '#fbf1e2', paws: '#fbf1e2', ear: '#d98a3d', ears: 'pointy', tail: 'stub' },
+  dog_dalmatian: { w: 104, h: 50, fur: '#f6f3ee', ear: '#2a2624', ears: 'floppy', tail: 'whip', spots: '#2a2624' },
+  dog_pug: { w: 74, h: 44, fur: '#d8c09a', muzzle: '#3a302a', ear: '#3a302a', ears: 'fold', tail: 'curl', snout: 0.45, lids: '#a8988a' },
+  dog_poodle: { w: 86, h: 54, fur: '#f1e8de', ear: '#e9ddd0', ears: 'long', tail: 'pompom', fluffy: true },
+  dog_husky: { w: 104, h: 52, fur: '#6f7780', muzzle: '#f2f2f0', face: '#f2f2f0', chest: '#f2f2f0', paws: '#f2f2f0', ear: '#5a616a', ears: 'pointy', tail: 'plume' },
+  dog_beagle: { w: 92, h: 46, fur: '#c88a48', muzzle: '#fbf5ea', chest: '#fbf5ea', paws: '#fbf5ea', ear: '#9a5e28', ears: 'long', tail: 'whip', saddle: '#2c2420' },
 };
 
-/** Spots for a dalmatian, as [x, y, r] fractions of the box (r of its height). */
+const DOG_BODY = 'M30 27 C34 18 49 14 65 15 C81 16 94 22 95 33 C96 42 91 47 83 47 L36 47 C29 47 27 40 28 34 Z';
+const DOG_HEAD = 'M14 27 C15 21 21 17.5 27 18 C33 18.5 36.5 24 35.5 30 C34.5 36 29.5 39.5 23.5 39.5 C18 39.5 14 35.5 14 30 Z';
 const DOG_SPOTS: [number, number, number][] = [
-  [0.45, 0.44, 0.06], [0.58, 0.36, 0.05], [0.7, 0.52, 0.065], [0.53, 0.68, 0.045], [0.84, 0.6, 0.05],
-  [0.38, 0.66, 0.04], [0.65, 0.78, 0.05], [0.78, 0.4, 0.04], [0.9, 0.74, 0.04],
+  [46, 22, 2.2], [56, 18, 1.8], [64, 27, 2.4], [52, 34, 1.6], [76, 22, 2], [84, 32, 2.2], [72, 38, 1.8], [40, 32, 1.6], [90, 40, 1.6], [62, 42, 1.4],
 ];
 
-function dogArt(b: Breed): { still: ReactNode; body: ReactNode } {
-  const { w, h } = b;
-  const hr = h * 0.25 * (b.head ?? 1);
-  const hx = hr * 1.85;
-  const hy = h - hr - 5;
-  const right = w - 6;
-  const bcx = (hx + right) / 2 + 3;
-  const brx = (right - hx) / 2 + 2;
-  const bry = h * 0.33;
-  const bcy = h - bry - 3;
-  const snout = b.snout ?? 1;
-  const mx = hx - hr * (0.75 + 0.3 * snout);
-  const my = hy + hr * 0.3;
-  const mrx = hr * 0.6 * snout;
-  const mry = hr * 0.5;
-  const lids = b.lids ?? '#2a1a12';
-  const top = bcy - bry;
-
-  let tail: ReactNode = null;
-  let tailFront: ReactNode = null;
+function dogArt(b: Breed, id: Id): Art {
+  const paws = b.paws ?? b.fur;
+  const muzzle = b.muzzle ?? b.fur;
+  const k = b.snout ?? 1;
+  // the muzzle and nose, pulled in toward the face for a short-nosed breed
+  const sx = (x: number) => 17 - (17 - x) * k;
+  const MUZZLE = `M17 26.5 C${sx(12)} 26.5 ${sx(6)} 28.5 ${sx(3.6)} 32.5 C${sx(2.6)} 35.5 ${sx(3.6)} 38.6 ${sx(7)} 39.2 L20 39.6 C22.5 36 21.5 30 17 26.5 Z`;
+  const fluff = b.fluffy ? b.fur : null;
+  const fur = url(id('fur'));
+  let back: ReactNode = null;
+  let front: ReactNode = null;
   switch (b.tail) {
     case 'wrap':
+      front = <Path d="M92 37 C101 43 98 49.4 82 49.4 L60 49.4 C57 49.4 57 46.6 60 46.6 L80 46.6 C90 46.6 92 43 89 39 Z" fill={fur} />;
+      break;
     case 'feather':
-      tail = <Path d={`M${right - 2} ${bcy} Q ${w + 2} ${h - 2} ${w * 0.6} ${h - 4}`} stroke={b.fur} strokeWidth={b.tail === 'feather' ? 9 : 7} fill="none" strokeLinecap="round" />;
-      if (b.tail === 'feather') tailFront = <Path d={`M${right - 4} ${h - 6} Q ${w * 0.78} ${h - 1} ${w * 0.62} ${h - 4}`} stroke={b.light} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.7} />;
+      front = (
+        <G>
+          <Path d="M92 34 C101 38 101 48.5 88 49.2 L68 49.4 C66 47 70 45.5 76 45 C84 44.5 89 42 90 38 Z" fill={fur} />
+          <Path d="M90 44 C86 47 80 48 72 48.4 M94 42 C91 46.5 86 48 80 48.8" stroke={shade(b.fur, 0.25)} strokeWidth={0.8} fill="none" />
+        </G>
+      );
       break;
     case 'whip':
-      tail = <Path d={`M${right - 4} ${bcy + 2} Q ${w + 4} ${h - 4} ${w * 0.72} ${h - 3}`} stroke={b.fur} strokeWidth={4} fill="none" strokeLinecap="round" />;
-      if (b.saddle) tailFront = <Circle cx={w * 0.73} cy={h - 3} r={2.4} fill={b.light} />;
+      front = (
+        <G>
+          <Path d="M93 37 C100 41 100 48 90 48.8 L76 49.2 C74.5 49.2 74.5 47.6 76 47.6 L89 47.2 C96 46.4 95 42 91 39.5 Z" fill={fur} />
+          {b.saddle && <Ellipse cx={76.5} cy={48.4} rx={2.2} ry={1} fill={b.chest} />}
+        </G>
+      );
       break;
     case 'stub':
-      tailFront = <Ellipse cx={right - 1} cy={top + bry * 0.55} rx={4} ry={3.4} fill={b.fur} />;
+      back = <Ellipse cx={94.5} cy={29} rx={3.4} ry={3.2} fill={b.fur} />;
       break;
     case 'curl':
-      tailFront = <Path d={`M${right - 8} ${top + 5} a 5.5 5.5 0 1 1 7 6`} stroke={shade(b.fur, -0.06)} strokeWidth={4.5} fill="none" strokeLinecap="round" />;
+      front = <Path d="M88 21 C86 15 94 12.5 96.5 17 C98.5 21 95 24 92 22.5" stroke={shade(b.fur, -0.05)} strokeWidth={3.6} fill="none" strokeLinecap="round" />;
       break;
     case 'plume':
-      tailFront = (
+      front = (
         <G>
-          <Path d={`M${right - 2} ${bcy - 2} Q ${w + 2} ${top - 8} ${right - 26} ${top + 2}`} stroke={b.fur} strokeWidth={10} fill="none" strokeLinecap="round" />
-          <Path d={`M${right - 4} ${bcy - 4} Q ${w - 2} ${top - 4} ${right - 22} ${top + 3}`} stroke={b.light} strokeWidth={3.5} fill="none" strokeLinecap="round" opacity={0.8} />
+          <Path d="M91 28 C103 30 103 47 88 49.2 L70 49.4 C68 47 72 45.4 78 45 C86 44 90 40 90 34 Z" fill={fur} />
+          <Path d="M96 40 C94 45.5 88 47.6 76 48.4" stroke={b.chest} strokeWidth={2.4} strokeLinecap="round" fill="none" />
         </G>
       );
       break;
     case 'pompom':
-      tailFront = (
+      back = (
         <G>
-          <Line x1={right - 6} y1={top + 6} x2={right + 1} y2={top - 3} stroke={b.fur} strokeWidth={3} strokeLinecap="round" />
-          <Circle cx={right + 1} cy={top - 5} r={6} fill={b.fur} />
-          <Circle cx={right - 1} cy={top - 7} r={3} fill={b.light} opacity={0.7} />
+          <Path d="M92 28 L97.5 19" stroke={b.fur} strokeWidth={2.4} strokeLinecap="round" />
+          <Circle cx={98} cy={17.5} r={4.6} fill={b.fur} />
+          <Circle cx={97} cy={16.2} r={2.2} fill="#fff" opacity={0.6} />
         </G>
       );
       break;
   }
 
-  const ears = (back: boolean): ReactNode => {
-    switch (b.ears) {
-      case 'pointy':
-        return back ? (
-          <G>
-            <Path d={`M${hx - hr * 0.15} ${hy - hr * 0.7} L${hx + hr * 0.1} ${hy - hr * 1.85} L${hx + hr * 0.55} ${hy - hr * 0.55} Z`} fill={b.ear} />
-            <Path d={`M${hx + hr * 0.45} ${hy - hr * 0.6} L${hx + hr * 0.8} ${hy - hr * 1.7} L${hx + hr * 1.05} ${hy - hr * 0.35} Z`} fill={shade(b.ear, -0.12)} />
-            <Path d={inner([[hx - hr * 0.05, hy - hr * 0.75], [hx + hr * 0.1, hy - hr * 1.65], [hx + hr * 0.4, hy - hr * 0.65]], 0.6)} fill="#e6b0a6" opacity={0.75} />
-          </G>
-        ) : null;
-      case 'fold':
-        return back ? null : (
-          <G>
-            <Path d={`M${hx - hr * 0.1} ${hy - hr * 0.9} L${hx - hr * 0.65} ${hy - hr * 0.5} L${hx + hr * 0.1} ${hy - hr * 0.45} Z`} fill={b.ear} />
-            <Path d={`M${hx + hr * 0.55} ${hy - hr * 0.85} L${hx + hr * 1.05} ${hy - hr * 0.35} L${hx + hr * 0.5} ${hy - hr * 0.35} Z`} fill={b.ear} />
-          </G>
-        );
-      case 'floppy':
-      case 'long': {
-        if (back) return null;
-        const drop = b.ears === 'long' ? 1.45 : 0.9;
-        const ear = (
-          <Path
-            d={`M${hx + hr * 0.25} ${hy - hr * 0.85} Q ${hx + hr * 1.15} ${hy - hr * 0.6} ${hx + hr * 0.85} ${hy + hr * drop} Q ${hx + hr * 0.25} ${hy + hr * (drop - 0.55)} ${hx + hr * 0.05} ${hy - hr * 0.6} Z`}
-            fill={b.ear}
-          />
-        );
-        return b.fluffy ? (
-          <G>
-            {ear}
-            {[0, 0.5, 1].map((t) => (
-              <Circle key={t} cx={hx + hr * (0.4 + 0.45 * t)} cy={hy + hr * (-0.3 + (drop + 0.2) * t)} r={hr * 0.42} fill={b.ear} />
-            ))}
-          </G>
-        ) : (
-          ear
-        );
-      }
-    }
-  };
+  const ear =
+    b.ears === 'floppy' ? (
+      <Path d="M27 19 C33 18 36.5 23 36 30 C35.6 35 33.4 38.6 30.6 38 C28.6 33 26 26 27 19 Z" fill={b.ear} />
+    ) : b.ears === 'long' ? (
+      <Path d="M27 19 C33.5 18 37.4 24 37 33 C36.6 41 34.4 46.6 30.6 46 C28 39 26 27 27 19 Z" fill={b.ear} />
+    ) : b.ears === 'fold' ? (
+      <G>
+        <Path d="M26 20 C29 17 33.5 18 34.6 21.6 C32.4 23 29.6 24 27.4 24.8 Z" fill={b.ear} />
+        <Path d="M18.6 21 C20.6 17.6 24.6 17.4 26.2 19.6 C24.6 21.6 22.4 23 20.2 23.6 Z" fill={b.ear} />
+      </G>
+    ) : null;
 
   return {
-    still: (
+    defs: (
       <>
-        <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 2} ry={3.5} fill="#000" opacity={0.3} />
-        {tail}
+        {bodyGrad(id('fur'), b.fur, 0.16, -0.2, [14, 49])}
+        <ClipPath id={id('body')}><Path d={DOG_BODY} /></ClipPath>
+        <ClipPath id={id('head')}><Path d={DOG_HEAD} /></ClipPath>
       </>
     ),
+    still: shadow(b.w / 2, b.h - 1.6, b.w / 2 - 3, 3),
     body: (
-      <>
-        <Ellipse cx={bcx} cy={bcy} rx={brx} ry={bry} fill={b.fur} />
-        {b.fluffy &&
-          [200, 225, 250, 275, 300, 325, 350, 15].map((a) => {
-            const r = (a * Math.PI) / 180;
-            return <Circle key={a} cx={bcx + Math.cos(r) * brx * 0.9} cy={bcy + Math.sin(r) * bry * 0.9} r={bry * 0.42} fill={b.fur} />;
-          })}
-        <Ellipse cx={bcx + 2} cy={top + bry * 0.4} rx={brx * 0.6} ry={bry * 0.32} fill={b.fluffy ? b.light : shade(b.fur, 0.18)} opacity={0.55} />
-        {b.saddle && <Ellipse cx={bcx + 6} cy={top + bry * 0.55} rx={brx * 0.62} ry={bry * 0.6} fill={b.saddle} />}
-        {b.spots && DOG_SPOTS.map(([x, y, r], i) => <Circle key={i} cx={w * x} cy={h * y} r={h * r} fill={b.spots} />)}
-        {tailFront}
-        {ears(true)}
-        {/* its front paws, and its head resting on them */}
-        <Ellipse cx={hx - hr * 0.5} cy={h - 6} rx={hr * 1.2} ry={4} fill={b.light} />
-        {b.chest && <Ellipse cx={hx + hr * 0.7} cy={h - hr * 0.7} rx={hr * 0.8} ry={hr * 0.75} fill={b.chest} />}
-        <Ellipse cx={hx} cy={hy} rx={hr * 1.2} ry={hr} fill={b.fur} />
-        {b.fluffy && <Circle cx={hx + hr * 0.1} cy={hy - hr * 0.95} r={hr * 0.6} fill={b.fur} />}
-        {b.saddle && <Path d={`M${hx - hr * 0.3} ${hy - hr} Q ${hx - hr * 0.15} ${hy} ${hx - hr * 0.5} ${hy + hr * 0.7}`} stroke={b.light} strokeWidth={hr * 0.3} fill="none" strokeLinecap="round" />}
-        {b.mask && b.mask === b.light && <Ellipse cx={hx - hr * 0.45} cy={hy + hr * 0.35} rx={hr * 0.75} ry={hr * 0.55} fill={b.mask} />}
-        {b.mask && b.mask === b.light && <Path d={`M${hx - hr * 0.55} ${hy - hr * 0.45} q ${hr * 0.25} ${-hr * 0.2} ${hr * 0.5} 0`} stroke={b.mask} strokeWidth={2} fill="none" />}
-        <Ellipse cx={mx} cy={my} rx={mrx} ry={mry} fill={b.mask && b.mask !== b.light ? b.mask : b.light} />
-        {b.spots && <Circle cx={hx + hr * 0.4} cy={hy - hr * 0.3} r={h * 0.035} fill={b.spots} />}
-        <Ellipse cx={mx - mrx + 2.4} cy={my - mry * 0.3} rx={2.8} ry={2.3} fill="#1e1410" />
-        {b.mask && b.mask !== b.light && <Path d={`M${mx - mrx * 0.4} ${my + mry * 0.1} q ${mrx * 0.4} ${mry * 0.5} ${mrx * 0.9} 0`} stroke="#1e1410" strokeWidth={0.9} fill="none" />}
-        {ears(false)}
-        <Path d={`M${hx - hr * 0.45} ${hy - hr * 0.15} q 3 2 6 0`} stroke={lids} strokeWidth={1.1} fill="none" />
-      </>
+      <G transform={`scale(${b.w / 100} ${b.h / 50})`}>
+        {back}
+        <Path d={DOG_BODY} fill={fur} />
+        {fluff &&
+          [[34, 24], [42, 18.5], [52, 16], [62, 15.4], [72, 16], [82, 19], [90, 25], [94, 34], [93, 42], [86, 46], [40, 44]].map(([x, y]) => (
+            <Circle key={`${x}${y}`} cx={x} cy={y} r={5} fill={fluff} />
+          ))}
+        <G clipPath={url(id('body'))}>
+          {b.saddle && <Ellipse cx={66} cy={18} rx={24} ry={10} fill={b.saddle} />}
+          {b.spots && DOG_SPOTS.map(([x, y, r]) => <Circle key={`${x}${y}`} cx={x} cy={y} r={r} fill={b.spots} />)}
+        </G>
+        {/* hind leg, folded beside it */}
+        <Path d="M72 47 C65 41 66 29 78 27.5 C88 26.5 93 35 91 43 C90.5 46 88 47 85 47 Z" fill={fur} />
+        {b.spots && [[80, 34, 1.8], [86, 40, 1.4]].map(([x, y, r]) => <Circle key={x} cx={x} cy={y} r={r} fill={b.spots} />)}
+        <Path d="M72 46 C66 40 67 29 78 27.5 C88 26.5 93 35 91 43" stroke={shade(b.fur, b.fur === '#2a2624' ? 0.3 : -0.3)} strokeWidth={0.8} fill="none" opacity={0.55} />
+        <Path d="M74 48 C70 48 64.6 47.8 62.6 46.8 C61.4 45.8 62 44.4 64.4 44.2 C67 44 71 44.6 74 45 Z" fill={fur} />
+        <Ellipse cx={64.4} cy={46.2} rx={2.8} ry={1.8} fill={paws} />
+        {fluff && <Circle cx={64} cy={45.6} r={3.4} fill={fluff} />}
+        {front}
+        {/* the far front leg, then the near one, stretched out in front */}
+        <Path d="M38 39.6 L16 42.4 C12 42.9 11 46.8 15 47.2 L40 47.2 Z" fill={fur} />
+        <Path d="M38 39.6 L16 42.4 C12 42.9 11 46.8 15 47.2 L40 47.2 Z" fill="#000" opacity={0.14} />
+        <Path d="M42 41.6 L22 44.4 C17.4 45 17 48.6 22 48.8 L44 48.8 Z" fill={fur} />
+        <Ellipse cx={15.6} cy={45.4} rx={4.2} ry={2} fill={shade(paws, -0.1)} />
+        <Ellipse cx={21.6} cy={47} rx={4.4} ry={2} fill={paws} />
+        <Path d="M18.4 46.4 l0 1.6 M20.6 46.6 l0 1.6" stroke={shade(paws, b.fur === '#2a2624' ? 0.4 : -0.4)} strokeWidth={0.5} />
+        {fluff && <><Circle cx={16} cy={44.6} r={3.4} fill={fluff} /><Circle cx={22} cy={46.4} r={3.6} fill={fluff} /></>}
+        {/* neck and chest */}
+        <Path d="M46 20 C35 19 26.5 23 24 31 L30 44.4 L48 41 Z" fill={fur} />
+        {b.chest && <Path d="M30 44.4 C27 38 29.6 31 35.4 29.6 C40 32 42 37.6 41 43.6 Z" fill={b.chest} />}
+        {b.ears === 'pointy' && (
+          <G>
+            <Path d="M24 20.6 L25.4 7.6 L31.6 19 Z" fill={b.ear} />
+            <Path d="M29.6 19.6 L34.8 8.6 L35.8 22.4 Z" fill={shade(b.ear, -0.12)} />
+            <Path d="M25.6 19 L26.2 11 L29.8 18 Z" fill="#e8b4aa" opacity={0.8} />
+          </G>
+        )}
+        <Path d={DOG_HEAD} fill={fur} />
+        {fluff && <><Circle cx={24} cy={19} r={6} fill={fluff} /><Circle cx={30} cy={20} r={5} fill={fluff} /></>}
+        <G clipPath={url(id('head'))}>
+          {b.face && <Path d="M13 29 C16.5 34.5 21 37.5 27 38.6 C31 38.6 34 36.4 36 32 C30.6 32.6 26.4 30.6 23.4 27.4 C20.4 29.2 17 29.8 13 29 Z" fill={b.face} />}
+          {b.saddle && <Path d="M21 17 C22 23 22 30 20 37" stroke={b.chest} strokeWidth={3} fill="none" />}
+          {b.spots && <Circle cx={28} cy={25} r={1.4} fill={b.spots} />}
+          {k < 1 && <Ellipse cx={19} cy={31} rx={6} ry={5} fill={muzzle} opacity={0.55} />}
+        </G>
+        <Path d={MUZZLE} fill={muzzle} />
+        {k < 1 && <Path d="M15.6 27 q2 -1.6 4.4 -0.6 M15.2 29.4 q2.4 -1 4.6 0" stroke={shade(b.fur, -0.35)} strokeWidth={0.6} fill="none" />}
+        <Path d={`M${sx(3)} 33.2 C${sx(3)} 31.8 ${sx(5.8)} 31.6 ${sx(6.6)} 32.8 C${sx(7.2)} 34 ${sx(5.8)} 35.2 ${sx(4.4)} 35 C${sx(3.4)} 34.8 ${sx(3)} 34 ${sx(3)} 33.2 Z`} fill="#1e1410" />
+        <Path d={`M${sx(5)} 37 Q${sx(9)} 38.8 ${sx(14)} 37.6`} stroke={k < 1 || b.fur === '#2a2624' ? '#8a7a6a' : shade(muzzle, -0.45)} strokeWidth={0.6} fill="none" />
+        {ear}
+        {fluff && b.ears === 'long' && [[32, 26], [33, 33], [32, 40]].map(([x, y]) => <Circle key={y} cx={x} cy={y} r={4} fill={b.ear} />)}
+        {b.spots && <Circle cx={32} cy={30} r={1.5} fill="#55504c" />}
+        <Path d="M19 27.4 q2.6 1.6 5.2 0" stroke={b.lids ?? '#2a1a12'} strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        {b.face && <Ellipse cx={22} cy={23.6} rx={1.4} ry={0.9} fill={b.face} />}
+      </G>
     ),
   };
 }
 
 // ---- other pets ----------------------------------------------------------------------------------
 
-function bunnyArt(w: number, h: number): { still: ReactNode; body: ReactNode } {
+/** A lop-eared bunny sitting in a loaf (58 × 44). */
+function bunnyArt(id: Id): Art {
   const fur = '#a98d76';
-  const light = '#d9c6b2';
+  const light = '#e2d2c0';
   return {
-    still: <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 3} ry={3.2} fill="#000" opacity={0.3} />,
+    defs: bodyGrad(id('fur'), fur, 0.16, -0.2, [15, 42]),
+    still: shadow(30, 42, 26, 2.8),
     body: (
       <>
-        <Ellipse cx={w * 0.58} cy={h * 0.64} rx={w * 0.38} ry={h * 0.33} fill={fur} />
-        <Ellipse cx={w * 0.6} cy={h * 0.48} rx={w * 0.22} ry={h * 0.12} fill={light} opacity={0.45} />
-        <Circle cx={w * 0.93} cy={h * 0.62} r={h * 0.11} fill="#f8f4ee" />
-        <Ellipse cx={w * 0.78} cy={h - 6} rx={w * 0.14} ry={4} fill={shade(fur, -0.1)} />
-        <Circle cx={w * 0.3} cy={h * 0.56} r={h * 0.25} fill={fur} />
-        <Ellipse cx={w * 0.2} cy={h * 0.66} rx={h * 0.1} ry={h * 0.09} fill={light} />
-        <Ellipse cx={w * 0.13} cy={h * 0.62} rx={1.8} ry={1.4} fill="#d98a92" />
-        {/* lop ears hanging down beside its face */}
-        <Ellipse cx={w * 0.42} cy={h * 0.58} rx={h * 0.1} ry={h * 0.26} fill={shade(fur, -0.12)} transform={`rotate(-14 ${w * 0.42} ${h * 0.58})`} />
-        <Ellipse cx={w * 0.42} cy={h * 0.6} rx={h * 0.05} ry={h * 0.18} fill="#d9a8a0" opacity={0.55} transform={`rotate(-14 ${w * 0.42} ${h * 0.6})`} />
-        <Path d={`M${w * 0.2} ${h * 0.5} q 2.5 1.8 5 0`} stroke="#3a2a20" strokeWidth={1} fill="none" />
-        <Ellipse cx={w * 0.24} cy={h - 5} rx={w * 0.11} ry={3.4} fill={light} />
+        <Circle cx={53.4} cy={30} r={4.6} fill="#f8f4ee" />
+        <Path d="M10 40.6 C8 30 14 20 26 18 C40 16 52 22 54 32 C55.4 38 52 41 46 41 L14 41 C11.6 41 10.2 41 10 40.6 Z" fill={url(id('fur'))} />
+        <Path d="M44 40 C38 36 40 27 48 26" stroke={shade(fur, -0.3)} strokeWidth={0.8} fill="none" opacity={0.6} />
+        <Path d="M46 41.6 L30 41.6 C28 41.6 28 39 30 38.8 L44 38.2 Z" fill={shade(fur, -0.04)} />
+        <Ellipse cx={13} cy={40.6} rx={5} ry={2} fill={light} />
+        <Ellipse cx={20} cy={41} rx={4} ry={1.8} fill={shade(light, -0.08)} />
+        <Path d="M6 28 C6 20 12 15 19 15 C26 15 30 20 30 27 C30 33 25 37 18 37 C11 37 6 34 6 28 Z" fill={url(id('fur'))} />
+        <Ellipse cx={10.6} cy={29.6} rx={4.4} ry={3.2} fill={light} opacity={0.8} />
+        {/* the lop ear, hanging from the crown down past its cheek */}
+        <Path d="M17 16 C24 13.6 29.4 17 29.4 22 C30 29 28.4 36 25.6 38.2 C22.4 38.8 21.4 35 21.4 30 C21.4 25 19 20 17 16 Z" fill={shade(fur, -0.1)} />
+        <Path d="M20.6 19 C25 18.4 27 21 27.2 25 C27.4 30 26.4 34 25.2 35.6 C23.8 34.6 23.4 31 23.5 28 C23.5 24 22 21 20.6 19 Z" fill="#dba8a0" opacity={0.5} />
+        <Path d="M11 24.4 q2.2 1.4 4.4 0" stroke="#3a2a20" strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        <Path d="M6.2 27.6 l2.2 0 l-1.1 1.3 Z" fill="#d98a92" />
+        <Path d="M7.3 28.9 l0 1.2 M7.3 30.1 q-1 0.6 -1.8 0 M7.3 30.1 q1 0.6 1.8 0" stroke="#6a4a40" strokeWidth={0.45} fill="none" />
+        <Path d="M6 29.4 l-5 -1 M6 30.2 l-5 0.5" stroke="#fff" strokeWidth={0.35} opacity={0.7} />
       </>
     ),
   };
 }
 
-function tortoiseArt(w: number, h: number): { still: ReactNode; body: ReactNode } {
+/** A tortoise, head out, under its domed shell (74 × 40). */
+function tortoiseArt(id: Id): Art {
   const shell = '#7a6a3a';
   const plate = '#a08a48';
   const skin = '#9aa06a';
+  const SHELL = 'M12 31 C12 16 24 7 38 7 C53 7 64 16 64 31 Z';
   return {
-    still: (
+    defs: (
       <>
-        <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 3} ry={3.2} fill="#000" opacity={0.3} />
-        {[0.3, 0.72].map((f) => <Ellipse key={f} cx={w * f} cy={h - 5} rx={6} ry={4} fill={skin} />)}
+        <RadialGradient id={id('shell')} cx="40%" cy="25%" r="80%">
+          <Stop offset="0" stopColor={shade(shell, 0.25)} />
+          <Stop offset="1" stopColor={shade(shell, -0.25)} />
+        </RadialGradient>
+        {bodyGrad(id('skin'), skin, 0.12, -0.15)}
+        <ClipPath id={id('shellClip')}><Path d={SHELL} /></ClipPath>
       </>
     ),
+    still: shadow(37, 38.4, 33, 2.8),
     body: (
       <>
-        <Path d={`M${w * 0.16} ${h * 0.84} Q ${w * 0.18} ${h * 0.08} ${w * 0.52} ${h * 0.1} Q ${w * 0.88} ${h * 0.1} ${w * 0.9} ${h * 0.84} Z`} fill={shell} />
-        {[[0.36, 0.44], [0.52, 0.32], [0.68, 0.44], [0.44, 0.66], [0.6, 0.66]].map(([x, y]) => (
-          <Path key={`${x}${y}`} d={`M${w * x - 6} ${h * y} l3 -5 h6 l3 5 l-3 5 h-6 Z`} fill={plate} stroke={shade(shell, -0.3)} strokeWidth={0.8} />
-        ))}
-        <Path d={`M${w * 0.14} ${h * 0.84} L${w * 0.92} ${h * 0.84}`} stroke={shade(plate, 0.1)} strokeWidth={2.5} strokeLinecap="round" />
-        {/* its head, poking out from under the shell */}
-        <Path d={`M${w * 0.2} ${h * 0.58} Q ${w * 0.04} ${h * 0.44} ${w * 0.01} ${h * 0.64} Q ${w * 0.02} ${h * 0.82} ${w * 0.2} ${h * 0.82} Z`} fill={skin} />
-        <Path d={`M${w * 0.05} ${h * 0.58} q 2.4 1.6 4.8 0`} stroke="#2a2a1a" strokeWidth={1} fill="none" />
-        <Path d={`M${w * 0.02} ${h * 0.7} q 3 1.4 6 0.4`} stroke={shade(skin, -0.3)} strokeWidth={0.8} fill="none" />
+        {/* the far legs, then the near ones, under the rim */}
+        <Path d="M27 32 L27 39 L32.4 39 L32.4 32 Z M46 32 L46 39 L51.4 39 L51.4 32 Z" fill={shade(skin, -0.2)} />
+        <Path d="M64 31 L71 33.6 L64 34.4 Z" fill={skin} />
+        <Path d="M20 27 C14 25 10 24 7 25 C3 26 1.5 29 2.5 31.5 C3.5 33.5 6.5 34 9 33 C12 32 16 32 21 33 Z" fill={url(id('skin'))} />
+        <Path d="M12 26 q1 3.4 0 6.4 M16 26.6 q1 3 0 5.8" stroke={shade(skin, -0.3)} strokeWidth={0.6} fill="none" />
+        <Path d="M4.4 27.6 q1.8 1.2 3.6 0" stroke="#2a2a1a" strokeWidth={0.8} fill="none" strokeLinecap="round" />
+        <Path d="M2.6 30.6 q2.6 1 5 0.2" stroke={shade(skin, -0.4)} strokeWidth={0.6} fill="none" />
+        <Path d="M14 31 C13 35 13 38.8 15 39.4 L22 39.4 C23 37 23 34 22 30.6 Z" fill={url(id('skin'))} />
+        <Path d="M56 30.6 C56 35 56 38.8 58 39.4 L65 39.4 C66 37 65.6 33 64 30 Z" fill={url(id('skin'))} />
+        <Path d="M15 39.4 l1 -1.4 M17.6 39.4 l0.6 -1.4 M58 39.4 l1 -1.4 M60.6 39.4 l0.6 -1.4" stroke="#e8e0c8" strokeWidth={0.6} />
+        <Path d={SHELL} fill={url(id('shell'))} />
+        <G clipPath={url(id('shellClip'))}>
+          {[[38, 14], [28, 22], [48, 22], [20, 30], [38, 28], [56, 30]].map(([x, y]) => (
+            <Path key={`${x}${y}`} d={`M${x - 7} ${y} l3.5 -6 h7 l3.5 6 l-3.5 6 h-7 Z`} fill={plate} stroke={shade(shell, -0.35)} strokeWidth={0.9} opacity={0.9} />
+          ))}
+        </G>
+        <Path d="M10 31 C10 33.6 12 34.6 14 34.6 L62 34.6 C64 34.6 66 33.6 66 31 Z" fill={shade(plate, -0.08)} />
+        <Path d="M18 34.6 l0 -3.6 M26 34.6 l0 -3.6 M34 34.6 l0 -3.6 M42 34.6 l0 -3.6 M50 34.6 l0 -3.6 M58 34.6 l0 -3.6" stroke={shade(shell, -0.3)} strokeWidth={0.6} />
       </>
     ),
   };
 }
 
-function hedgehogArt(w: number, h: number): { still: ReactNode; body: ReactNode } {
+/** A hedgehog, nose down, prickles up (56 × 36). */
+function hedgehogArt(id: Id): Art {
   const spines = '#6a5440';
-  const tips = '#d8c8b0';
-  const n = 9;
-  const spikes = Array.from({ length: n }, (_, i) => {
-    const a = Math.PI * (1.05 + (0.95 * i) / (n - 1));
-    const x = w * 0.58 + Math.cos(a) * w * 0.36;
-    const y = h * 0.7 + Math.sin(a) * h * 0.56;
-    const x2 = w * 0.58 + Math.cos(a) * w * 0.46;
-    const y2 = h * 0.7 + Math.sin(a) * h * 0.72;
-    return `M${x - 3} ${y} L${x2} ${y2} L${x + 3} ${y}`;
-  }).join(' ');
+  const n = 22;
+  const pts = Array.from({ length: n + 1 }, (_, i) => {
+    const a = Math.PI * (1.02 + (0.98 * i) / n);
+    const r = i % 2 ? 1 : 1.16;
+    return `${30 + Math.cos(a) * 24 * r} ${33 + Math.sin(a) * 26 * r}`;
+  });
+  const coat = `M${pts.join(' L')} L54 33 L8 33 Z`;
   return {
-    still: <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 3} ry={3} fill="#000" opacity={0.3} />,
+    defs: (
+      <>
+        {bodyGrad(id('coat'), spines, 0.15, -0.25)}
+        {bodyGrad(id('face'), '#e4d2b8', 0.05, -0.12)}
+      </>
+    ),
+    still: shadow(30, 34.4, 25, 2.4),
     body: (
       <>
-        <Path d={spikes} fill={spines} />
-        <Ellipse cx={w * 0.58} cy={h * 0.68} rx={w * 0.36} ry={h * 0.5} fill={spines} />
-        {[[0.5, 0.4], [0.64, 0.34], [0.76, 0.48], [0.58, 0.56], [0.44, 0.58], [0.72, 0.66]].map(([x, y]) => (
-          <Path key={`${x}${y}`} d={`M${w * x} ${h * y} l2 -4`} stroke={tips} strokeWidth={1.2} strokeLinecap="round" />
-        ))}
-        <Path d={`M${w * 0.3} ${h * 0.5} Q ${w * 0.06} ${h * 0.66} ${w * 0.04} ${h * 0.82} Q ${w * 0.2} ${h * 0.96} ${w * 0.36} ${h * 0.92} Z`} fill="#e4d2b8" />
-        <Circle cx={w * 0.05} cy={h * 0.8} r={2} fill="#1e1410" />
-        <Path d={`M${w * 0.16} ${h * 0.7} q 2 1.4 4 0`} stroke="#3a2a1a" strokeWidth={1} fill="none" />
+        <Path d={coat} fill={url(id('coat'))} />
+        {Array.from({ length: 14 }, (_, i) => {
+          const a = Math.PI * (1.1 + (0.8 * i) / 13);
+          const x = 30 + Math.cos(a) * 17;
+          const y = 33 + Math.sin(a) * 19;
+          return <Path key={i} d={`M${x} ${y} l${Math.cos(a) * 4} ${Math.sin(a) * 4}`} stroke="#d8c8b0" strokeWidth={0.9} strokeLinecap="round" opacity={0.75} />;
+        })}
+        <Path d="M50 34.6 L42 34.6 L43 31.6 L49 31.4 Z M24 34.8 L17 34.8 L18 31.8 L24 31.6 Z" fill="#3a2a20" />
+        {/* its face, a pale cone under the prickles */}
+        <Path d="M20 17 C14 19.5 7 25 3.4 29.6 C2.4 31 3 32.6 5 32.8 L24 34 C26 28 25 21 20 17 Z" fill={url(id('face'))} />
+        <Circle cx={3.8} cy={30.4} r={1.6} fill="#1e1410" />
+        <Path d="M11.4 24.8 q1.8 1.2 3.6 0" stroke="#3a2a1a" strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        <Ellipse cx={18.6} cy={21} rx={2} ry={1.6} fill="#c8b090" />
       </>
     ),
   };
@@ -365,7 +439,7 @@ function hedgehogArt(w: number, h: number): { still: ReactNode; body: ReactNode 
 function perch(w: number, h: number, barY: number, metal: string) {
   return (
     <G>
-      <Ellipse cx={w / 2} cy={h - 2} rx={w * 0.36} ry={3.2} fill="#000" opacity={0.3} />
+      {shadow(w / 2, h - 2, w * 0.36, 3.2)}
       <Path d={`M${w * 0.22} ${h - 3} Q ${w / 2} ${h - 14} ${w * 0.78} ${h - 3} Z`} fill={metal} stroke={shade(metal, -0.35)} strokeWidth={1} />
       <Rect x={w / 2 - 2} y={barY} width={4} height={h - barY - 8} fill={metal} />
       <Rect x={w * 0.1} y={barY - 2} width={w * 0.8} height={4} rx={2} fill={metal} stroke={shade(metal, -0.35)} strokeWidth={0.6} />
@@ -375,37 +449,38 @@ function perch(w: number, h: number, barY: number, metal: string) {
   );
 }
 
-function parrotArt(w: number, h: number, id: (n: string) => string): { still: ReactNode; body: ReactNode; defs: ReactNode } {
-  const barY = h * 0.42;
-  const cx = w * 0.46;
+/** A scarlet macaw on its perch (62 × 150). */
+function parrotArt(id: Id): Art {
+  const barY = 63;
   return {
     defs: (
-      <LinearGradient id={id('macaw')} x1="0" y1="0" x2="0" y2="1">
-        <Stop offset="0" stopColor="#e0302a" />
-        <Stop offset="1" stopColor="#b01e22" />
-      </LinearGradient>
-    ),
-    still: (
       <>
-        {perch(w, h, barY, '#c9a24a')}
-        {/* its long tail hangs down behind the bar */}
-        <Path d={`M${cx + 2} ${barY - 6} L${cx + 10} ${barY + 54} L${cx + 15} ${barY + 52} L${cx + 8} ${barY - 6} Z`} fill="#2a5cc0" />
-        <Path d={`M${cx - 2} ${barY - 6} L${cx + 3} ${barY + 46} L${cx + 8} ${barY + 44} L${cx + 4} ${barY - 6} Z`} fill="#c8282a" />
+        {bodyGrad(id('red'), '#d92a26', 0.12, -0.2)}
+        {bodyGrad(id('blue'), '#2a5cc0', 0.1, -0.2)}
       </>
     ),
+    still: perch(62, 150, barY, '#c9a24a'),
     body: (
       <>
-        <Ellipse cx={cx} cy={barY - 18} rx={w * 0.2} ry={20} fill={`url(#${id('macaw')})`} />
-        {/* its wing: red, yellow and blue */}
-        <Path d={`M${cx + 2} ${barY - 32} Q ${cx + 16} ${barY - 24} ${cx + 12} ${barY + 2} Q ${cx + 2} ${barY - 10} ${cx + 2} ${barY - 32} Z`} fill="#f2c230" />
-        <Path d={`M${cx + 5} ${barY - 18} Q ${cx + 15} ${barY - 10} ${cx + 12} ${barY + 4} Q ${cx + 4} ${barY - 4} ${cx + 5} ${barY - 18} Z`} fill="#2a5cc0" />
-        <Circle cx={cx - 2} cy={barY - 42} r={11} fill="#e0302a" />
-        <Ellipse cx={cx - 6} cy={barY - 41} rx={5.5} ry={6} fill="#f6f0e6" />
-        <Path d={`M${cx - 9} ${barY - 41} q 2 1.4 4 0`} stroke="#2a1a12" strokeWidth={1} fill="none" />
-        <Path d={`M${cx - 10} ${barY - 46} Q ${cx - 22} ${barY - 44} ${cx - 18} ${barY - 34} Q ${cx - 15} ${barY - 38} ${cx - 10} ${barY - 37} Z`} fill="#2a2420" />
-        <Path d={`M${cx - 10} ${barY - 46} Q ${cx - 20} ${barY - 45} ${cx - 18} ${barY - 38}`} stroke="#e8e0d0" strokeWidth={1.2} fill="none" />
-        {/* its feet round the bar */}
-        {[-4, 4].map((dx) => <Path key={dx} d={`M${cx + dx - 3} ${barY - 1} q 3 5 6 0`} stroke="#7a6a6a" strokeWidth={2} fill="none" />)}
+        {/* long tail feathers, growing from under the body and hanging past the bar */}
+        <Path d="M27 50 L36 50 L38 112 C38 116 33.6 116.4 33 112 Z" fill={url(id('red'))} />
+        <Path d="M31 54 L36 54 L42 108 C42 111 38.6 111.6 38 108.6 Z" fill={url(id('blue'))} />
+        <Path d="M33.4 56 L35 110" stroke={shade('#d92a26', -0.35)} strokeWidth={0.6} />
+        {/* body, head and beak as one */}
+        <Path d="M22 32 C20 24 25 17 32 17 C39 17 42 23 41 30 C45 37 45 48 41 56 C39 61 35 64 30 64 C24 64 21 58 21 50 C21 42 23 38 22 32 Z" fill={url(id('red'))} />
+        {/* wing: red shoulder, yellow band, blue flight feathers */}
+        <Path d="M31 32 C40 31 45 40 43 52 C42 58 39 62 36 64 C33 56 31 46 31 32 Z" fill="#c8282a" />
+        <Path d="M33 40 C40 40 43 46 42.6 52 C39 50 35 47 33 40 Z" fill="#f2c230" />
+        <Path d="M34 48 C40 49 42.6 53 42 58 C41 62 38.4 65 36 66 C35 60 34 54 34 48 Z" fill={url(id('blue'))} />
+        <Path d="M36 52 l3 10 M38 51 l3 8" stroke={shade('#2a5cc0', -0.35)} strokeWidth={0.6} />
+        {/* white face patch with fine feather lines */}
+        <Path d="M24 26 C24 22 28 20.6 31 22 C33 25 32.6 30 29.6 32 C26.6 32.4 24 30 24 26 Z" fill="#f6f0e6" />
+        <Path d="M25.4 28.6 l3 0.6 M25.6 30.4 l2.6 0.4" stroke="#c8b8a8" strokeWidth={0.4} />
+        <Path d="M26.2 25.8 q1.8 1.2 3.6 0" stroke="#2a1a12" strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        {/* the hooked beak */}
+        <Path d="M24.6 23 C19 22 14.4 25 14.6 30 C14.8 33.6 17 35.6 19 35.6 C18.4 32 19.6 30 22 29.6 C23.4 29.4 24.6 30 25.4 30.8 Z" fill="#2a2420" />
+        <Path d="M24.4 23.4 C20 23 16 25.4 15.6 29.4" stroke="#e8e0d0" strokeWidth={1.2} fill="none" />
+        {[-4, 3].map((dx) => <Path key={dx} d={`M${30 + dx} ${barY - 3} q 1.6 5 4 0.4`} stroke="#6a5a5a" strokeWidth={2} fill="none" strokeLinecap="round" />)}
       </>
     ),
   };
@@ -413,209 +488,252 @@ function parrotArt(w: number, h: number, id: (n: string) => string): { still: Re
 
 // ---- magical creatures ---------------------------------------------------------------------------
 
-const DRAGONS: Record<'dragon_emerald' | 'dragon_ruby' | 'dragon_midnight', { scales: string; belly: string; wing: string; horn: string }> = {
+const DRAGONS: Record<DragonKind, { scales: string; belly: string; wing: string; horn: string }> = {
   dragon_emerald: { scales: '#2f8a5a', belly: '#c8d88a', wing: '#1f6a44', horn: '#efe6cc' },
-  dragon_ruby: { scales: '#a8283a', belly: '#f0c07a', wing: '#7a1a2a', horn: '#2a2020' },
-  dragon_midnight: { scales: '#2e3a78', belly: '#9ab0e0', wing: '#5a3a8a', horn: '#e6d28a' },
+  dragon_ruby: { scales: '#a8283a', belly: '#f0c07a', wing: '#741a2a', horn: '#3a2a2a' },
+  dragon_midnight: { scales: '#2e3a78', belly: '#9ab0e0', wing: '#4e3484', horn: '#e6d28a' },
 };
 
-function dragonArt(kind: keyof typeof DRAGONS, w: number, h: number): { still: ReactNode; body: ReactNode } {
+const DRAGON_BODY = 'M40 50 C44 30 62 20 86 20 C112 20 134 32 138 52 C140 66 132 74 120 74 L52 74 C42 74 37 62 40 50 Z';
+
+/** A dragon curled up asleep like a great cat, wing folded along its back (150 × 78). */
+function dragonArt(kind: DragonKind, id: Id): Art {
   const d = DRAGONS[kind];
-  const bcx = w * 0.58;
-  const bcy = h * 0.62;
-  const brx = w * 0.32;
-  const bry = h * 0.32;
-  const top = bcy - bry;
-  const spines = Array.from({ length: 7 }, (_, i) => {
-    const a = Math.PI * (1.15 + i * 0.11);
-    const x = bcx + Math.cos(a) * brx;
-    const y = bcy + Math.sin(a) * bry;
-    return `M${x - 4} ${y + 2} L${x + Math.cos(a) * 6} ${y + Math.sin(a) * 9} L${x + 4} ${y + 2} Z`;
-  }).join(' ');
-  return {
-    still: (
-      <>
-        <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 4} ry={4} fill="#000" opacity={0.3} />
-        {/* the tail sweeps round behind it and along the floor in front, to a spade at the tip */}
-        <Path d={`M${bcx + brx - 6} ${bcy + 6} Q ${w + 4} ${h - 2} ${w * 0.7} ${h - 5} L${w * 0.36} ${h - 5}`} stroke={d.scales} strokeWidth={9} fill="none" strokeLinecap="round" />
-        <Path d={`M${w * 0.38} ${h - 5} l -8 -6 l -6 6 l 6 6 Z`} fill={shade(d.scales, -0.15)} />
-      </>
-    ),
-    body: (
-      <>
-        <Path d={spines} fill={d.horn} opacity={0.9} />
-        <Ellipse cx={bcx} cy={bcy} rx={brx} ry={bry} fill={d.scales} />
-        {/* scales along its back */}
-        {[0.42, 0.52, 0.62, 0.72].map((f, i) => (
-          <Path key={f} d={`M${w * f - 5} ${top + 10 + (i % 2) * 3} q 5 5 10 0`} stroke={shade(d.scales, -0.25)} strokeWidth={1.2} fill="none" />
-        ))}
-        {/* the folded wing */}
-        <Path d={`M${bcx - brx * 0.4} ${top + 8} L${bcx + brx * 0.2} ${top - 12} L${bcx + brx * 0.8} ${top + 4} Q ${bcx + brx * 0.55} ${bcy + 2} ${bcx + brx * 0.25} ${bcy + 6} Q ${bcx} ${bcy - 4} ${bcx - brx * 0.4} ${top + 8} Z`} fill={d.wing} />
-        <Path d={`M${bcx + brx * 0.2} ${top - 12} L${bcx + brx * 0.25} ${bcy + 6} M${bcx + brx * 0.2} ${top - 12} L${bcx - brx * 0.05} ${bcy - 2} M${bcx + brx * 0.2} ${top - 12} L${bcx + brx * 0.55} ${bcy}`} stroke={shade(d.wing, -0.3)} strokeWidth={1.4} />
-        <Circle cx={bcx + brx * 0.2} cy={top - 12} r={2.4} fill={d.horn} />
-        <Ellipse cx={bcx + brx * 0.55} cy={bcy + bry * 0.35} rx={brx * 0.35} ry={bry * 0.55} fill={shade(d.scales, -0.1)} />
-        <Path d={`M${bcx + brx * 0.3} ${h - 4} l -4 -3 m 4 3 l 0 -4 m 0 4 l 4 -3`} stroke={d.horn} strokeWidth={1.4} />
-        {/* neck down to its head, resting on the floor */}
-        <Path d={`M${bcx - brx * 0.7} ${bcy - bry * 0.5} Q ${w * 0.3} ${h * 0.5} ${w * 0.22} ${h * 0.7} L${w * 0.24} ${h - 6} Q ${w * 0.36} ${h - 4} ${bcx - brx * 0.6} ${bcy + bry * 0.7} Z`} fill={d.scales} />
-        <Path d={`M${w * 0.26} ${h - 7} Q ${w * 0.34} ${h * 0.74} ${bcx - brx * 0.8} ${bcy + bry * 0.2}`} stroke={d.belly} strokeWidth={5} fill="none" opacity={0.85} />
-        <Ellipse cx={w * 0.24} cy={h - 7} rx={w * 0.08} ry={4} fill={shade(d.scales, -0.12)} />
-        <Path d={`M${w * 0.28} ${h * 0.66} Q ${w * 0.18} ${h * 0.56} ${w * 0.05} ${h * 0.72} Q ${w * 0.02} ${h * 0.8} ${w * 0.08} ${h * 0.84} L${w * 0.28} ${h * 0.86} Z`} fill={d.scales} />
-        <Path d={`M${w * 0.04} ${h * 0.79} L${w * 0.26} ${h * 0.82}`} stroke={shade(d.scales, -0.35)} strokeWidth={1} />
-        <Circle cx={w * 0.06} cy={h * 0.74} r={1.3} fill="#1a1010" />
-        <Path d={`M${w * 0.14} ${h * 0.68} q 3 2 6 0`} stroke="#1a1010" strokeWidth={1.2} fill="none" />
-        {/* horns sweeping back */}
-        <Path d={`M${w * 0.2} ${h * 0.62} Q ${w * 0.26} ${h * 0.42} ${w * 0.36} ${h * 0.4} Q ${w * 0.28} ${h * 0.48} ${w * 0.24} ${h * 0.64} Z`} fill={d.horn} />
-        <Path d={`M${w * 0.24} ${h * 0.64} Q ${w * 0.32} ${h * 0.5} ${w * 0.4} ${h * 0.5} Q ${w * 0.32} ${h * 0.56} ${w * 0.28} ${h * 0.68} Z`} fill={shade(d.horn, -0.15)} />
-      </>
-    ),
-  };
-}
-
-function griffinArt(w: number, h: number): { still: ReactNode; body: ReactNode } {
-  const lion = '#c89a5a';
-  const feathers = '#f3eee4';
-  const wing = '#7a5232';
-  const beak = '#e8b23a';
-  const bcy = h * 0.66;
-  return {
-    still: (
-      <>
-        <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 4} ry={4} fill="#000" opacity={0.3} />
-        <Path d={`M${w * 0.88} ${bcy} Q ${w + 2} ${h - 4} ${w * 0.66} ${h - 4}`} stroke={lion} strokeWidth={4} fill="none" strokeLinecap="round" />
-        <Ellipse cx={w * 0.64} cy={h - 4} rx={5} ry={3.6} fill={shade(lion, -0.35)} />
-      </>
-    ),
-    body: (
-      <>
-        <Ellipse cx={w * 0.6} cy={bcy} rx={w * 0.32} ry={h * 0.3} fill={lion} />
-        <Ellipse cx={w * 0.78} cy={bcy + 6} rx={w * 0.12} ry={h * 0.22} fill={shade(lion, -0.08)} />
-        <Ellipse cx={w * 0.78} cy={h - 5} rx={w * 0.1} ry={4} fill={shade(lion, 0.1)} />
-        {/* the folded wing, feathered */}
-        <Path d={`M${w * 0.36} ${h * 0.42} Q ${w * 0.56} ${h * 0.12} ${w * 0.84} ${h * 0.34} Q ${w * 0.8} ${h * 0.6} ${w * 0.62} ${h * 0.7} Q ${w * 0.46} ${h * 0.66} ${w * 0.36} ${h * 0.42} Z`} fill={wing} />
-        {[0.46, 0.56, 0.66, 0.76].map((f, i) => (
-          <Path key={f} d={`M${w * f} ${h * (0.36 + i * 0.03)} q ${w * 0.03} ${h * 0.14} ${-w * 0.02} ${h * 0.26}`} stroke={shade(wing, 0.25)} strokeWidth={1.2} fill="none" />
-        ))}
-        {/* the eagle's chest and talons in front */}
-        <Ellipse cx={w * 0.33} cy={h * 0.7} rx={w * 0.13} ry={h * 0.24} fill={feathers} />
-        {[0.22, 0.34].map((f) => (
-          <G key={f}>
-            <Ellipse cx={w * f} cy={h - 6} rx={w * 0.06} ry={4} fill="#e8b23a" />
-            <Path d={`M${w * f - 6} ${h - 4} l -2 2 M${w * f - 2} ${h - 3} l -1 2.4 M${w * f + 2} ${h - 3} l 0 2.4`} stroke="#2a2018" strokeWidth={1.2} />
-          </G>
-        ))}
-        {/* its head held up, eyes closed, with tufted ears */}
-        <Path d={`M${w * 0.24} ${h * 0.6} Q ${w * 0.2} ${h * 0.3} ${w * 0.28} ${h * 0.2} L${w * 0.4} ${h * 0.5} Z`} fill={feathers} />
-        <Circle cx={w * 0.24} cy={h * 0.24} r={h * 0.15} fill={feathers} />
-        <Path d={`M${w * 0.26} ${h * 0.12} L${w * 0.3} ${h * 0.02} L${w * 0.32} ${h * 0.14} Z M${w * 0.3} ${h * 0.14} L${w * 0.36} ${h * 0.06} L${w * 0.35} ${h * 0.18} Z`} fill={shade(feathers, -0.12)} />
-        <Path d={`M${w * 0.16} ${h * 0.2} Q ${w * 0.08} ${h * 0.22} ${w * 0.1} ${h * 0.34} Q ${w * 0.13} ${h * 0.29} ${w * 0.17} ${h * 0.3} Z`} fill={beak} />
-        <Path d={`M${w * 0.2} ${h * 0.22} q 2.5 2 5 0`} stroke="#2a2018" strokeWidth={1.2} fill="none" />
-        <Path d={`M${w * 0.19} ${h * 0.19} l 6 -1`} stroke={shade(feathers, -0.3)} strokeWidth={1} />
-      </>
-    ),
-  };
-}
-
-function unicornArt(w: number, h: number, id: (n: string) => string): { still: ReactNode; body: ReactNode; defs: ReactNode } {
-  const coat = '#f8f5f2';
-  const shadeCoat = '#e2dce6';
-  const mane = ['#f4a6c8', '#c7a6f0', '#9ccaf2', '#a8e6cf'];
-  const hoof = '#d9b65a';
-  const bcy = h * 0.7;
+  // spines along its neck and back, following the line of its top
+  const ridge: [number, number][] = [[34, 44], [44, 26], [70, 18], [100, 22]];
+  const ridge2: [number, number][] = [[100, 22], [122, 26], [136, 40], [138, 54]];
+  const spikes = [...[0.15, 0.32, 0.5, 0.68, 0.86].map((t) => bez(ridge, t)), ...[0.2, 0.45, 0.7].map((t) => bez(ridge2, t))]
+    .map(([x, y], i) => `M${x - 3.6} ${y + 2.4} L${x + 1} ${y - (i < 5 ? 7 : 6)} L${x + 4} ${y + 2.6} Z`)
+    .join(' ');
+  const scales = url(id('scales'));
   return {
     defs: (
-      <LinearGradient id={id('horn')} x1="0" y1="0" x2="1" y2="1">
-        <Stop offset="0" stopColor="#fff2b8" />
-        <Stop offset="1" stopColor="#d1a23e" />
-      </LinearGradient>
-    ),
-    still: (
       <>
-        <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 4} ry={4} fill="#000" opacity={0.3} />
-        {mane.map((c, i) => (
-          <Path key={c} d={`M${w * 0.9} ${bcy - 6 + i * 2} Q ${w + 4} ${h - 6} ${w * (0.82 - i * 0.03)} ${h - 3}`} stroke={c} strokeWidth={3.4} fill="none" strokeLinecap="round" />
-        ))}
+        {bodyGrad(id('scales'), d.scales, 0.18, -0.22, [20, 78])}
+        {bodyGrad(id('wing'), d.wing, 0.12, -0.18, [16, 50])}
+        <ClipPath id={id('body')}><Path d={DRAGON_BODY} /></ClipPath>
       </>
     ),
+    still: shadow(76, 76, 72, 3.2),
     body: (
       <>
-        <Ellipse cx={w * 0.6} cy={bcy} rx={w * 0.32} ry={h * 0.26} fill={coat} />
-        <Ellipse cx={w * 0.62} cy={bcy + 8} rx={w * 0.26} ry={h * 0.14} fill={shadeCoat} opacity={0.6} />
-        {/* legs folded under, with golden hooves */}
-        {[[0.42, 0], [0.8, 1]].map(([f, back]) => (
-          <G key={f}>
-            <Path d={`M${w * f} ${h - 14} Q ${w * (f - 0.08)} ${h - 12} ${w * (f - 0.08)} ${h - 6} L${w * (f - 0.02)} ${h - 5}`} stroke={back ? shadeCoat : coat} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-            <Ellipse cx={w * (f - 0.005)} cy={h - 5} rx={3.6} ry={3} fill={hoof} />
-          </G>
-        ))}
-        {/* the neck and head held up */}
-        <Path d={`M${w * 0.44} ${bcy - 4} Q ${w * 0.3} ${h * 0.44} ${w * 0.3} ${h * 0.28} L${w * 0.44} ${h * 0.3} Q ${w * 0.46} ${h * 0.5} ${w * 0.56} ${bcy - 10} Z`} fill={coat} />
-        <Path d={`M${w * 0.36} ${h * 0.22} Q ${w * 0.22} ${h * 0.2} ${w * 0.14} ${h * 0.34} Q ${w * 0.12} ${h * 0.44} ${w * 0.2} ${h * 0.44} Q ${w * 0.32} ${h * 0.42} ${w * 0.4} ${h * 0.36} Z`} fill={coat} />
-        <Ellipse cx={w * 0.16} cy={h * 0.4} rx={w * 0.04} ry={h * 0.05} fill="#f0d8de" />
-        <Circle cx={w * 0.145} cy={h * 0.39} r={1} fill="#8a6a70" />
-        <Path d={`M${w * 0.24} ${h * 0.29} q 3 2 6 0`} stroke="#5a4a5a" strokeWidth={1.2} fill="none" />
-        <Path d={`M${w * 0.24} ${h * 0.29} l -1 2 M${w * 0.27} ${h * 0.305} l -0.4 2.2 M${w * 0.3} ${h * 0.29} l 0.6 2`} stroke="#5a4a5a" strokeWidth={0.8} />
-        <Path d={`M${w * 0.35} ${h * 0.2} L${w * 0.38} ${h * 0.08} L${w * 0.4} ${h * 0.22} Z`} fill={coat} stroke={shadeCoat} strokeWidth={0.8} />
-        {/* the spiral horn */}
-        <Path d={`M${w * 0.27} ${h * 0.2} L${w * 0.2} ${h * 0.0} L${w * 0.31} ${h * 0.18} Z`} fill={`url(#${id('horn')})`} />
-        {[0.05, 0.1, 0.15].map((f) => <Line key={f} x1={w * (0.21 + f * 0.22)} y1={h * f + 1} x2={w * (0.24 + f * 0.3)} y2={h * f - 1} stroke="#b08a2e" strokeWidth={0.8} />)}
-        {/* the mane, in pastel strands down its neck */}
-        {mane.map((c, i) => (
-          <Path key={c} d={`M${w * (0.36 + i * 0.02)} ${h * 0.16} Q ${w * (0.5 + i * 0.02)} ${h * 0.3} ${w * (0.46 + i * 0.03)} ${h * (0.5 + i * 0.04)}`} stroke={c} strokeWidth={4} fill="none" strokeLinecap="round" />
-        ))}
-      </>
-    ),
-  };
-}
-
-function kitsuneArt(w: number, h: number): { still: ReactNode; body: ReactNode } {
-  const fur = '#f6f0e6';
-  const tip = '#e8a24a';
-  const mark = '#c83a3a';
-  const base = { x: w * 0.74, y: h * 0.7 };
-  return {
-    still: (
-      <>
-        <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 4} ry={3.6} fill="#000" opacity={0.3} />
-        {/* nine tails fanned out behind */}
-        {Array.from({ length: 9 }, (_, i) => {
-          const a = -150 + i * 15;
-          const r = (a * Math.PI) / 180;
-          const len = h * 0.62;
-          const x = base.x + Math.cos(r) * len * 0.55;
-          const y = base.y + Math.sin(r) * len * 0.55;
-          const tx = base.x + Math.cos(r) * len * 0.92;
-          const ty = base.y + Math.sin(r) * len * 0.92;
-          return (
-            <G key={i}>
-              <Ellipse cx={x} cy={y} rx={len * 0.5} ry={h * 0.085} fill={fur} stroke="#e0d6c6" strokeWidth={0.6} transform={`rotate(${a} ${x} ${y})`} />
-              <Ellipse cx={tx} cy={ty} rx={len * 0.13} ry={h * 0.07} fill={tip} transform={`rotate(${a} ${tx} ${ty})`} />
-            </G>
-          );
+        <Path d={spikes} fill={d.horn} />
+        <Path d={DRAGON_BODY} fill={scales} />
+        <G clipPath={url(id('body'))}>
+          {[[60, 34], [72, 30], [84, 34], [96, 30], [66, 44], [80, 46], [92, 42]].map(([x, y]) => (
+            <Path key={`${x}${y}`} d={`M${x - 4} ${y} q4 4 8 0`} stroke={shade(d.scales, -0.3)} strokeWidth={0.8} fill="none" />
+          ))}
+        </G>
+        {/* the hind leg, folded, with its clawed foot */}
+        <Path d="M104 74 C96 62 100 44 116 42 C130 41 138 54 134 66 C133 71 129 74 124 74 Z" fill={scales} />
+        <Path d="M104 73 C97 62 101 44 116 42 C129 41 137 52 134 64" stroke={shade(d.scales, -0.35)} strokeWidth={0.9} fill="none" opacity={0.6} />
+        <Path d="M102 75.6 C95 75.6 88 75 86 73.2 C85 71.6 87 70 90 70.2 L104 71 Z" fill={shade(d.scales, -0.08)} />
+        <Path d="M86.4 74.8 l-2.4 0.4 l2 -2 M88.4 75.4 l-2.2 1 l1.6 -2.2" stroke={d.horn} strokeWidth={0.9} fill="none" />
+        {/* the folded wing: arm and long finger-bones lying back along its side, membrane between */}
+        <Path d="M60 36 L80 18 L122 28 L126 42 Q117 41 113 47 Q105 45 99 49 Q90 46 84 50 Q72 44 60 36 Z" fill={url(id('wing'))} />
+        <Path d="M60 36 L80 18 L122 28 M80 18 L126 42 M80 18 L113 47 M80 18 L99 49 M80 18 L84 50" stroke={shade(d.wing, -0.35)} strokeWidth={1.3} fill="none" strokeLinejoin="round" />
+        <Path d="M80 18 l-1.6 -4.4 l3.6 3.4 Z" fill={d.horn} />
+        {/* the tail, round the back and along the floor in front, to a spade */}
+        <Path d="M134 58 C146 66 142 77 124 77 L48 77 C44 77 44 73.6 48 73.6 L120 73.4 C131 73 135 66 131.6 61 Z" fill={scales} />
+        <Path d="M48.6 75.4 L41 71.4 L33 75.4 L41 77.8 Z" fill={shade(d.scales, -0.15)} />
+        {/* neck down to its head, chin on its front feet */}
+        <Path d="M58 30 C45 30 34 38 30 50 L27 64 L48 66 L58 46 Z" fill={scales} />
+        <Path d="M30 62 C33 50 41 40 54 34" stroke={d.belly} strokeWidth={6} fill="none" strokeLinecap="round" opacity={0.9} />
+        {[0.2, 0.4, 0.6, 0.8].map((t) => {
+          const [x, y] = bez([[30, 62], [33, 50], [41, 40], [54, 34]], t);
+          return <Path key={t} d={`M${x - 3} ${y - 1.4} l5 2.8`} stroke={shade(d.belly, -0.25)} strokeWidth={0.6} />;
         })}
-      </>
-    ),
-    body: (
-      <>
-        <Ellipse cx={w * 0.56} cy={h * 0.74} rx={w * 0.28} ry={h * 0.22} fill={fur} />
-        <Ellipse cx={w * 0.3} cy={h - 5} rx={w * 0.12} ry={3.6} fill={fur} stroke="#e0d6c6" strokeWidth={0.6} />
-        <Path d={`M${w * 0.16} ${h * 0.56} L${w * 0.18} ${h * 0.3} L${w * 0.25} ${h * 0.5} Z M${w * 0.27} ${h * 0.5} L${w * 0.33} ${h * 0.3} L${w * 0.36} ${h * 0.56} Z`} fill={fur} />
-        <Path d={`M${w * 0.18} ${h * 0.31} L${w * 0.2} ${h * 0.4} M${w * 0.33} ${h * 0.31} L${w * 0.33} ${h * 0.4}`} stroke={mark} strokeWidth={2} strokeLinecap="round" />
-        <Ellipse cx={w * 0.27} cy={h * 0.66} rx={w * 0.12} ry={h * 0.17} fill={fur} />
-        <Path d={`M${w * 0.18} ${h * 0.62} Q ${w * 0.06} ${h * 0.72} ${w * 0.06} ${h * 0.78} Q ${w * 0.14} ${h * 0.8} ${w * 0.22} ${h * 0.76} Z`} fill={fur} />
-        <Circle cx={w * 0.065} cy={h * 0.77} r={1.6} fill="#2a1a1a" />
-        <Path d={`M${w * 0.18} ${h * 0.62} q 3 2 6 0`} stroke={mark} strokeWidth={1.4} fill="none" />
-        <Path d={`M${w * 0.27} ${h * 0.53} l 0 4`} stroke={mark} strokeWidth={1.6} strokeLinecap="round" />
+        <Path d="M50 59 L22 65 C16 66 15 73.2 21 74.2 L54 74.4 Z" fill={shade(d.scales, -0.14)} />
+        <Path d="M56 62 L30 68 C24 69 23.6 76 29.4 76.6 L58 76.6 Z" fill={scales} />
+        <Path d="M22 75.6 l-3 0.4 l2.4 -2.4 M25 76.4 l-2.6 0.8 l2 -2.4" stroke={d.horn} strokeWidth={0.9} fill="none" />
+        <Path d="M42 50 C38 44 29 41.6 20 43.6 C12 45.4 6 50 4 55.6 C2.6 59.6 4 63.6 9 64.6 L30 66 C38 66 43 61 42 55 Z" fill={scales} />
+        <Path d="M6 60.6 C14 61.8 24 62 34 61" stroke={shade(d.scales, -0.4)} strokeWidth={0.9} fill="none" />
+        <Path d="M9 63.6 l1.4 -2.4 l1.2 2.6 M14 64.2 l1.2 -2.6 l1.2 2.6" fill="#f6f0e0" />
+        <Ellipse cx={8.6} cy={54.4} rx={1.4} ry={0.9} fill="#1a1010" />
+        <Path d="M21 49.6 C24 47.6 29 47.4 33 49" stroke={shade(d.scales, -0.35)} strokeWidth={1.4} fill="none" strokeLinecap="round" />
+        <Path d="M23.6 51 q3 2 6 0" stroke="#1a1010" strokeWidth={1} fill="none" strokeLinecap="round" />
+        {/* horns, sweeping back from the crown */}
+        <Path d="M36.4 48 C39 41 44 35.6 51 33 C46.4 37.6 43 42.6 41.4 49.4 Z" fill={shade(d.horn, -0.16)} />
+        <Path d="M31 46.6 C33 39.6 37.6 33.6 44.6 30.4 C40.6 35.4 37.6 40.6 36.4 47.6 Z" fill={d.horn} />
+        <Path d="M33.4 42.4 l2 0.8 M36 37.6 l1.8 1 M39.4 34 l1.6 1.2" stroke={shade(d.horn, -0.3)} strokeWidth={0.6} />
       </>
     ),
   };
 }
 
-function phoenixArt(w: number, h: number, id: (n: string) => string): { still: ReactNode; body: ReactNode; defs: ReactNode; flames: [number, number, number][] } {
-  const barY = h * 0.5;
-  const cx = w * 0.46;
-  const tail = (dx: number, len: number, c: string) => (
-    <Path key={`${dx}${c}`} d={`M${cx + 4} ${barY - 6} Q ${cx + dx} ${barY + len * 0.5} ${cx + dx * 1.4} ${barY + len} Q ${cx + dx * 0.6} ${barY + len * 0.5} ${cx} ${barY - 4} Z`} fill={c} />
-  );
+/** A griffin lying like a sphinx: lion behind, eagle in front, head held up (140 × 92). */
+function griffinArt(id: Id): Art {
+  const lion = '#c89a5a';
+  const white = '#f3eee4';
+  const wing = '#7a5232';
+  const gold = '#e8b23a';
+  return {
+    defs: (
+      <>
+        {bodyGrad(id('lion'), lion, 0.16, -0.2, [36, 92])}
+        {bodyGrad(id('white'), white, 0.05, -0.14, [7, 92])}
+        {bodyGrad(id('wing'), wing, 0.15, -0.2, [28, 64])}
+      </>
+    ),
+    still: shadow(72, 89.6, 66, 3.2),
+    body: (
+      <>
+        <Path d="M128 72 C140 80 138 90 124 90.4 L106 90.4" stroke={lion} strokeWidth={3} fill="none" strokeLinecap="round" />
+        <Path d="M108 90.4 C104 92 98 91.6 97 89.4 C99 87.6 104 87.4 108 88.6 Z" fill={shade(lion, -0.4)} />
+        <Path d="M44 60 C48 44 64 36 86 36 C110 36 128 46 132 64 C134 80 126 88 114 88 L56 88 C46 88 41 76 44 60 Z" fill={url(id('lion'))} />
+        <Path d="M98 88 C90 76 94 58 110 56 C124 55 132 68 128 80 C127 85 123 88 118 88 Z" fill={url(id('lion'))} />
+        <Path d="M98 87 C91 76 95 58 110 56 C123 55 131 66 128 78" stroke={shade(lion, -0.3)} strokeWidth={0.9} fill="none" opacity={0.6} />
+        <Path d="M96 89.6 C88 89.6 82 89 80 87 C79 85.4 81 84 84 84.2 L98 85 Z" fill={shade(lion, 0.06)} />
+        {/* folded wing, rows of feathers along its back */}
+        <Path d="M52 46 C64 30 86 26 112 34 C122 37 128 44 126 52 C116 55 104 58 92 62 C78 66 62 62 52 46 Z" fill={url(id('wing'))} />
+        <Path d="M62 44 C76 36 96 34 116 40 M70 52 C84 44 102 42 122 47" stroke={shade(wing, 0.28)} strokeWidth={0.9} fill="none" />
+        {[[96, 60], [104, 58], [112, 56], [120, 53], [88, 62]].map(([x, y]) => (
+          <Path key={x} d={`M${x - 6} ${y - 8} q2 6 6 8`} stroke={shade(wing, -0.35)} strokeWidth={0.8} fill="none" />
+        ))}
+        {/* eagle's feathered chest, forelegs and talons */}
+        <Path d="M30 34 C40 30 52 36 56 48 C60 62 58 78 52 88 L30 88 C26 76 26 52 30 34 Z" fill={url(id('white'))} />
+        {[[36, 50], [44, 56], [36, 64], [46, 70], [38, 78]].map(([x, y]) => <Path key={`${x}${y}`} d={`M${x - 4} ${y} q4 3 8 0`} stroke="#d8d0c2" strokeWidth={0.7} fill="none" />)}
+        <Path d="M42 77 C36 79 30 81 26 83.6 L28 88.4 L44 88 Z" fill={url(id('white'))} />
+        <Path d="M42 77 C36 79 30 81 26 83.6 L28 88.4 L44 88 Z" fill="#000" opacity={0.1} />
+        <Path d="M27 83.4 C23 84 18.4 85.6 16.6 87.6 C16 88.8 17.4 89.4 19.4 89 L29 88.4 Z" fill={shade(gold, -0.14)} />
+        <Path d="M50 80 C44 82 38 84.4 34 86.6 L35 91 L52 90.6 Z" fill={url(id('white'))} />
+        <Path d="M35 86.4 C30.6 87 25.6 88.4 23.6 90.2 C23 91.4 24.4 92 26.4 91.6 L36 91 Z" fill={gold} />
+        <Path d="M27 89 l1 2.4 M30 88.4 l0.8 2.6 M33 88 l0.6 2.8" stroke={shade(gold, -0.3)} strokeWidth={0.5} />
+        <Path d="M24 90.4 l-3 1.4 M25.4 91.4 l-2.4 1.6 M17 88 l-3 1.2 M18.4 88.8 l-2.6 1.4" stroke="#2a2018" strokeWidth={1.1} strokeLinecap="round" />
+        {/* neck up to its head, eyes closed, ear tufts at the back */}
+        <Path d="M30 52 C27 42 29 30 35 22 L52 25 C47 34 47 44 54 54 Z" fill={url(id('white'))} />
+        <Path d="M46 11 L56 2.4 L54 14 Z" fill={shade(white, -0.14)} />
+        <Path d="M49 15 L60 8 L56 19 Z" fill={shade(white, -0.22)} />
+        <Path d="M28 20 C28 12 34 7 42 7 C50 7 55 13 54 21 C53 28 47 32 40 32 C33 32 28 27 28 20 Z" fill={url(id('white'))} />
+        <Path d="M30.6 14.6 C24 13.6 18 17 17 23 C16.6 27 18 30 20 31 C20 27 22 25 25 24.2 C28 24 31 25 33 26 Z" fill={gold} />
+        <Path d="M17 23 C16.6 27 18 30 20 31 C19.6 28.4 19.6 26.6 20.6 25.4 Z" fill="#3a2a10" />
+        <Path d="M30 15 C31.4 18 31.6 22 30.6 25" stroke={shade(gold, -0.3)} strokeWidth={0.7} fill="none" />
+        <Path d="M35 14.4 C38 12.6 42 12.6 45 14" stroke="#b8ac98" strokeWidth={1.2} fill="none" strokeLinecap="round" />
+        <Path d="M36 16.6 q3 2 6 0" stroke="#2a2018" strokeWidth={1} fill="none" strokeLinecap="round" />
+      </>
+    ),
+  };
+}
+
+/** A unicorn lying with its legs folded, head up (140 × 100). */
+function unicornArt(id: Id): Art {
+  const coat = '#f8f5f2';
+  const mane = ['#f4a6c8', '#c7a6f0', '#9ccaf2', '#a8e6cf'];
+  const hoof = '#d9b65a';
+  return {
+    defs: (
+      <>
+        {bodyGrad(id('coat'), coat, 0.02, -0.12, [10, 98])}
+        <LinearGradient id={id('horn')} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#fff2b8" />
+          <Stop offset="1" stopColor="#d1a23e" />
+        </LinearGradient>
+      </>
+    ),
+    still: shadow(74, 97.6, 66, 3.2),
+    body: (
+      <>
+        {/* the tail flows back from its rump and along the floor */}
+        {mane.map((c, i) => (
+          <Path key={c} d={`M126 ${70 + i * 2} C${140 - i} ${80 + i} ${138 - i * 2} 97 ${118 - i * 3} 97.6`} stroke={c} strokeWidth={3.4} fill="none" strokeLinecap="round" />
+        ))}
+        <Path d="M40 70 C44 54 60 48 84 48 C108 48 126 56 130 72 C132 88 124 96 112 96 L54 96 C44 96 38 84 40 70 Z" fill={url(id('coat'))} />
+        <Path d="M96 96 C88 84 92 66 108 64 C122 63 130 76 126 88 C125 93 121 96 116 96 Z" fill={url(id('coat'))} />
+        <Path d="M96 95 C89 84 93 66 108 64 C121 63 129 74 126 86" stroke="#d8d0dc" strokeWidth={0.9} fill="none" />
+        <Path d="M94 97.6 C86 97.6 78 97 74 95.6 C72 94 74 92.6 78 92.8 L94 93.6 Z" fill={shade(coat, -0.06)} />
+        <Ellipse cx={74} cy={95.2} rx={3.4} ry={2.6} fill={hoof} />
+        {/* front legs folded under its chest */}
+        <Path d="M58 84 C50 84 43 86 41 90 L47 92.4 L60 90 Z" fill={shade(coat, -0.1)} />
+        <Ellipse cx={42} cy={91} rx={3.2} ry={2.4} fill={shade(hoof, -0.1)} />
+        <Path d="M54 85 C45 87.6 37 90 35 94 C34 97 37 98.6 41 98 L58 97 Z" fill={url(id('coat'))} />
+        <Ellipse cx={36.4} cy={96.4} rx={3.6} ry={2.6} fill={hoof} />
+        {/* neck and head */}
+        <Path d="M68 54 C57 50 47 39 45 24 L60 17 C62 31 70 43 82 49 Z" fill={url(id('coat'))} />
+        <Path d="M54 14 L58.4 3.4 L61.4 15.4 Z" fill={coat} stroke="#e2dae4" strokeWidth={0.6} />
+        <Path d="M56 12.6 L58.2 6.6 L59.6 13.4 Z" fill="#f0c8d6" />
+        <Path d="M60 16 C53 9.6 43 9.6 36 14 C28 19 20 26 16 32 C14 36 16 40.4 20.4 40.4 C26 40.4 32 36.6 38 34.4 C46 32 54 30 60.6 26 Z" fill={url(id('coat'))} />
+        <Ellipse cx={19.6} cy={36} rx={4.6} ry={3.8} fill="#efdfe6" />
+        <Ellipse cx={18.4} cy={35} rx={1} ry={0.7} fill="#8a6a70" />
+        <Path d="M17.6 38.6 q2.4 0.8 4.6 0" stroke="#b8a0aa" strokeWidth={0.6} fill="none" />
+        <Path d="M35 22.6 q3 2 6 0" stroke="#5a4a5a" strokeWidth={1} fill="none" strokeLinecap="round" />
+        <Path d="M35.6 23.6 l-1.2 1.6 M38 24.4 l-0.4 1.8 M40.4 23.8 l0.6 1.6" stroke="#5a4a5a" strokeWidth={0.6} />
+        {/* the spiral horn, rising from its forehead */}
+        <Path d="M42.6 14.6 L35 0.8 L49 11.8 Z" fill={url(id('horn'))} />
+        {[0.25, 0.45, 0.65].map((t) => (
+          <Line key={t} x1={42.6 + (35 - 42.6) * t} y1={14.6 + (0.8 - 14.6) * t} x2={49 + (35 - 49) * t} y2={11.8 + (0.8 - 11.8) * t} stroke="#b08a2e" strokeWidth={0.8} />
+        ))}
+        {/* the mane, from its crown down its neck, and a forelock */}
+        {mane.map((c, i) => (
+          <Path key={c} d={`M${52 + i * 2} ${12 + i} C${60 + i * 2} ${22 + i * 2} ${66 + i * 2} ${34 + i * 2} ${76 + i} ${50 + i}`} stroke={c} strokeWidth={4} fill="none" strokeLinecap="round" />
+        ))}
+        <Path d="M50 12.6 C46 15 44 18.6 45 22.6" stroke={mane[0]} strokeWidth={3} fill="none" strokeLinecap="round" />
+      </>
+    ),
+  };
+}
+
+/** A kitsune: a white fox curled asleep, nine tails fanned behind it (120 × 70). */
+function kitsuneArt(id: Id): Art {
+  const fur = '#f6f0e6';
+  const mark = '#c83a3a';
+  const base = { x: 84, y: 52 };
+  const tails = Array.from({ length: 9 }, (_, i) => ({ a: -158 + i * 14.5, len: 40 + (i % 2 ? 3 : 0) }));
+  return {
+    defs: (
+      <>
+        {bodyGrad(id('fur'), fur, 0.02, -0.1, [28, 69])}
+        <LinearGradient id={id('tail')} x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={fur} />
+          <Stop offset="0.65" stopColor={fur} />
+          <Stop offset="0.82" stopColor="#f0c070" />
+          <Stop offset="1" stopColor="#e8963a" />
+        </LinearGradient>
+      </>
+    ),
+    still: shadow(56, 67.6, 50, 3),
+    body: (
+      <>
+        {/* nine bushy tails, all from the one rump */}
+        {tails.map(({ a, len }, i) => (
+          <Path
+            key={i}
+            d={`M0 0 C${len * 0.25} -9 ${len * 0.6} -11 ${len * 0.94} -4 C${len * 1.02} -1.6 ${len * 1.02} 1.6 ${len * 0.94} 3.6 C${len * 0.6} 9 ${len * 0.25} 7 0 0 Z`}
+            fill={url(id('tail'))}
+            stroke="#e0d4c2"
+            strokeWidth={0.5}
+            transform={`translate(${base.x} ${base.y}) rotate(${a})`}
+          />
+        ))}
+        <Path d="M30 66 C28 54 38 44 56 42 C74 40 92 46 96 58 C98 64 94 68 86 68 L36 68 C32 68 30 67.6 30 66 Z" fill={url(id('fur'))} />
+        <Path d="M74 68 C68 62 70 50 82 49 C92 48.6 97 56 95 64" stroke="#d8ccba" strokeWidth={0.9} fill="none" />
+        <Path d="M76 69 C70 69 64 68.4 62 67 C61 65.6 63 64.6 66 64.8 L78 65.4 Z" fill={shade(fur, -0.04)} />
+        {/* front paws, under its chin */}
+        <Path d="M42 61 L16 63.4 C12 63.8 12 67.8 16 68.2 L44 68.2 Z" fill={url(id('fur'))} />
+        <Path d="M42 62.6 L18 65.4 C15 65.8 15 68.4 18 68.6 L44 68.6 Z" fill="#000" opacity={0.06} />
+        <Path d="M14 66.4 l0 1.4 M16.2 66.8 l0 1.4" stroke="#c8bca8" strokeWidth={0.5} />
+        {/* ears, with red tips */}
+        <Path d="M23.4 45 L21 28 L32 40.6 Z" fill={fur} />
+        <Path d="M30.4 41.6 L36 27.4 L40.4 44.6 Z" fill={shade(fur, -0.06)} />
+        <Path d="M21 28 L22.2 34 L25.6 32.6 Z M36 27.4 L35.4 33.6 L38.4 34 Z" fill={mark} />
+        <Path d="M24.4 41 L22.8 32.4 L29 39.6 Z" fill="#efc0c0" opacity={0.7} />
+        {/* head: skull and long pointed snout */}
+        <Path d="M20 47 C22 40.6 30 38 36.6 40 C43 42 45 50 42 56 C39 61 33 63 26.6 62 C20 61 18 53 20 47 Z" fill={url(id('fur'))} />
+        <Path d="M24 50 C18 50 10 52.4 5 56 C3.4 57.4 4.4 59.2 6.6 59.2 C12 59.6 20 60 27 61 Z" fill={url(id('fur'))} />
+        <Ellipse cx={5.2} cy={57.4} rx={1.8} ry={1.4} fill="#2a1a1a" />
+        <Path d="M6.4 59.2 Q14 60.6 22 60" stroke="#c8bca8" strokeWidth={0.6} fill="none" />
+        <Path d="M22.6 48.6 q3 1.8 6 0" stroke="#3a2a2a" strokeWidth={1} fill="none" strokeLinecap="round" />
+        <Path d="M29.6 47.6 C31.4 46.8 32.8 45.8 33.6 44.4" stroke={mark} strokeWidth={0.9} fill="none" strokeLinecap="round" opacity={0.8} />
+        <Path d="M27.4 41 C26.8 42.4 27 43.6 28 44.6 C29 43.6 29.2 42.4 28.6 41 Z" fill={mark} opacity={0.85} />
+      </>
+    ),
+  };
+}
+
+/** A phoenix on a golden perch, its tail-streamers hanging in flames (76 × 160). */
+function phoenixArt(id: Id): Art & { flames: [number, number, number][] } {
+  const barY = 80, cx = 35;
+  const streamer = (dx: number, len: number, wid: number) =>
+    `M${cx - 2} ${barY - 10} C${cx + dx * 0.4} ${barY + len * 0.4} ${cx + dx * 0.9} ${barY + len * 0.7} ${cx + dx} ${barY + len} C${cx + dx * 0.9 - wid} ${barY + len * 0.7} ${cx + dx * 0.3 - wid} ${barY + len * 0.4} ${cx - 6} ${barY - 8} Z`;
   return {
     defs: (
       <>
@@ -624,6 +742,7 @@ function phoenixArt(w: number, h: number, id: (n: string) => string): { still: R
           <Stop offset="0.6" stopColor="#ffb02a" />
           <Stop offset="1" stopColor="#ffe68a" />
         </LinearGradient>
+        {bodyGrad(id('body'), '#e8481c', 0.2, -0.15)}
         <RadialGradient id={id('glow')} cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor="#ffb040" stopOpacity={0.45} />
           <Stop offset="1" stopColor="#ffb040" stopOpacity={0} />
@@ -632,48 +751,45 @@ function phoenixArt(w: number, h: number, id: (n: string) => string): { still: R
     ),
     still: (
       <>
-        <Circle cx={cx} cy={barY - 26} r={w * 0.62} fill={`url(#${id('glow')})`} />
-        {perch(w, h, barY, '#d1a23e')}
-        {tail(-10, 62, `url(#${id('plume')})`)}
-        {tail(14, 68, `url(#${id('plume')})`)}
-        {tail(2, 74, `url(#${id('plume')})`)}
+        <Circle cx={cx} cy={barY - 26} r={46} fill={url(id('glow'))} />
+        {perch(76, 160, barY, '#d1a23e')}
       </>
     ),
     body: (
       <>
-        <Ellipse cx={cx} cy={barY - 16} rx={w * 0.17} ry={18} fill="#e8401c" />
-        <Path d={`M${cx - 2} ${barY - 30} Q ${cx + 22} ${barY - 26} ${cx + 16} ${barY + 2} Q ${cx + 4} ${barY - 8} ${cx - 2} ${barY - 30} Z`} fill="#ff8a1f" />
-        <Path d={`M${cx + 4} ${barY - 20} Q ${cx + 16} ${barY - 14} ${cx + 14} ${barY - 2}`} stroke="#ffd24a" strokeWidth={1.4} fill="none" />
-        <Circle cx={cx - 3} cy={barY - 38} r={9} fill="#ff6a1f" />
-        <Path d={`M${cx - 11} ${barY - 40} L${cx - 19} ${barY - 36} L${cx - 11} ${barY - 34} Z`} fill="#e8b23a" />
-        <Path d={`M${cx - 8} ${barY - 39} q 2 1.4 4 0`} stroke="#5a1a0a" strokeWidth={1} fill="none" />
-        {/* a crest of flame-feathers */}
-        {[[-4, -56], [1, -58], [6, -54]].map(([dx, dy]) => (
-          <Path key={dx} d={`M${cx - 3} ${barY - 44} Q ${cx + dx - 3} ${barY + dy + 6} ${cx + dx} ${barY + dy} Q ${cx + dx + 2} ${barY + dy + 8} ${cx + 1} ${barY - 44} Z`} fill="#ffb02a" />
+        {/* streamers growing from under its tail and hanging down past the bar */}
+        <Path d={streamer(-14, 64, 6)} fill={url(id('plume'))} />
+        <Path d={streamer(16, 70, 6)} fill={url(id('plume'))} />
+        <Path d={streamer(2, 76, 8)} fill={url(id('plume'))} />
+        {/* body, head and neck as one */}
+        <Path d="M28 50 C26 42 30 36 37 36 C44 36 47 42 45 49 C50 56 50 68 46 76 C43 81 38 83 33 82 C27 80 25 72 26 64 C27 58 29 55 28 50 Z" fill={url(id('body'))} />
+        <Path d="M36 52 C46 52 52 62 49 74 C48 79 45 82 41 84 C38 76 36 64 36 52 Z" fill="#ff8a1f" />
+        <Path d="M40 58 C46 60 48 66 47 74 M38.6 64 C43 66 45 70 44 78" stroke="#ffd24a" strokeWidth={1} fill="none" />
+        <Path d="M29.4 44 L20 47 L29.6 49.6 Z" fill="#e8b23a" />
+        <Path d="M32 44.6 q2 1.4 4 0" stroke="#5a1a0a" strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        {/* a crest of flame-feathers from its crown */}
+        {[[-5, -16], [0, -19], [5, -15]].map(([dx, dy]) => (
+          <Path key={dx} d={`M${cx - 2} 39 Q${cx + dx - 4} ${36 + dy + 6} ${cx + dx} ${36 + dy} Q${cx + dx + 3} ${36 + dy + 8} ${cx + 3} 39 Z`} fill="#ffb02a" />
         ))}
-        {[-4, 4].map((dx) => <Path key={dx} d={`M${cx + dx - 3} ${barY - 1} q 3 5 6 0`} stroke="#8a5a2a" strokeWidth={2} fill="none" />)}
+        {[-4, 3].map((dx) => <Path key={dx} d={`M${cx + dx} ${barY - 3} q1.6 5 4 0.4`} stroke="#8a5a2a" strokeWidth={2} fill="none" strokeLinecap="round" />)}
       </>
     ),
-    // flames flickering at the tips of its tail and crest: [x, y, size]
+    // flames flickering at the tips of its streamers and crest: [x, y, size]
     flames: [
-      [cx + 2 * 1.4, barY + 74, 9],
-      [cx - 10 * 1.4, barY + 62, 8],
-      [cx + 14 * 1.4, barY + 68, 8],
-      [cx + 1, barY - 60, 7],
+      [cx + 2, barY + 76, 9],
+      [cx - 14, barY + 64, 8],
+      [cx + 16, barY + 70, 8],
+      [cx, 36 - 21, 7],
     ],
   };
 }
 
 // ---- sizes and drawing ---------------------------------------------------------------------------
 
+const CAT_BOX = { w: 74, h: 40 };
+
 export const PET_SIZE: Record<PetKind, { w: number; h: number }> = {
-  cat_ginger: CAT_BOX,
-  cat_white: CAT_BOX,
-  cat_grey: CAT_BOX,
-  cat_tabby: CAT_BOX,
-  cat_calico: CAT_BOX,
-  cat_siamese: CAT_BOX,
-  cat_tuxedo: CAT_BOX,
+  ...(Object.fromEntries(Object.keys(CATS).map((k) => [k, CAT_BOX])) as Record<CatKind, { w: number; h: number }>),
   ...(Object.fromEntries(Object.entries(DOGS).map(([k, b]) => [k, { w: b.w, h: b.h }])) as Record<DogKind, { w: number; h: number }>),
   bunny: { w: 58, h: 44 },
   parrot: { w: 62, h: 150 },
@@ -691,20 +807,20 @@ export const PET_SIZE: Record<PetKind, { w: number; h: number }> = {
 
 export const isPetKind = (k: RoomItemKind): k is PetKind => k in PET_SIZE;
 
-/** Something that breathes: a still part (shadow, tail on the floor), a body that rises and falls, and anything moving over it. */
-function Breathing({ w, h, scale, ms = 3800, amount = 0.045, still, body, defs, over }: { w: number; h: number; scale: number; ms?: number; amount?: number; still: ReactNode; body: ReactNode; defs?: ReactNode; over?: ReactNode }) {
+/** Something that breathes: a still part (its shadow, a perch), a body that rises and falls, and anything moving over it. */
+function Breathing({ w, h, scale, ms = 3800, amount = 0.045, art, over }: { w: number; h: number; scale: number; ms?: number; amount?: number; art: Art; over?: ReactNode }) {
   const t = useLoop(ms);
   const box = { position: 'absolute' as const, left: 0, top: 0, width: w * scale, height: h * scale };
   return (
     <>
       <Svg width={w * scale} height={h * scale} viewBox={`0 0 ${w} ${h}`} style={[box, { overflow: 'visible' }]}>
-        {defs && <Defs>{defs}</Defs>}
-        {still}
+        {art.defs && <Defs>{art.defs}</Defs>}
+        {art.still}
       </Svg>
       <Animated.View style={[box, { transformOrigin: '50% 100%', transform: [{ scaleY: t.interpolate({ inputRange: [0, 0.45, 1], outputRange: [1, 1 + amount, 1] }) }] }]}>
         <Svg width={w * scale} height={h * scale} viewBox={`0 0 ${w} ${h}`} style={{ overflow: 'visible' }}>
-          {defs && <Defs>{defs}</Defs>}
-          {body}
+          {art.defs && <Defs>{art.defs}</Defs>}
+          {art.body}
         </Svg>
       </Animated.View>
       {over}
@@ -731,11 +847,11 @@ function Smoke({ x, y, scale }: { x: number; y: number; scale: number }) {
               height: 10 * scale,
               borderRadius: 5 * scale,
               backgroundColor: '#d8d4cc',
-              opacity: p.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.5, 0] }),
+              opacity: p.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.3, 0] }),
               transform: [
                 { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -24 * scale] }) },
                 { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, -6 * scale] }) },
-                { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.8] }) },
+                { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1.3] }) },
               ],
             }}
           />
@@ -823,10 +939,10 @@ function Goldfish({ w, h, scale }: { w: number; h: number; scale: number }) {
             <Stop offset="1" stopColor="#5aa8d8" stopOpacity={0.55} />
           </RadialGradient>
         </Defs>
-        <Ellipse cx={w / 2} cy={h - 2} rx={w * 0.36} ry={3.2} fill="#000" opacity={0.3} />
+        {shadow(w / 2, h - 2, w * 0.36, 3.2)}
         <Circle cx={w / 2} cy={h * 0.54} r={w * 0.44} fill={`url(#water${uid})`} />
         <Path d={`M${w * 0.18} ${h * 0.86} Q ${w / 2} ${h * 0.96} ${w * 0.82} ${h * 0.86} L${w * 0.78} ${h * 0.92} Q ${w / 2} ${h} ${w * 0.22} ${h * 0.92} Z`} fill="#c8a878" />
-        {[0.3, 0.42, 0.6, 0.7].map((f) => <Circle key={f} cx={w * f} cy={h * 0.9} r={1.8} fill={['#e0c8a0', '#a08060', '#f0e0c0', '#8a7058'][Math.round(f * 10) % 4]} />)}
+        {[0.3, 0.42, 0.6, 0.7].map((f, i) => <Circle key={f} cx={w * f} cy={h * 0.9} r={1.8} fill={['#e0c8a0', '#a08060', '#f0e0c0', '#8a7058'][i]} />)}
         <Path d={`M${w * 0.66} ${h * 0.9} Q ${w * 0.6} ${h * 0.7} ${w * 0.68} ${h * 0.56} M${w * 0.68} ${h * 0.9} Q ${w * 0.74} ${h * 0.72} ${w * 0.7} ${h * 0.62}`} stroke="#4a9a4a" strokeWidth={2.4} fill="none" strokeLinecap="round" />
       </Svg>
       <Animated.View
@@ -844,9 +960,9 @@ function Goldfish({ w, h, scale }: { w: number; h: number; scale: number }) {
           ],
         }}>
         <Svg width={fw * scale} height={10 * scale} viewBox={`0 0 ${fw} 10`}>
-          <Path d="M11 5 L16 1.5 L15 5 L16 8.5 Z" fill="#ff8a2a" />
-          <Ellipse cx={7} cy={5} rx={6} ry={3.6} fill="#ff7a1a" />
-          <Path d="M6 1.8 Q 8 0 9 2" fill="#ff9a3a" />
+          <Path d="M10 5 C11.6 3 14 1.2 16 1.4 C15 3.4 15 6.6 16 8.6 C14 8.8 11.6 7 10 5 Z" fill="#ff8a2a" />
+          <Path d="M1 5 C1 2.6 4 1.4 7 1.4 C9.6 1.4 11.6 3.2 11.6 5 C11.6 6.8 9.6 8.6 7 8.6 C4 8.6 1 7.4 1 5 Z" fill="#ff7a1a" />
+          <Path d="M5 1.8 C6.4 0 8.6 0 9.6 1.8 Z M6 8.2 C7 9.8 8.6 9.8 9.4 8.2 Z" fill="#ff9a3a" />
           <Circle cx={3.4} cy={4.4} r={0.9} fill="#1a1010" />
         </Svg>
       </Animated.View>
@@ -861,52 +977,6 @@ function Goldfish({ w, h, scale }: { w: number; h: number; scale: number }) {
   );
 }
 
-/** One of the pets or magical creatures, alive. */
-export function Pet({ kind, scale }: { kind: PetKind; scale: number }) {
-  const uid = useId().replace(/:/g, '');
-  const id = (n: string) => `${n}${uid}`;
-  const { w, h } = PET_SIZE[kind];
-  if (kind in CATS) return <Breathing w={w} h={h} scale={scale} ms={3600} {...catArt(CATS[kind as CatKind], w, h)} />;
-  if (kind in DOGS) return <Breathing w={w} h={h} scale={scale} ms={4200} {...dogArt(DOGS[kind as DogKind])} />;
-  if (kind in DRAGONS) {
-    const art = dragonArt(kind as keyof typeof DRAGONS, w, h);
-    return <Breathing w={w} h={h} scale={scale} ms={5200} amount={0.05} {...art} over={<Smoke x={w * 0.04} y={h * 0.72} scale={scale} />} />;
-  }
-  switch (kind) {
-    case 'bunny':
-      return <Breathing w={w} h={h} scale={scale} ms={2400} amount={0.04} {...bunnyArt(w, h)} />;
-    case 'tortoise':
-      return <Breathing w={w} h={h} scale={scale} ms={6000} amount={0.025} {...tortoiseArt(w, h)} />;
-    case 'hedgehog':
-      return <Breathing w={w} h={h} scale={scale} ms={3000} amount={0.05} {...hedgehogArt(w, h)} />;
-    case 'parrot':
-      return <Breathing w={w} h={h} scale={scale} ms={3000} amount={0.012} {...parrotArt(w, h, id)} />;
-    case 'goldfish':
-      return <Goldfish w={w} h={h} scale={scale} />;
-    case 'griffin':
-      return <Breathing w={w} h={h} scale={scale} ms={4800} amount={0.03} {...griffinArt(w, h)} />;
-    case 'unicorn':
-      return (
-        <Breathing
-          w={w}
-          h={h}
-          scale={scale}
-          ms={4600}
-          amount={0.03}
-          {...unicornArt(w, h, id)}
-          over={<Sparkles scale={scale} spots={[[w * 0.12, h * 0.04], [w * 0.3, h * -0.04], [w * 0.16, h * 0.18], [w * 0.36, h * 0.1], [w * 0.08, h * 0.24]]} />}
-        />
-      );
-    case 'kitsune':
-      return <Breathing w={w} h={h} scale={scale} ms={4000} amount={0.04} {...kitsuneArt(w, h)} over={<FoxFire scale={scale} spots={[[w * 0.06, h * 0.28], [w * 0.94, h * 0.2]]} />} />;
-    case 'phoenix': {
-      const { flames, ...art } = phoenixArt(w, h, id);
-      return <Breathing w={w} h={h} scale={scale} ms={3200} amount={0.015} {...art} over={<PhoenixFlames flames={flames} scale={scale} />} />;
-    }
-  }
-  return null;
-}
-
 function PhoenixFlames({ flames, scale }: { flames: [number, number, number][]; scale: number }) {
   const clock = useLoop();
   return (
@@ -916,4 +986,38 @@ function PhoenixFlames({ flames, scale }: { flames: [number, number, number][]; 
       ))}
     </>
   );
+}
+
+/** One of the pets or magical creatures, alive. */
+export function Pet({ kind, scale }: { kind: PetKind; scale: number }) {
+  const uid = useId().replace(/:/g, '');
+  const id: Id = (n) => `${n}${uid}`;
+  const { w, h } = PET_SIZE[kind];
+  const breathe = (art: Art, ms: number, amount?: number, over?: ReactNode) => <Breathing w={w} h={h} scale={scale} ms={ms} amount={amount} art={art} over={over} />;
+  if (kind in CATS) return breathe(catArt(CATS[kind as CatKind], id), 3600);
+  if (kind in DOGS) return breathe(dogArt(DOGS[kind as DogKind], id), 4200);
+  if (kind in DRAGONS) return breathe(dragonArt(kind as DragonKind, id), 5200, 0.04, <Smoke x={6} y={52} scale={scale} />);
+  switch (kind) {
+    case 'bunny':
+      return breathe(bunnyArt(id), 2400, 0.04);
+    case 'tortoise':
+      return breathe(tortoiseArt(id), 6000, 0.025);
+    case 'hedgehog':
+      return breathe(hedgehogArt(id), 3000, 0.05);
+    case 'parrot':
+      return breathe(parrotArt(id), 3000, 0.012);
+    case 'goldfish':
+      return <Goldfish w={w} h={h} scale={scale} />;
+    case 'griffin':
+      return breathe(griffinArt(id), 4800, 0.03);
+    case 'unicorn':
+      return breathe(unicornArt(id), 4600, 0.03, <Sparkles scale={scale} spots={[[30, 4], [24, 14], [44, 1], [52, 6], [20, 4]]} />);
+    case 'kitsune':
+      return breathe(kitsuneArt(id), 4000, 0.04, <FoxFire scale={scale} spots={[[8, 22], [112, 16]]} />);
+    case 'phoenix': {
+      const { flames, ...art } = phoenixArt(id);
+      return breathe(art, 3200, 0.015, <PhoenixFlames flames={flames} scale={scale} />);
+    }
+  }
+  return null;
 }

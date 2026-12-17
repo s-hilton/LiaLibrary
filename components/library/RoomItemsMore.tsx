@@ -1,9 +1,9 @@
 // More things for the podium room: wall art, furniture, plants, lights and curios. Each is drawn in
 // its own unit box (MORE_ITEM_SIZE) like the rest of RoomItems, with its moving parts (flames,
-// twinkling lights, a pendulum, a sleeping dog's breath) as live overlays.
+// twinkling lights, a pendulum) as live overlays.
 import type { ReactNode } from 'react';
 import { Animated, View } from 'react-native';
-import Svg, { Circle, ClipPath, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Circle, ClipPath, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { shade, type Palette, type RoomItemKind, type Wood } from '@/lib/design';
 
@@ -13,7 +13,7 @@ export type MoreKind = Extract<
   RoomItemKind,
   | 'portrait' | 'tapestry' | 'old_map' | 'wreath' | 'wall_shelf' | 'moon_phases' | 'fairy_lights' | 'hanging_plant' | 'sun_mirror'
   | 'floor_lamp' | 'grandfather_clock' | 'desk' | 'chaise' | 'pouf' | 'trunk' | 'harp' | 'telescope' | 'birdcage'
-  | 'fern' | 'fiddle_fig' | 'monstera' | 'pampas' | 'dog' | 'gramophone' | 'cauldron' | 'pillar_candles'
+  | 'fern' | 'fiddle_fig' | 'monstera' | 'pampas' | 'gramophone' | 'cauldron' | 'pillar_candles'
 >;
 
 export const MORE_ITEM_SIZE: Record<MoreKind, { w: number; h: number }> = {
@@ -39,7 +39,6 @@ export const MORE_ITEM_SIZE: Record<MoreKind, { w: number; h: number }> = {
   fiddle_fig: { w: 84, h: 182 },
   monstera: { w: 100, h: 122 },
   pampas: { w: 70, h: 156 },
-  dog: { w: 96, h: 48 },
   gramophone: { w: 76, h: 104 },
   cauldron: { w: 82, h: 88 },
   pillar_candles: { w: 72, h: 76 },
@@ -701,9 +700,6 @@ export function moreItem(kind: MoreKind, ctx: Ctx): { art: ReactNode; live?: Rea
       };
     }
 
-    case 'dog':
-      return { art: null, live: <SleepingDog w={w} h={h} scale={scale} /> };
-
     case 'gramophone': {
       return {
         defs: (
@@ -902,39 +898,3 @@ function Bubbles({ x, y, scale }: { x: number; y: number; scale: number }) {
 }
 
 /** A dog curled up asleep on the floor, breathing slowly. */
-function SleepingDog({ w, h, scale }: { w: number; h: number; scale: number }) {
-  const t = useLoop(4200);
-  const fur = '#b5824e';
-  const dark = '#7a5230';
-  return (
-    <>
-      <Svg width={w * scale} height={h * scale} viewBox={`0 0 ${w} ${h}`} style={{ position: 'absolute', left: 0, top: 0 }}>
-        <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 2} ry={3.5} fill="#000" opacity={0.3} />
-        {/* the tail curled round the front */}
-        <Path d={`M${w * 0.88} ${h * 0.7} Q ${w * 0.98} ${h * 0.95} ${w * 0.6} ${h - 4}`} stroke={fur} strokeWidth={7} fill="none" strokeLinecap="round" />
-      </Svg>
-      <Animated.View
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: w * scale,
-          height: h * scale,
-          transformOrigin: '50% 100%',
-          transform: [{ scaleY: t.interpolate({ inputRange: [0, 0.45, 1], outputRange: [1, 1.045, 1] }) }],
-        }}>
-        <Svg width={w * scale} height={h * scale} viewBox={`0 0 ${w} ${h}`}>
-          <Ellipse cx={w * 0.56} cy={h * 0.62} rx={w * 0.38} ry={h * 0.34} fill={fur} />
-          <Ellipse cx={w * 0.58} cy={h * 0.5} rx={w * 0.24} ry={h * 0.14} fill="#c99a68" opacity={0.6} />
-          {/* head resting on its paws, ear flopped over */}
-          <Ellipse cx={w * 0.2} cy={h - 7} rx={w * 0.14} ry={4} fill="#c99a68" />
-          <Ellipse cx={w * 0.22} cy={h * 0.64} rx={w * 0.15} ry={h * 0.24} fill={fur} />
-          <Ellipse cx={w * 0.1} cy={h * 0.74} rx={w * 0.08} ry={h * 0.13} fill="#c99a68" />
-          <Ellipse cx={w * 0.05} cy={h * 0.7} rx={3} ry={2.4} fill="#2a1a12" />
-          <Path d={`M${w * 0.26} ${h * 0.44} Q ${w * 0.36} ${h * 0.5} ${w * 0.32} ${h * 0.86} Q ${w * 0.26} ${h * 0.7} ${w * 0.24} ${h * 0.5} Z`} fill={dark} />
-          <Path d={`M${w * 0.14} ${h * 0.6} q 3 2 6 0`} stroke="#2a1a12" strokeWidth={1} fill="none" />
-        </Svg>
-      </Animated.View>
-    </>
-  );
-}
