@@ -39,6 +39,70 @@ function bodyGrad(id: string, color: string, light = 0.16, dark = -0.2, span?: [
 const url = (id: string) => `url(#${id})`;
 const shadow = (cx: number, cy: number, rx: number, ry = 3) => <Ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="#000" opacity={0.3} />;
 
+/** A repeatable random sequence, so an animal's fur lies the same way every time it's drawn. */
+function rng(seed: number) {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const r1 = (n: number) => Math.round(n * 10) / 10;
+const deg = (y: number, x: number) => (Math.atan2(y, x) * 180) / Math.PI;
+
+/** Short, slightly curved strokes scattered over a box, each lying the way `flow` says for its place: a hedgehog's prickles, a wing's flight feathers. */
+function hairs(seed: number, [x0, y0, x1, y1]: [number, number, number, number], n: number, len: number, flow: (x: number, y: number) => number) {
+  const r = rng(seed);
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const x = x0 + r() * (x1 - x0);
+    const y = y0 + r() * (y1 - y0);
+    const a = ((flow(x, y) + (r() - 0.5) * 26) * Math.PI) / 180;
+    const l = len * (0.6 + r() * 0.8);
+    const bend = (r() - 0.5) * l * 0.5;
+    const c = Math.cos(a), sn = Math.sin(a);
+    d += `M${r1(x)} ${r1(y)}q${r1(c * l * 0.5 - sn * bend)} ${r1(sn * l * 0.5 + c * bend)} ${r1(c * l)} ${r1(sn * l)}`;
+  }
+  return d;
+}
+
+/** Rows of overlapping little arcs: scales (or, smaller and softer, feathers). */
+function scaleRows([x0, y0, x1, y1]: [number, number, number, number], step: number, h = step * 0.55) {
+  let d = '';
+  for (let row = 0, y = y0; y < y1; row++, y += step * 0.7) {
+    for (let x = x0 - (row % 2 ? step / 2 : 0); x < x1; x += step) d += `M${r1(x)} ${r1(y)}q${r1(step / 2)} ${r1(h)} ${r1(step)} 0`;
+  }
+  return d;
+}
+
+/** Shared soft shading: a shadow where one part tucks under another, and light along a back. */
+function shadeDefs(id: Id) {
+  return (
+    <>
+      <RadialGradient id={id('ao')} cx="50%" cy="50%" r="50%">
+        <Stop offset="0" stopColor="#000" stopOpacity={0.42} />
+        <Stop offset="1" stopColor="#000" stopOpacity={0} />
+      </RadialGradient>
+      <RadialGradient id={id('glow')} cx="50%" cy="50%" r="50%">
+        <Stop offset="0" stopColor="#fff" stopOpacity={0.55} />
+        <Stop offset="1" stopColor="#fff" stopOpacity={0} />
+      </RadialGradient>
+    </>
+  );
+}
+const ao = (id: Id, cx: number, cy: number, rx: number, ry: number, o = 1) => <Ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={url(id('ao'))} opacity={o} />;
+const glow = (id: Id, cx: number, cy: number, rx: number, ry: number, o = 1) => <Ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={url(id('glow'))} opacity={o} />;
+/** Where an animal's body meets the floor: a tight, dark line of shadow inside the softer one. */
+const contact = (cx: number, cy: number, rx: number) => <Ellipse cx={cx} cy={cy} rx={rx} ry={1.3} fill="#000" opacity={0.32} />;
+/** A sleeping eye: the lid closed in a soft crescent, thicker in the middle, its outer corner a little lifted. */
+const lid = (x: number, y: number, w: number, color: string, outer: 'left' | 'right' = 'right') => {
+  const lift = w * 0.12;
+  const [y0, y1] = outer === 'right' ? [y, y - lift] : [y - lift, y];
+  return <Path d={`M${x} ${y0} Q${x + w / 2} ${y + w * 0.42} ${x + w} ${y1} Q${x + w / 2} ${y + w * 0.2} ${x} ${y0} Z`} fill={color} stroke={color} strokeWidth={w * 0.05} strokeLinejoin="round" />;
+};
+
 /** A point on a cubic Bézier curve. */
 function bez(p: [number, number][], t: number): [number, number] {
   const u = 1 - t;
@@ -82,8 +146,9 @@ const CATS: Record<CatKind, CatCoat> = {
   cat_siamese: { fur: '#efe2c8', points: '#4a3428', lids: '#c9b88a', nose: '#5a3a30' },
 };
 
-const CAT_BODY = 'M18 38 L60 38 C69 38 73 31 71 23 C69 14 59 9 46 9 C35 9 27 13 23 19 C20 24 18 30 18 38 Z';
-const CAT_HEAD = 'M7 28 C7 21 12 17 18 17 C24 17 28 21 28 27 C28 33 23 36 17 36 C11 36 7 33 7 28 Z';
+// shoulders, a dip behind them, then the hip; a broad head with cheek tufts and a rounded muzzle
+const CAT_BODY = 'M18 38 L61 38 C69.6 38 73.4 32.4 72.6 25.6 C72 19.6 68.4 14 62.6 11.8 C58.6 10.4 54.6 11.4 51 11.6 C46 11.8 42 9.8 36.6 10.8 C30.6 12 25.6 15.8 22.8 20.8 C20.2 25.6 18.8 31.6 18 38 Z';
+const CAT_HEAD = 'M6.6 29.4 C5.8 25 7.6 20.6 11.6 18.4 C14.6 16.8 19.6 16.6 23 18 C26.6 19.6 28.6 23 28.4 27 C28.3 29 27.6 30.8 26.6 32.2 L27.8 33.8 L25.4 33.6 C23.6 35.2 20.6 36.2 17.4 36.2 C14.6 36.2 12.6 35.6 11 34.4 C9.4 34.6 8 34 7.4 32.8 C6.8 31.8 6.6 30.6 6.6 29.4 Z';
 const CAT_TAIL = 'M68 29 C75 35 71 40.5 58 40.5 L30 40.5 C25 40.5 22 39.6 22 38.2 C22 37 25 36.7 30 36.8 L56 37 C64 37 67 34.5 65.5 30.5 Z';
 
 function catArt(c: CatCoat, id: Id): Art {
@@ -96,6 +161,7 @@ function catArt(c: CatCoat, id: Id): Art {
         {bodyGrad(id('tail'), ends, 0.1, -0.2, [28, 41])}
         <ClipPath id={id('body')}><Path d={CAT_BODY} /></ClipPath>
         <ClipPath id={id('head')}><Path d={CAT_HEAD} /></ClipPath>
+        <ClipPath id={id('tailc')}><Path d={CAT_TAIL} /></ClipPath>
         {c.points && (
           <RadialGradient id={id('mask')} cx="35%" cy="65%" r="55%">
             <Stop offset="0" stopColor={c.points} stopOpacity={1} />
@@ -105,15 +171,20 @@ function catArt(c: CatCoat, id: Id): Art {
         )}
       </>
     ),
-    still: shadow(40, 38.5, 35, 3),
+    still: <>{shadow(40, 38.5, 35, 3)}{contact(42, 39.6, 28)}</>,
     body: (
       <>
         <Path d={CAT_BODY} fill={url(id('fur'))} />
         <G clipPath={url(id('body'))}>
           {c.patches?.slice(0, 3).map((p, i) => <Ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} fill={p.color} />)}
           {c.stripes && [34, 41, 48, 55, 62].map((x) => <Path key={x} d={`M${x} 8 q 3.5 7 0.5 13`} stroke={c.stripes} strokeWidth={2} strokeLinecap="round" fill="none" opacity={0.75} />)}
-          {/* the curve of its hind leg */}
+          {/* the curve of its hind leg, and the shadow its head casts */}
           <Path d="M63 38 C55 34 55 22 65 19" stroke={shade(c.fur, c.dark ? 0.3 : -0.35)} strokeWidth={0.9} fill="none" opacity={0.6} />
+          {ao(id, 64, 30, 6, 9, 0.5)}
+          <Path d="M35 11.6 C38.4 16 39.4 22 38.4 28" stroke={shade(c.fur, c.dark ? 0.3 : -0.35)} strokeWidth={0.6} fill="none" opacity={0.45} />
+          {ao(id, 40, 22, 3, 9, 0.35)}
+          {ao(id, 26, 30, 9, 9)}
+          {glow(id, 47, 11, 20, 3.6, 0.7)}
         </G>
         {/* tail wrapped round the front, to just under its chin */}
         <Path d={CAT_TAIL} fill={url(id('tail'))} />
@@ -121,25 +192,32 @@ function catArt(c: CatCoat, id: Id): Art {
         {c.patches && <Path d="M30 40.5 C25 40.5 22 39.6 22 38.2 C22 37 25 36.7 30 36.8 Z" fill={c.patches[0].color} />}
         {/* chest and front paws, under the head */}
         {c.bib && <Ellipse cx={25} cy={35.5} rx={5} ry={3} fill={c.bib} />}
-        <Ellipse cx={13.5} cy={37.4} rx={5.2} ry={2.6} fill={paws} />
-        <Ellipse cx={21.5} cy={38.4} rx={4.4} ry={2.2} fill={shade(paws, -0.06)} />
-        <Path d="M9.5 38 l0 1.4 M12 38.6 l0 1.4" stroke={shade(paws, c.dark && !c.paws ? 0.35 : -0.35)} strokeWidth={0.5} />
+        <Path d="M8.4 38.4 C8 36.4 10 35 13 35 L19 35.2 C19.8 36.8 19.4 39.4 17.6 39.8 L10 39.8 C9 39.8 8.5 39.2 8.4 38.4 Z" fill={paws} />
+        <Path d="M17.4 39.2 C17.2 37.6 18.8 36.6 21.4 36.6 L26 36.8 C26.6 38.2 26.2 40.2 24.6 40.4 L18.6 40.4 C17.8 40.4 17.4 39.9 17.4 39.2 Z" fill={shade(paws, -0.06)} />
+        <Path d="M9.8 38.2 l0.2 1.6 M11.8 38.4 l0.2 1.4 M13.8 38.4 l0.1 1.4" stroke={shade(paws, c.dark && !c.paws ? 0.35 : -0.35)} strokeWidth={0.5} />
         {/* ears, set into the head */}
-        <Path d="M8.5 24 L7 12.5 L15 18.5 Z" fill={c.points ?? c.fur} />
-        <Path d="M19 17.5 L25.5 10.5 L26.6 22 Z" fill={shade(c.points ?? c.fur, -0.08)} />
-        <Path d="M9.6 21.5 L8.6 15 L13.2 18.8 Z" fill="#e6a3a0" opacity={0.75} />
-        <Path d="M20.6 18 L24.6 13.6 L25.2 20.5 Z" fill="#e6a3a0" opacity={0.65} />
+        <Path d="M8.6 23.6 C7.6 19.6 7.2 15.6 7.8 11.8 C10.8 13.2 13.6 15.6 15.6 18.4 Z" fill={c.points ?? c.fur} />
+        <Path d="M19 17.6 C21 14.4 23.4 11.6 26.2 10.2 C27 14 27.2 18 26.8 21.8 Z" fill={shade(c.points ?? c.fur, -0.08)} />
+        <Path d="M9.7 21.4 C9.1 18.6 8.9 16 9.2 14.2 C11 15.2 12.6 16.6 13.8 18.4 Z" fill="#e6a3a0" opacity={0.75} />
+        <Path d="M20.6 17.8 C22 15.6 23.6 13.6 25.2 12.4 C25.6 15.2 25.6 17.8 25.4 20.4 Z" fill="#e6a3a0" opacity={0.65} />
         <Path d={CAT_HEAD} fill={url(id('fur'))} />
         <G clipPath={url(id('head'))}>
           {c.patches?.slice(3, 4).map((p, i) => <Ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} fill={p.color} />)}
           {c.points && <Ellipse cx={13} cy={29} rx={9} ry={8} fill={url(id('mask'))} />}
           {c.stripes && <Path d="M15 18.2 l0.3 3.4 M18 17.6 l0 3.8 M21 18.4 l-0.3 3.4" stroke={c.stripes} strokeWidth={1.2} strokeLinecap="round" />}
           <Ellipse cx={12.5} cy={31.4} rx={5.5} ry={3.6} fill={c.bib ?? shade(c.fur, 0.3)} opacity={c.bib ? 1 : 0.35} />
+          {glow(id, 19, 20.6, 7, 3, 0.6)}
+          {ao(id, 17, 37, 10, 3, 0.7)}
         </G>
-        <Path d="M11 26.2 q1.8 1.3 3.6 0 M18 25.8 q1.8 1.3 3.6 0" stroke={c.lids} strokeWidth={0.9} fill="none" strokeLinecap="round" />
-        <Path d="M8.6 29.4 l2.4 0 l-1.2 1.4 Z" fill={c.nose} />
-        <Path d="M9.8 30.8 q-0.5 1.2 -1.6 1.2 M9.8 30.8 q0.5 1.2 1.6 1.2" stroke={c.dark && !c.bib ? '#8a7a70' : shade(c.fur, -0.45)} strokeWidth={0.45} fill="none" />
-        <Path d="M8 31 l-6 -1.2 M8 31.8 l-6 0.4 M14 31 l5 -0.8" stroke={c.dark ? '#bdb2a4' : '#ffffff'} strokeWidth={0.35} opacity={0.7} />
+        {lid(8.4, 25.8, 3.8, c.lids, 'left')}
+        {lid(15, 25.6, 3.8, c.lids)}
+        <Path d="M9.6 21 l1 -3 M10.8 21.4 l0.8 -2.6 M21.6 18.6 l1.4 -2.6 M22.6 19.6 l1.4 -2.4" stroke="#fff" strokeWidth={0.35} opacity={0.6} />
+        <Ellipse cx={11.3} cy={31.4} rx={2.2} ry={1.6} fill={c.bib ?? shade(c.fur, 0.2)} opacity={c.bib ? 1 : 0.55} />
+        <Ellipse cx={14.5} cy={31.4} rx={2.2} ry={1.6} fill={c.bib ?? shade(c.fur, 0.2)} opacity={c.bib ? 1 : 0.55} />
+        <Path d="M11 33.2 C11.8 34.4 14 34.4 14.8 33.2" stroke={shade(c.fur, c.dark ? 0.3 : -0.3)} strokeWidth={0.4} fill="none" opacity={0.7} />
+        <Path d="M11.8 29.4 C11.8 28.8 14 28.8 14 29.4 C14 30 13.4 30.6 12.9 30.8 C12.4 30.6 11.8 30 11.8 29.4 Z" fill={c.nose} />
+        <Path d="M12.9 30.8 q-0.5 1.2 -1.6 1.2 M12.9 30.8 q0.5 1.2 1.6 1.2" stroke={c.dark && !c.bib ? '#8a7a70' : shade(c.fur, -0.45)} strokeWidth={0.45} fill="none" />
+        <Path d="M10 31 l-7 -1.4 M10 31.8 l-7 0.4 M15.8 31 l6 -1 M15.8 31.8 l6 0.2" stroke={c.dark ? '#bdb2a4' : '#ffffff'} strokeWidth={0.35} opacity={0.7} />
       </>
     ),
   };
@@ -180,8 +258,14 @@ const DOGS: Record<DogKind, Breed> = {
   dog_beagle: { w: 92, h: 46, fur: '#c88a48', muzzle: '#fbf5ea', chest: '#fbf5ea', paws: '#fbf5ea', ear: '#9a5e28', ears: 'long', tail: 'whip', saddle: '#2c2420' },
 };
 
-const DOG_BODY = 'M30 27 C34 18 49 14 65 15 C81 16 94 22 95 33 C96 42 91 47 83 47 L36 47 C29 47 27 40 28 34 Z';
-const DOG_HEAD = 'M14 27 C15 21 21 17.5 27 18 C33 18.5 36.5 24 35.5 30 C34.5 36 29.5 39.5 23.5 39.5 C18 39.5 14 35.5 14 30 Z';
+// withers, a slight dip along the back, then the rise of the hips; a skull with a forehead
+const DOG_BODY = 'M28 31 C29 23.6 34 18.6 41 17 C47 15.6 53 17.4 60 17.6 C68 17.8 74 15.6 82 16.6 C90 17.8 95.6 24 96 32 C96.4 40.4 91.6 47 84 47 L36 47 C30 47 27.2 41 28 31 Z';
+const DOG_HEAD = 'M15 28 C15 22 19.6 18.4 25.6 18.4 C31.6 18.4 35.8 22.6 35.6 28.6 C35.4 34.6 31 39.6 24.6 39.8 C20 39.8 16.4 37.4 15.4 33.6 C15 32 15 30 15 28 Z';
+// the thigh down to the hock, which rests on the floor
+const DOG_HAUNCH = 'M70 47 C66 41 66.4 32 72 28.4 C78 24.6 87 25.6 91 31 C94 35.4 93.4 41 90.4 44 L93 46.6 C93.6 47.6 92.6 48.4 91 48.4 L80 48.4 C76 48.4 72 48 70 47 Z';
+const DOG_NECK = 'M46 20 C35 19 26.5 23 24 31 L30 44.4 L48 41 Z';
+const DOG_LEG = 'M47 39 C47.6 44 45.6 47.6 42 49 L22 49 L22.4 45 L33 44.6 C37.6 44.2 41 42 43 38.4 Z';
+const DOG_FAR_LEG = 'M41 37 C41.6 42 39.6 45.6 36 47 L16 47 L16.4 43 L27 42.6 C31.6 42.2 35 40 37 36.4 Z';
 const DOG_SPOTS: [number, number, number][] = [
   [46, 22, 2.2], [56, 18, 1.8], [64, 27, 2.4], [52, 34, 1.6], [76, 22, 2], [84, 32, 2.2], [72, 38, 1.8], [40, 32, 1.6], [90, 40, 1.6], [62, 42, 1.4],
 ];
@@ -192,19 +276,20 @@ function dogArt(b: Breed, id: Id): Art {
   const k = b.snout ?? 1;
   // the muzzle and nose, pulled in toward the face for a short-nosed breed
   const sx = (x: number) => 17 - (17 - x) * k;
-  const MUZZLE = `M17 26.5 C${sx(12)} 26.5 ${sx(6)} 28.5 ${sx(3.6)} 32.5 C${sx(2.6)} 35.5 ${sx(3.6)} 38.6 ${sx(7)} 39.2 L20 39.6 C22.5 36 21.5 30 17 26.5 Z`;
+  // down from the forehead (the stop), along the bridge of the nose, round the lips to the jaw
+  const MUZZLE = `M18.6 24.2 C17.6 25.6 16.8 26.6 15.6 27.2 C${sx(11)} 27.6 ${sx(6.4)} 29 ${sx(4)} 31.6 C${sx(2.6)} 33.4 ${sx(2.8)} 36.6 ${sx(5.4)} 38 C${sx(8)} 39.4 ${sx(13)} 39.8 20 39.8 C22.6 36 22.4 28.6 18.6 24.2 Z`;
   const fluff = b.fluffy ? b.fur : null;
-  const fur = url(id('fur'));
+  const coat = url(id('fur'));
   let back: ReactNode = null;
   let front: ReactNode = null;
   switch (b.tail) {
     case 'wrap':
-      front = <Path d="M92 37 C101 43 98 49.4 82 49.4 L60 49.4 C57 49.4 57 46.6 60 46.6 L80 46.6 C90 46.6 92 43 89 39 Z" fill={fur} />;
+      front = <Path d="M92 37 C101 43 98 49.4 82 49.4 L60 49.4 C57 49.4 57 46.6 60 46.6 L80 46.6 C90 46.6 92 43 89 39 Z" fill={coat} />;
       break;
     case 'feather':
       front = (
         <G>
-          <Path d="M92 34 C101 38 101 48.5 88 49.2 L68 49.4 C66 47 70 45.5 76 45 C84 44.5 89 42 90 38 Z" fill={fur} />
+          <Path d="M92 34 C101 38 101 48.5 88 49.2 L68 49.4 C66 47 70 45.5 76 45 C84 44.5 89 42 90 38 Z" fill={coat} />
           <Path d="M90 44 C86 47 80 48 72 48.4 M94 42 C91 46.5 86 48 80 48.8" stroke={shade(b.fur, 0.25)} strokeWidth={0.8} fill="none" />
         </G>
       );
@@ -212,7 +297,7 @@ function dogArt(b: Breed, id: Id): Art {
     case 'whip':
       front = (
         <G>
-          <Path d="M93 37 C100 41 100 48 90 48.8 L76 49.2 C74.5 49.2 74.5 47.6 76 47.6 L89 47.2 C96 46.4 95 42 91 39.5 Z" fill={fur} />
+          <Path d="M93 37 C100 41 100 48 90 48.8 L76 49.2 C74.5 49.2 74.5 47.6 76 47.6 L89 47.2 C96 46.4 95 42 91 39.5 Z" fill={coat} />
           {b.saddle && <Ellipse cx={76.5} cy={48.4} rx={2.2} ry={1} fill={b.chest} />}
         </G>
       );
@@ -226,7 +311,7 @@ function dogArt(b: Breed, id: Id): Art {
     case 'plume':
       front = (
         <G>
-          <Path d="M91 28 C103 30 103 47 88 49.2 L70 49.4 C68 47 72 45.4 78 45 C86 44 90 40 90 34 Z" fill={fur} />
+          <Path d="M91 28 C103 30 103 47 88 49.2 L70 49.4 C68 47 72 45.4 78 45 C86 44 90 40 90 34 Z" fill={coat} />
           <Path d="M96 40 C94 45.5 88 47.6 76 48.4" stroke={b.chest} strokeWidth={2.4} strokeLinecap="round" fill="none" />
         </G>
       );
@@ -244,9 +329,15 @@ function dogArt(b: Breed, id: Id): Art {
 
   const ear =
     b.ears === 'floppy' ? (
-      <Path d="M27 19 C33 18 36.5 23 36 30 C35.6 35 33.4 38.6 30.6 38 C28.6 33 26 26 27 19 Z" fill={b.ear} />
+      <G>
+        <Path d="M27 19 C33 18 36.5 23 36 30 C35.6 35 33.4 38.6 30.6 38 C28.6 33 26 26 27 19 Z" fill={b.ear} />
+        <Path d="M29 21 C31 26 32 31 31.4 36.4 M31.6 20.6 C33.6 25 34.6 30 33.6 35" stroke={shade(b.ear, b.ear === '#1d1a18' || b.ear === '#2a2624' ? 0.3 : -0.3)} strokeWidth={0.5} fill="none" opacity={0.6} />
+      </G>
     ) : b.ears === 'long' ? (
-      <Path d="M27 19 C33.5 18 37.4 24 37 33 C36.6 41 34.4 46.6 30.6 46 C28 39 26 27 27 19 Z" fill={b.ear} />
+      <G>
+        <Path d="M27 19 C33.5 18 37.4 24 37 33 C36.6 41 34.4 46.6 30.6 46 C28 39 26 27 27 19 Z" fill={b.ear} />
+        <Path d="M29 21 C31.4 28 32.4 36 31.6 44 M31.8 20.8 C34.2 27 35.2 34 34.2 42" stroke={shade(b.ear, -0.3)} strokeWidth={0.5} fill="none" opacity={0.6} />
+      </G>
     ) : b.ears === 'fold' ? (
       <G>
         <Path d="M26 20 C29 17 33.5 18 34.6 21.6 C32.4 23 29.6 24 27.4 24.8 Z" fill={b.ear} />
@@ -260,13 +351,18 @@ function dogArt(b: Breed, id: Id): Art {
         {bodyGrad(id('fur'), b.fur, 0.16, -0.2, [14, 49])}
         <ClipPath id={id('body')}><Path d={DOG_BODY} /></ClipPath>
         <ClipPath id={id('head')}><Path d={DOG_HEAD} /></ClipPath>
+        <ClipPath id={id('coat')}>
+          <Path d={DOG_BODY} />
+          <Path d={DOG_HAUNCH} />
+          <Path d={DOG_NECK} />
+        </ClipPath>
       </>
     ),
-    still: shadow(b.w / 2, b.h - 1.6, b.w / 2 - 3, 3),
+    still: <>{shadow(b.w / 2, b.h - 1.6, b.w / 2 - 3, 3)}{contact(b.w * 0.55, b.h - 0.6, b.w * 0.36)}</>,
     body: (
       <G transform={`scale(${b.w / 100} ${b.h / 50})`}>
         {back}
-        <Path d={DOG_BODY} fill={fur} />
+        <Path d={DOG_BODY} fill={coat} />
         {fluff &&
           [[34, 24], [42, 18.5], [52, 16], [62, 15.4], [72, 16], [82, 19], [90, 25], [94, 34], [93, 42], [86, 46], [40, 44]].map(([x, y]) => (
             <Circle key={`${x}${y}`} cx={x} cy={y} r={5} fill={fluff} />
@@ -276,24 +372,35 @@ function dogArt(b: Breed, id: Id): Art {
           {b.spots && DOG_SPOTS.map(([x, y, r]) => <Circle key={`${x}${y}`} cx={x} cy={y} r={r} fill={b.spots} />)}
         </G>
         {/* hind leg, folded beside it */}
-        <Path d="M72 47 C65 41 66 29 78 27.5 C88 26.5 93 35 91 43 C90.5 46 88 47 85 47 Z" fill={fur} />
+        <Path d="M72 47 C65 41 66 29 78 27.5 C88 26.5 93 35 91 43 C90.5 46 88 47 85 47 Z" fill={coat} />
         {b.spots && [[80, 34, 1.8], [86, 40, 1.4]].map(([x, y, r]) => <Circle key={x} cx={x} cy={y} r={r} fill={b.spots} />)}
-        <Path d="M72 46 C66 40 67 29 78 27.5 C88 26.5 93 35 91 43" stroke={shade(b.fur, b.fur === '#2a2624' ? 0.3 : -0.3)} strokeWidth={0.8} fill="none" opacity={0.55} />
-        <Path d="M74 48 C70 48 64.6 47.8 62.6 46.8 C61.4 45.8 62 44.4 64.4 44.2 C67 44 71 44.6 74 45 Z" fill={fur} />
-        <Ellipse cx={64.4} cy={46.2} rx={2.8} ry={1.8} fill={paws} />
-        {fluff && <Circle cx={64} cy={45.6} r={3.4} fill={fluff} />}
+        <Path d="M70.6 46.4 C66.6 40.6 67 32 72.4 28.6 C78 25 86.6 26 90.6 31.2 C93.6 35.4 93 40.6 90.4 44" stroke={shade(b.fur, b.fur === '#2a2624' ? 0.3 : -0.3)} strokeWidth={0.8} fill="none" opacity={0.55} />
+        {/* the hind foot, reaching forward from the hock */}
+        <Path d="M80 48.4 C73 48.4 66.6 48.2 64 47.4 C62.2 46.6 62.8 44.8 65.4 44.6 C68.6 44.4 73.6 45 78 45.8 Z" fill={coat} />
+        <Path d="M68 48.2 C65.4 48.2 63.4 47.8 62.8 47 C62.4 46 63.4 45 65.4 45 C66.8 45 68 45.6 68.6 46.4 Z" fill={paws} />
+        <Path d="M64.6 46.4 l0 1.4 M66.2 46.6 l0 1.4" stroke={shade(paws, -0.4)} strokeWidth={0.4} />
+        {fluff && <Circle cx={65} cy={46} r={3.2} fill={fluff} />}
         {front}
-        {/* the far front leg, then the near one, stretched out in front */}
-        <Path d="M38 39.6 L16 42.4 C12 42.9 11 46.8 15 47.2 L40 47.2 Z" fill={fur} />
-        <Path d="M38 39.6 L16 42.4 C12 42.9 11 46.8 15 47.2 L40 47.2 Z" fill="#000" opacity={0.14} />
-        <Path d="M42 41.6 L22 44.4 C17.4 45 17 48.6 22 48.8 L44 48.8 Z" fill={fur} />
-        <Ellipse cx={15.6} cy={45.4} rx={4.2} ry={2} fill={shade(paws, -0.1)} />
-        <Ellipse cx={21.6} cy={47} rx={4.4} ry={2} fill={paws} />
-        <Path d="M18.4 46.4 l0 1.6 M20.6 46.6 l0 1.6" stroke={shade(paws, b.fur === '#2a2624' ? 0.4 : -0.4)} strokeWidth={0.5} />
-        {fluff && <><Circle cx={16} cy={44.6} r={3.4} fill={fluff} /><Circle cx={22} cy={46.4} r={3.6} fill={fluff} /></>}
+        {/* the far front leg, then the near one: elbow, forearm, then the paw with its toes */}
+        <Path d={DOG_FAR_LEG} fill={coat} />
+        <Path d={DOG_FAR_LEG} fill="#000" opacity={0.14} />
+        <Path d={DOG_LEG} fill={coat} />
+        <Path d="M45.6 41 C44.6 43.4 42.6 44.8 40 45.4" stroke={shade(b.fur, b.fur === '#2a2624' ? 0.3 : -0.3)} strokeWidth={0.6} fill="none" opacity={0.6} />
+        <Path d="M17.4 47.2 C17.4 45.4 19.6 44.6 22.6 44.8 L25.6 45 L25.6 49 L19.6 49 C18.2 49 17.4 48.4 17.4 47.2 Z" fill={paws} />
+        <Path d="M11.6 45.2 C11.6 43.4 13.8 42.6 16.6 42.8 L19.6 43 L19.6 47 L13.8 47 C12.4 47 11.6 46.4 11.6 45.2 Z" fill={shade(paws, -0.1)} />
+        <Path d="M19.2 47.4 l0.4 1.6 M21.2 47.2 l0.3 1.8 M13.4 45.4 l0.4 1.6 M15.4 45.2 l0.3 1.8" stroke={shade(paws, b.fur === '#2a2624' && !b.paws ? 0.4 : -0.4)} strokeWidth={0.45} />
+        {fluff && <><Circle cx={15} cy={44.8} r={3.4} fill={fluff} /><Circle cx={21} cy={46.8} r={3.6} fill={fluff} /></>}
         {/* neck and chest */}
-        <Path d="M46 20 C35 19 26.5 23 24 31 L30 44.4 L48 41 Z" fill={fur} />
+        <Path d="M46 20 C35 19 26.5 23 24 31 L30 44.4 L48 41 Z" fill={coat} />
         {b.chest && <Path d="M30 44.4 C27 38 29.6 31 35.4 29.6 C40 32 42 37.6 41 43.6 Z" fill={b.chest} />}
+        <G clipPath={url(id('coat'))}>
+          {ao(id, 70, 42, 6, 8, 0.5)}
+          {ao(id, 33, 41, 10, 5)}
+          <Path d="M39.6 18.6 C44.6 24 47 31.6 46.4 39.6" stroke={shade(b.fur, b.fur === '#2a2624' ? 0.3 : -0.3)} strokeWidth={0.7} fill="none" opacity={0.45} />
+          <Path d="M48 44.6 C56 42.6 63 42.4 68.6 44" stroke={shade(b.fur, b.fur === '#2a2624' ? 0.3 : -0.3)} strokeWidth={0.6} fill="none" opacity={0.4} />
+          {ao(id, 46, 30, 4, 12, 0.35)}
+          {glow(id, 62, 17, 24, 3.6, 0.7)}
+        </G>
         {b.ears === 'pointy' && (
           <G>
             <Path d="M24 20.6 L25.4 7.6 L31.6 19 Z" fill={b.ear} />
@@ -301,22 +408,28 @@ function dogArt(b: Breed, id: Id): Art {
             <Path d="M25.6 19 L26.2 11 L29.8 18 Z" fill="#e8b4aa" opacity={0.8} />
           </G>
         )}
-        <Path d={DOG_HEAD} fill={fur} />
+        <Path d={DOG_HEAD} fill={coat} />
         {fluff && <><Circle cx={24} cy={19} r={6} fill={fluff} /><Circle cx={30} cy={20} r={5} fill={fluff} /></>}
         <G clipPath={url(id('head'))}>
           {b.face && <Path d="M13 29 C16.5 34.5 21 37.5 27 38.6 C31 38.6 34 36.4 36 32 C30.6 32.6 26.4 30.6 23.4 27.4 C20.4 29.2 17 29.8 13 29 Z" fill={b.face} />}
           {b.saddle && <Path d="M21 17 C22 23 22 30 20 37" stroke={b.chest} strokeWidth={3} fill="none" />}
           {b.spots && <Circle cx={28} cy={25} r={1.4} fill={b.spots} />}
           {k < 1 && <Ellipse cx={19} cy={31} rx={6} ry={5} fill={muzzle} opacity={0.55} />}
+          {glow(id, 26, 21, 8, 3, 0.6)}
+          {b.ears !== 'pointy' && ao(id, 31, 30, 4.4, 8, 0.8)}
         </G>
         <Path d={MUZZLE} fill={muzzle} />
         {k < 1 && <Path d="M15.6 27 q2 -1.6 4.4 -0.6 M15.2 29.4 q2.4 -1 4.6 0" stroke={shade(b.fur, -0.35)} strokeWidth={0.6} fill="none" />}
         <Path d={`M${sx(3)} 33.2 C${sx(3)} 31.8 ${sx(5.8)} 31.6 ${sx(6.6)} 32.8 C${sx(7.2)} 34 ${sx(5.8)} 35.2 ${sx(4.4)} 35 C${sx(3.4)} 34.8 ${sx(3)} 34 ${sx(3)} 33.2 Z`} fill="#1e1410" />
+        <Ellipse cx={sx(4.4)} cy={32.6} rx={0.9} ry={0.5} fill="#fff" opacity={0.45} />
+        <Path d={`M${sx(4.6)} 34.6 l0.3 -0.9`} stroke="#000" strokeWidth={0.6} opacity={0.6} />
+        <Path d={`M${sx(4.6)} 36.2 C${sx(8)} 37.6 ${sx(12)} 37.6 ${sx(16)} 36.4`} stroke={shade(muzzle, k < 1 || b.fur === '#2a2624' ? 0.3 : -0.35)} strokeWidth={0.5} fill="none" opacity={0.7} />
         <Path d={`M${sx(5)} 37 Q${sx(9)} 38.8 ${sx(14)} 37.6`} stroke={k < 1 || b.fur === '#2a2624' ? '#8a7a6a' : shade(muzzle, -0.45)} strokeWidth={0.6} fill="none" />
         {ear}
         {fluff && b.ears === 'long' && [[32, 26], [33, 33], [32, 40]].map(([x, y]) => <Circle key={y} cx={x} cy={y} r={4} fill={b.ear} />)}
         {b.spots && <Circle cx={32} cy={30} r={1.5} fill="#55504c" />}
-        <Path d="M19 27.4 q2.6 1.6 5.2 0" stroke={b.lids ?? '#2a1a12'} strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        {lid(19.6, 26.6, 4.2, b.lids ?? '#2a1a12', 'left')}
+        <Path d="M18.8 25 q2.8 -1.4 5.8 -0.2" stroke={shade(b.face ?? b.fur, -0.3)} strokeWidth={0.5} fill="none" opacity={0.7} />
         {b.face && <Ellipse cx={22} cy={23.6} rx={1.4} ry={0.9} fill={b.face} />}
       </G>
     ),
@@ -326,26 +439,44 @@ function dogArt(b: Breed, id: Id): Art {
 // ---- other pets ----------------------------------------------------------------------------------
 
 /** A lop-eared bunny sitting in a loaf (58 × 44). */
+const BUNNY_BODY = 'M10 40.6 C8 30 14 20 26 18 C40 16 52 22 54 32 C55.4 38 52 41 46 41 L14 41 C11.6 41 10.2 41 10 40.6 Z';
+const BUNNY_HEAD = 'M6 28 C6 20 12 15 19 15 C26 15 30 20 30 27 C30 33 25 37 18 37 C11 37 6 34 6 28 Z';
+
 function bunnyArt(id: Id): Art {
-  const fur = '#a98d76';
+  const fur_ = '#a98d76';
   const light = '#e2d2c0';
   return {
-    defs: bodyGrad(id('fur'), fur, 0.16, -0.2, [15, 42]),
-    still: shadow(30, 42, 26, 2.8),
+    defs: (
+      <>
+        {bodyGrad(id('fur'), fur_, 0.16, -0.2, [15, 42])}
+        <ClipPath id={id('coat')}><Path d={BUNNY_BODY} /></ClipPath>
+        <ClipPath id={id('headc')}><Path d={BUNNY_HEAD} /></ClipPath>
+      </>
+    ),
+    still: <>{shadow(30, 42, 26, 2.8)}{contact(32, 41.4, 22)}</>,
     body: (
       <>
         <Circle cx={53.4} cy={30} r={4.6} fill="#f8f4ee" />
-        <Path d="M10 40.6 C8 30 14 20 26 18 C40 16 52 22 54 32 C55.4 38 52 41 46 41 L14 41 C11.6 41 10.2 41 10 40.6 Z" fill={url(id('fur'))} />
-        <Path d="M44 40 C38 36 40 27 48 26" stroke={shade(fur, -0.3)} strokeWidth={0.8} fill="none" opacity={0.6} />
-        <Path d="M46 41.6 L30 41.6 C28 41.6 28 39 30 38.8 L44 38.2 Z" fill={shade(fur, -0.04)} />
+        <Path d={BUNNY_BODY} fill={url(id('fur'))} />
+        <G clipPath={url(id('coat'))}>
+          {ao(id, 26, 33, 7, 8)}
+          {glow(id, 36, 19, 16, 3.4, 0.7)}
+        </G>
+        <Path d="M44 40 C38 36 40 27 48 26" stroke={shade(fur_, -0.3)} strokeWidth={0.8} fill="none" opacity={0.6} />
+        <Path d="M46 41.6 L30 41.6 C28 41.6 28 39 30 38.8 L44 38.2 Z" fill={shade(fur_, -0.04)} />
         <Ellipse cx={13} cy={40.6} rx={5} ry={2} fill={light} />
         <Ellipse cx={20} cy={41} rx={4} ry={1.8} fill={shade(light, -0.08)} />
-        <Path d="M6 28 C6 20 12 15 19 15 C26 15 30 20 30 27 C30 33 25 37 18 37 C11 37 6 34 6 28 Z" fill={url(id('fur'))} />
+        <Path d={BUNNY_HEAD} fill={url(id('fur'))} />
         <Ellipse cx={10.6} cy={29.6} rx={4.4} ry={3.2} fill={light} opacity={0.8} />
+        <G clipPath={url(id('headc'))}>
+          {glow(id, 18, 18, 7, 3, 0.6)}
+          {ao(id, 24, 30, 4, 8, 0.8)}
+        </G>
         {/* the lop ear, hanging from the crown down past its cheek */}
-        <Path d="M17 16 C24 13.6 29.4 17 29.4 22 C30 29 28.4 36 25.6 38.2 C22.4 38.8 21.4 35 21.4 30 C21.4 25 19 20 17 16 Z" fill={shade(fur, -0.1)} />
+        <Path d="M17 16 C24 13.6 29.4 17 29.4 22 C30 29 28.4 36 25.6 38.2 C22.4 38.8 21.4 35 21.4 30 C21.4 25 19 20 17 16 Z" fill={shade(fur_, -0.1)} />
         <Path d="M20.6 19 C25 18.4 27 21 27.2 25 C27.4 30 26.4 34 25.2 35.6 C23.8 34.6 23.4 31 23.5 28 C23.5 24 22 21 20.6 19 Z" fill="#dba8a0" opacity={0.5} />
-        <Path d="M11 24.4 q2.2 1.4 4.4 0" stroke="#3a2a20" strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        <Path d="M19 18 C22 23 23 30 23.6 37 M26.8 19 C28.4 25 28.4 31 27 36.4" stroke={shade(fur_, -0.3)} strokeWidth={0.45} fill="none" opacity={0.6} />
+        {lid(13, 23.4, 4.2, '#3a2a20', 'left')}
         <Path d="M6.2 27.6 l2.2 0 l-1.1 1.3 Z" fill="#d98a92" />
         <Path d="M7.3 28.9 l0 1.2 M7.3 30.1 q-1 0.6 -1.8 0 M7.3 30.1 q1 0.6 1.8 0" stroke="#6a4a40" strokeWidth={0.45} fill="none" />
         <Path d="M6 29.4 l-5 -1 M6 30.2 l-5 0.5" stroke="#fff" strokeWidth={0.35} opacity={0.7} />
@@ -371,7 +502,7 @@ function tortoiseArt(id: Id): Art {
         <ClipPath id={id('shellClip')}><Path d={SHELL} /></ClipPath>
       </>
     ),
-    still: shadow(37, 38.4, 33, 2.8),
+    still: <>{shadow(37, 38.4, 33, 2.8)}{contact(38, 39.4, 26)}</>,
     body: (
       <>
         {/* the far legs, then the near ones, under the rim */}
@@ -379,7 +510,8 @@ function tortoiseArt(id: Id): Art {
         <Path d="M64 31 L71 33.6 L64 34.4 Z" fill={skin} />
         <Path d="M20 27 C14 25 10 24 7 25 C3 26 1.5 29 2.5 31.5 C3.5 33.5 6.5 34 9 33 C12 32 16 32 21 33 Z" fill={url(id('skin'))} />
         <Path d="M12 26 q1 3.4 0 6.4 M16 26.6 q1 3 0 5.8" stroke={shade(skin, -0.3)} strokeWidth={0.6} fill="none" />
-        <Path d="M4.4 27.6 q1.8 1.2 3.6 0" stroke="#2a2a1a" strokeWidth={0.8} fill="none" strokeLinecap="round" />
+        {lid(4.4, 27.2, 3.2, '#2a2a1a', 'left')}
+        <Path d={scaleRows([2, 25, 21, 34], 2.2)} stroke={shade(skin, -0.35)} strokeWidth={0.3} fill="none" opacity={0.5} />
         <Path d="M2.6 30.6 q2.6 1 5 0.2" stroke={shade(skin, -0.4)} strokeWidth={0.6} fill="none" />
         <Path d="M14 31 C13 35 13 38.8 15 39.4 L22 39.4 C23 37 23 34 22 30.6 Z" fill={url(id('skin'))} />
         <Path d="M56 30.6 C56 35 56 38.8 58 39.4 L65 39.4 C66 37 65.6 33 64 30 Z" fill={url(id('skin'))} />
@@ -387,8 +519,14 @@ function tortoiseArt(id: Id): Art {
         <Path d={SHELL} fill={url(id('shell'))} />
         <G clipPath={url(id('shellClip'))}>
           {[[38, 14], [28, 22], [48, 22], [20, 30], [38, 28], [56, 30]].map(([x, y]) => (
-            <Path key={`${x}${y}`} d={`M${x - 7} ${y} l3.5 -6 h7 l3.5 6 l-3.5 6 h-7 Z`} fill={plate} stroke={shade(shell, -0.35)} strokeWidth={0.9} opacity={0.9} />
+            <G key={`${x}${y}`}>
+              <Path d={`M${x - 7} ${y} l3.5 -6 h7 l3.5 6 l-3.5 6 h-7 Z`} fill={plate} stroke={shade(shell, -0.35)} strokeWidth={0.9} opacity={0.9} />
+              {/* growth rings */}
+              <Path d={`M${x - 4.6} ${y} l2.3 -4 h4.6 l2.3 4 l-2.3 4 h-4.6 Z M${x - 2.4} ${y} l1.2 -2 h2.4 l1.2 2 l-1.2 2 h-2.4 Z`} fill="none" stroke={shade(plate, -0.3)} strokeWidth={0.45} opacity={0.7} />
+            </G>
           ))}
+          {glow(id, 32, 12, 16, 5, 0.8)}
+          {ao(id, 38, 32, 30, 4, 0.8)}
         </G>
         <Path d="M10 31 C10 33.6 12 34.6 14 34.6 L62 34.6 C64 34.6 66 33.6 66 31 Z" fill={shade(plate, -0.08)} />
         <Path d="M18 34.6 l0 -3.6 M26 34.6 l0 -3.6 M34 34.6 l0 -3.6 M42 34.6 l0 -3.6 M50 34.6 l0 -3.6 M58 34.6 l0 -3.6" stroke={shade(shell, -0.3)} strokeWidth={0.6} />
@@ -412,12 +550,18 @@ function hedgehogArt(id: Id): Art {
       <>
         {bodyGrad(id('coat'), spines, 0.15, -0.25)}
         {bodyGrad(id('face'), '#e4d2b8', 0.05, -0.12)}
+        <ClipPath id={id('coatc')}><Path d={coat} /></ClipPath>
       </>
     ),
-    still: shadow(30, 34.4, 25, 2.4),
+    still: <>{shadow(30, 34.4, 25, 2.4)}{contact(30, 34.6, 22)}</>,
     body: (
       <>
         <Path d={coat} fill={url(id('coat'))} />
+        <G clipPath={url(id('coatc'))}>
+          <Path d={hairs(91, [4, 4, 56, 34], 220, 4.2, (x, y) => deg(y - 40, x - 30))} stroke="#2a1e14" strokeWidth={0.7} strokeLinecap="round" fill="none" opacity={0.55} />
+          <Path d={hairs(97, [4, 4, 56, 34], 120, 3, (x, y) => deg(y - 40, x - 30))} stroke="#efe2cc" strokeWidth={0.5} strokeLinecap="round" fill="none" opacity={0.55} />
+          {glow(id, 32, 10, 16, 4, 0.5)}
+        </G>
         {Array.from({ length: 14 }, (_, i) => {
           const a = Math.PI * (1.1 + (0.8 * i) / 13);
           const x = 30 + Math.cos(a) * 17;
@@ -428,7 +572,7 @@ function hedgehogArt(id: Id): Art {
         {/* its face, a pale cone under the prickles */}
         <Path d="M20 17 C14 19.5 7 25 3.4 29.6 C2.4 31 3 32.6 5 32.8 L24 34 C26 28 25 21 20 17 Z" fill={url(id('face'))} />
         <Circle cx={3.8} cy={30.4} r={1.6} fill="#1e1410" />
-        <Path d="M11.4 24.8 q1.8 1.2 3.6 0" stroke="#3a2a1a" strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        {lid(11.4, 24.2, 3.4, '#3a2a1a', 'left')}
         <Ellipse cx={18.6} cy={21} rx={2} ry={1.6} fill="#c8b090" />
       </>
     ),
@@ -449,6 +593,8 @@ function perch(w: number, h: number, barY: number, metal: string) {
   );
 }
 
+const PARROT = 'M22 32 C20 24 25 17 32 17 C39 17 42 23 41 30 C45 37 45 48 41 56 C39 61 35 64 30 64 C24 64 21 58 21 50 C21 42 23 38 22 32 Z';
+
 /** A scarlet macaw on its perch (62 × 150). */
 function parrotArt(id: Id): Art {
   const barY = 63;
@@ -457,6 +603,7 @@ function parrotArt(id: Id): Art {
       <>
         {bodyGrad(id('red'), '#d92a26', 0.12, -0.2)}
         {bodyGrad(id('blue'), '#2a5cc0', 0.1, -0.2)}
+        <ClipPath id={id('pc')}><Path d={PARROT} /></ClipPath>
       </>
     ),
     still: perch(62, 150, barY, '#c9a24a'),
@@ -467,19 +614,26 @@ function parrotArt(id: Id): Art {
         <Path d="M31 54 L36 54 L42 108 C42 111 38.6 111.6 38 108.6 Z" fill={url(id('blue'))} />
         <Path d="M33.4 56 L35 110" stroke={shade('#d92a26', -0.35)} strokeWidth={0.6} />
         {/* body, head and beak as one */}
-        <Path d="M22 32 C20 24 25 17 32 17 C39 17 42 23 41 30 C45 37 45 48 41 56 C39 61 35 64 30 64 C24 64 21 58 21 50 C21 42 23 38 22 32 Z" fill={url(id('red'))} />
+        <Path d={PARROT} fill={url(id('red'))} />
+        <G clipPath={url(id('pc'))}>
+          <Path d={scaleRows([18, 30, 46, 64], 3)} stroke={shade('#d92a26', -0.35)} strokeWidth={0.4} fill="none" opacity={0.5} />
+          {glow(id, 28, 22, 6, 4, 0.6)}
+          {ao(id, 40, 46, 4, 14, 0.6)}
+        </G>
         {/* wing: red shoulder, yellow band, blue flight feathers */}
         <Path d="M31 32 C40 31 45 40 43 52 C42 58 39 62 36 64 C33 56 31 46 31 32 Z" fill="#c8282a" />
         <Path d="M33 40 C40 40 43 46 42.6 52 C39 50 35 47 33 40 Z" fill="#f2c230" />
         <Path d="M34 48 C40 49 42.6 53 42 58 C41 62 38.4 65 36 66 C35 60 34 54 34 48 Z" fill={url(id('blue'))} />
-        <Path d="M36 52 l3 10 M38 51 l3 8" stroke={shade('#2a5cc0', -0.35)} strokeWidth={0.6} />
+        <Path d="M35 50 l2.6 14 M37 49.4 l3 12 M39 49 l2.6 9 M34 42 l4 6 M36 41 l4.6 5" stroke={shade('#2a5cc0', -0.35)} strokeWidth={0.5} />
+        <Path d="M33 41 q4 -1 8 2 M33.6 45 q4 -1 8.4 2" stroke={shade('#f2c230', -0.3)} strokeWidth={0.4} fill="none" />
         {/* white face patch with fine feather lines */}
         <Path d="M24 26 C24 22 28 20.6 31 22 C33 25 32.6 30 29.6 32 C26.6 32.4 24 30 24 26 Z" fill="#f6f0e6" />
         <Path d="M25.4 28.6 l3 0.6 M25.6 30.4 l2.6 0.4" stroke="#c8b8a8" strokeWidth={0.4} />
-        <Path d="M26.2 25.8 q1.8 1.2 3.6 0" stroke="#2a1a12" strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        {lid(26.4, 25.4, 3.4, '#2a1a12', 'left')}
         {/* the hooked beak */}
         <Path d="M24.6 23 C19 22 14.4 25 14.6 30 C14.8 33.6 17 35.6 19 35.6 C18.4 32 19.6 30 22 29.6 C23.4 29.4 24.6 30 25.4 30.8 Z" fill="#2a2420" />
         <Path d="M24.4 23.4 C20 23 16 25.4 15.6 29.4" stroke="#e8e0d0" strokeWidth={1.2} fill="none" />
+        <Path d="M22 29.8 C21 31.6 20.6 33.6 21.4 35" stroke="#4a4440" strokeWidth={0.6} fill="none" />
         {[-4, 3].map((dx) => <Path key={dx} d={`M${30 + dx} ${barY - 3} q 1.6 5 4 0.4`} stroke="#6a5a5a" strokeWidth={2} fill="none" strokeLinecap="round" />)}
       </>
     ),
@@ -494,6 +648,10 @@ const DRAGONS: Record<DragonKind, { scales: string; belly: string; wing: string;
   dragon_midnight: { scales: '#2e3a78', belly: '#9ab0e0', wing: '#4e3484', horn: '#e6d28a' },
 };
 
+const DRAGON_HAUNCH = 'M104 74 C96 62 100 44 116 42 C130 41 138 54 134 66 C133 71 129 74 124 74 Z';
+const DRAGON_NECK = 'M58 30 C45 30 34 38 30 50 L27 64 L48 66 L58 46 Z';
+const DRAGON_HEAD = 'M42 50 C38 44 29 41.6 20 43.6 C12 45.4 6 50 4 55.6 C2.6 59.6 4 63.6 9 64.6 L30 66 C38 66 43 61 42 55 Z';
+const DRAGON_TAIL = 'M134 58 C146 66 142 77 124 77 L48 77 C44 77 44 73.6 48 73.6 L120 73.4 C131 73 135 66 131.6 61 Z';
 const DRAGON_BODY = 'M40 50 C44 30 62 20 86 20 C112 20 134 32 138 52 C140 66 132 74 120 74 L52 74 C42 74 37 62 40 50 Z';
 
 /** A dragon curled up asleep like a great cat, wing folded along its back (150 × 78). */
@@ -511,10 +669,11 @@ function dragonArt(kind: DragonKind, id: Id): Art {
       <>
         {bodyGrad(id('scales'), d.scales, 0.18, -0.22, [20, 78])}
         {bodyGrad(id('wing'), d.wing, 0.12, -0.18, [16, 50])}
-        <ClipPath id={id('body')}><Path d={DRAGON_BODY} /></ClipPath>
+        <ClipPath id={id('body')}><Path d={DRAGON_BODY} /><Path d={DRAGON_HAUNCH} /></ClipPath>
+        <ClipPath id={id('front')}><Path d={DRAGON_NECK} /><Path d={DRAGON_HEAD} /><Path d={DRAGON_TAIL} /></ClipPath>
       </>
     ),
-    still: shadow(76, 76, 72, 3.2),
+    still: <>{shadow(76, 76, 72, 3.2)}{contact(86, 77, 56)}</>,
     body: (
       <>
         <Path d={spikes} fill={d.horn} />
@@ -527,6 +686,12 @@ function dragonArt(kind: DragonKind, id: Id): Art {
         {/* the hind leg, folded, with its clawed foot */}
         <Path d="M104 74 C96 62 100 44 116 42 C130 41 138 54 134 66 C133 71 129 74 124 74 Z" fill={scales} />
         <Path d="M104 73 C97 62 101 44 116 42 C129 41 137 52 134 64" stroke={shade(d.scales, -0.35)} strokeWidth={0.9} fill="none" opacity={0.6} />
+        <G clipPath={url(id('body'))}>
+          <Path d={scaleRows([36, 18, 142, 76], 5)} stroke={shade(d.scales, -0.4)} strokeWidth={0.5} fill="none" opacity={0.18} />
+          {ao(id, 96, 50, 32, 7, 0.7)}
+          {ao(id, 50, 60, 12, 12, 0.6)}
+          {glow(id, 84, 23, 30, 4, 0.6)}
+        </G>
         <Path d="M102 75.6 C95 75.6 88 75 86 73.2 C85 71.6 87 70 90 70.2 L104 71 Z" fill={shade(d.scales, -0.08)} />
         <Path d="M86.4 74.8 l-2.4 0.4 l2 -2 M88.4 75.4 l-2.2 1 l1.6 -2.2" stroke={d.horn} strokeWidth={0.9} fill="none" />
         {/* the folded wing: arm and long finger-bones lying back along its side, membrane between */}
@@ -546,12 +711,18 @@ function dragonArt(kind: DragonKind, id: Id): Art {
         <Path d="M50 59 L22 65 C16 66 15 73.2 21 74.2 L54 74.4 Z" fill={shade(d.scales, -0.14)} />
         <Path d="M56 62 L30 68 C24 69 23.6 76 29.4 76.6 L58 76.6 Z" fill={scales} />
         <Path d="M22 75.6 l-3 0.4 l2.4 -2.4 M25 76.4 l-2.6 0.8 l2 -2.4" stroke={d.horn} strokeWidth={0.9} fill="none" />
-        <Path d="M42 50 C38 44 29 41.6 20 43.6 C12 45.4 6 50 4 55.6 C2.6 59.6 4 63.6 9 64.6 L30 66 C38 66 43 61 42 55 Z" fill={scales} />
+        {ao(id, 30, 66, 16, 4)}
+        <Path d={DRAGON_HEAD} fill={scales} />
+        <G clipPath={url(id('front'))}>
+          <Path d={scaleRows([0, 28, 150, 78], 3.6)} stroke={shade(d.scales, -0.4)} strokeWidth={0.45} fill="none" opacity={0.18} />
+          {glow(id, 22, 45, 12, 2.6, 0.6)}
+        </G>
         <Path d="M6 60.6 C14 61.8 24 62 34 61" stroke={shade(d.scales, -0.4)} strokeWidth={0.9} fill="none" />
         <Path d="M9 63.6 l1.4 -2.4 l1.2 2.6 M14 64.2 l1.2 -2.6 l1.2 2.6" fill="#f6f0e0" />
         <Ellipse cx={8.6} cy={54.4} rx={1.4} ry={0.9} fill="#1a1010" />
-        <Path d="M21 49.6 C24 47.6 29 47.4 33 49" stroke={shade(d.scales, -0.35)} strokeWidth={1.4} fill="none" strokeLinecap="round" />
-        <Path d="M23.6 51 q3 2 6 0" stroke="#1a1010" strokeWidth={1} fill="none" strokeLinecap="round" />
+        <Path d="M24.6 47.6 C27.6 45.8 32 45.8 35.4 47.4" stroke={shade(d.scales, -0.35)} strokeWidth={1.4} fill="none" strokeLinecap="round" />
+        {lid(26.6, 49.2, 5.4, '#1a1010', 'left')}
+        <Path d="M6.4 53 q2 -1.6 4.4 -0.6" stroke={shade(d.scales, -0.45)} strokeWidth={0.7} fill="none" />
         {/* horns, sweeping back from the crown */}
         <Path d="M36.4 48 C39 41 44 35.6 51 33 C46.4 37.6 43 42.6 41.4 49.4 Z" fill={shade(d.horn, -0.16)} />
         <Path d="M31 46.6 C33 39.6 37.6 33.6 44.6 30.4 C40.6 35.4 37.6 40.6 36.4 47.6 Z" fill={d.horn} />
@@ -560,6 +731,13 @@ function dragonArt(kind: DragonKind, id: Id): Art {
     ),
   };
 }
+
+const GRIFFIN_LION = 'M44 60 C48 44 64 36 86 36 C110 36 128 46 132 64 C134 80 126 88 114 88 L56 88 C46 88 41 76 44 60 Z';
+const GRIFFIN_HAUNCH = 'M98 88 C90 76 94 58 110 56 C124 55 132 68 128 80 C127 85 123 88 118 88 Z';
+const GRIFFIN_WING = 'M52 46 C64 30 86 26 112 34 C122 37 128 44 126 52 C116 55 104 58 92 62 C78 66 62 62 52 46 Z';
+const GRIFFIN_CHEST = 'M30 34 C40 30 52 36 56 48 C60 62 58 78 52 88 L30 88 C26 76 26 52 30 34 Z';
+const GRIFFIN_NECK = 'M30 52 C27 42 29 30 35 22 L52 25 C47 34 47 44 54 54 Z';
+const GRIFFIN_HEAD = 'M28 20 C28 12 34 7 42 7 C50 7 55 13 54 21 C53 28 47 32 40 32 C33 32 28 27 28 20 Z';
 
 /** A griffin lying like a sphinx: lion behind, eagle in front, head held up (140 × 92). */
 function griffinArt(id: Id): Art {
@@ -573,9 +751,12 @@ function griffinArt(id: Id): Art {
         {bodyGrad(id('lion'), lion, 0.16, -0.2, [36, 92])}
         {bodyGrad(id('white'), white, 0.05, -0.14, [7, 92])}
         {bodyGrad(id('wing'), wing, 0.15, -0.2, [28, 64])}
+        <ClipPath id={id('lionc')}><Path d={GRIFFIN_LION} /><Path d={GRIFFIN_HAUNCH} /></ClipPath>
+        <ClipPath id={id('whitec')}><Path d={GRIFFIN_CHEST} /><Path d={GRIFFIN_NECK} /><Path d={GRIFFIN_HEAD} /></ClipPath>
+        <ClipPath id={id('wingc')}><Path d={GRIFFIN_WING} /></ClipPath>
       </>
     ),
-    still: shadow(72, 89.6, 66, 3.2),
+    still: <>{shadow(72, 89.6, 66, 3.2)}{contact(80, 90, 52)}</>,
     body: (
       <>
         <Path d="M128 72 C140 80 138 90 124 90.4 L106 90.4" stroke={lion} strokeWidth={3} fill="none" strokeLinecap="round" />
@@ -584,8 +765,17 @@ function griffinArt(id: Id): Art {
         <Path d="M98 88 C90 76 94 58 110 56 C124 55 132 68 128 80 C127 85 123 88 118 88 Z" fill={url(id('lion'))} />
         <Path d="M98 87 C91 76 95 58 110 56 C123 55 131 66 128 78" stroke={shade(lion, -0.3)} strokeWidth={0.9} fill="none" opacity={0.6} />
         <Path d="M96 89.6 C88 89.6 82 89 80 87 C79 85.4 81 84 84 84.2 L98 85 Z" fill={shade(lion, 0.06)} />
+        <G clipPath={url(id('lionc'))}>
+          {ao(id, 90, 64, 34, 6, 0.8)}
+          {ao(id, 56, 70, 8, 16, 0.8)}
+        </G>
         {/* folded wing, rows of feathers along its back */}
         <Path d="M52 46 C64 30 86 26 112 34 C122 37 128 44 126 52 C116 55 104 58 92 62 C78 66 62 62 52 46 Z" fill={url(id('wing'))} />
+        <G clipPath={url(id('wingc'))}>
+          <Path d={scaleRows([50, 26, 128, 46], 4.6)} stroke={shade(wing, 0.3)} strokeWidth={0.5} fill="none" opacity={0.55} />
+          <Path d={hairs(121, [70, 44, 128, 64], 40, 9, () => 112)} stroke={shade(wing, -0.4)} strokeWidth={0.6} fill="none" opacity={0.6} />
+          {glow(id, 86, 32, 26, 4, 0.6)}
+        </G>
         <Path d="M62 44 C76 36 96 34 116 40 M70 52 C84 44 102 42 122 47" stroke={shade(wing, 0.28)} strokeWidth={0.9} fill="none" />
         {[[96, 60], [104, 58], [112, 56], [120, 53], [88, 62]].map(([x, y]) => (
           <Path key={x} d={`M${x - 6} ${y - 8} q2 6 6 8`} stroke={shade(wing, -0.35)} strokeWidth={0.8} fill="none" />
@@ -608,12 +798,23 @@ function griffinArt(id: Id): Art {
         <Path d="M30.6 14.6 C24 13.6 18 17 17 23 C16.6 27 18 30 20 31 C20 27 22 25 25 24.2 C28 24 31 25 33 26 Z" fill={gold} />
         <Path d="M17 23 C16.6 27 18 30 20 31 C19.6 28.4 19.6 26.6 20.6 25.4 Z" fill="#3a2a10" />
         <Path d="M30 15 C31.4 18 31.6 22 30.6 25" stroke={shade(gold, -0.3)} strokeWidth={0.7} fill="none" />
+        <G clipPath={url(id('whitec'))}>
+          <Path d={scaleRows([24, 34, 60, 90], 4)} stroke="#c8bfae" strokeWidth={0.4} fill="none" opacity={0.3} />
+          {ao(id, 46, 33, 10, 5, 0.35)}
+          {ao(id, 52, 56, 6, 14, 0.25)}
+          {glow(id, 42, 9, 9, 3, 0.7)}
+        </G>
         <Path d="M35 14.4 C38 12.6 42 12.6 45 14" stroke="#b8ac98" strokeWidth={1.2} fill="none" strokeLinecap="round" />
-        <Path d="M36 16.6 q3 2 6 0" stroke="#2a2018" strokeWidth={1} fill="none" strokeLinecap="round" />
+        {lid(35.4, 15.8, 5.2, '#2a2018', 'left')}
       </>
     ),
   };
 }
+
+const UNI_BODY = 'M40 70 C44 54 60 48 84 48 C108 48 126 56 130 72 C132 88 124 96 112 96 L54 96 C44 96 38 84 40 70 Z';
+const UNI_HAUNCH = 'M96 96 C88 84 92 66 108 64 C122 63 130 76 126 88 C125 93 121 96 116 96 Z';
+const UNI_NECK = 'M68 54 C57 50 47 39 45 24 L60 17 C62 31 70 43 82 49 Z';
+const UNI_HEAD = 'M60 16 C53 9.6 43 9.6 36 14 C29 18.6 22 25 17.6 30.6 C15 34 15.4 38.6 18.6 40.2 C21.6 41.6 26 40.4 30 38.4 C33.4 40.2 38 40.2 42 37.8 C47.4 34.6 54 30.4 60.6 26 Z';
 
 /** A unicorn lying with its legs folded, head up (140 × 100). */
 function unicornArt(id: Id): Art {
@@ -628,9 +829,10 @@ function unicornArt(id: Id): Art {
           <Stop offset="0" stopColor="#fff2b8" />
           <Stop offset="1" stopColor="#d1a23e" />
         </LinearGradient>
+        <ClipPath id={id('coatc')}><Path d={UNI_BODY} /><Path d={UNI_HAUNCH} /><Path d={UNI_NECK} /><Path d={UNI_HEAD} /></ClipPath>
       </>
     ),
-    still: shadow(74, 97.6, 66, 3.2),
+    still: <>{shadow(74, 97.6, 66, 3.2)}{contact(80, 97.8, 50)}</>,
     body: (
       <>
         {/* the tail flows back from its rump and along the floor */}
@@ -651,12 +853,19 @@ function unicornArt(id: Id): Art {
         <Path d="M68 54 C57 50 47 39 45 24 L60 17 C62 31 70 43 82 49 Z" fill={url(id('coat'))} />
         <Path d="M54 14 L58.4 3.4 L61.4 15.4 Z" fill={coat} stroke="#e2dae4" strokeWidth={0.6} />
         <Path d="M56 12.6 L58.2 6.6 L59.6 13.4 Z" fill="#f0c8d6" />
-        <Path d="M60 16 C53 9.6 43 9.6 36 14 C28 19 20 26 16 32 C14 36 16 40.4 20.4 40.4 C26 40.4 32 36.6 38 34.4 C46 32 54 30 60.6 26 Z" fill={url(id('coat'))} />
+        <Path d={UNI_HEAD} fill={url(id('coat'))} />
+        <Path d="M30.4 38.2 C33 34 38 31.6 44 32.6" stroke="#d8d0dc" strokeWidth={0.7} fill="none" />
+        <G clipPath={url(id('coatc'))}>
+          {ao(id, 44, 36, 10, 5, 0.3)}
+          {ao(id, 66, 60, 14, 10, 0.2)}
+          {ao(id, 92, 80, 8, 16, 0.15)}
+          {glow(id, 90, 52, 30, 4, 0.8)}
+        </G>
         <Ellipse cx={19.6} cy={36} rx={4.6} ry={3.8} fill="#efdfe6" />
         <Ellipse cx={18.4} cy={35} rx={1} ry={0.7} fill="#8a6a70" />
         <Path d="M17.6 38.6 q2.4 0.8 4.6 0" stroke="#b8a0aa" strokeWidth={0.6} fill="none" />
-        <Path d="M35 22.6 q3 2 6 0" stroke="#5a4a5a" strokeWidth={1} fill="none" strokeLinecap="round" />
-        <Path d="M35.6 23.6 l-1.2 1.6 M38 24.4 l-0.4 1.8 M40.4 23.8 l0.6 1.6" stroke="#5a4a5a" strokeWidth={0.6} />
+        {lid(40, 19.6, 5.6, '#5a4a5a', 'left')}
+        <Path d="M39 17.8 q3.6 -2 7.6 -0.4" stroke="#d8d0dc" strokeWidth={0.6} fill="none" />
         {/* the spiral horn, rising from its forehead */}
         <Path d="M42.6 14.6 L35 0.8 L49 11.8 Z" fill={url(id('horn'))} />
         {[0.25, 0.45, 0.65].map((t) => (
@@ -665,6 +874,9 @@ function unicornArt(id: Id): Art {
         {/* the mane, from its crown down its neck, and a forelock */}
         {mane.map((c, i) => (
           <Path key={c} d={`M${52 + i * 2} ${12 + i} C${60 + i * 2} ${22 + i * 2} ${66 + i * 2} ${34 + i * 2} ${76 + i} ${50 + i}`} stroke={c} strokeWidth={4} fill="none" strokeLinecap="round" />
+        ))}
+        {mane.map((c, i) => (
+          <Path key={`${c}hl`} d={`M${52.6 + i * 2} ${12.6 + i} C${60.6 + i * 2} ${22.6 + i * 2} ${66.6 + i * 2} ${34.6 + i * 2} ${76.4 + i} ${50 + i}`} stroke="#fff" strokeWidth={0.6} fill="none" opacity={0.55} />
         ))}
         <Path d="M50 12.6 C46 15 44 18.6 45 22.6" stroke={mane[0]} strokeWidth={3} fill="none" strokeLinecap="round" />
       </>
@@ -682,6 +894,7 @@ function kitsuneArt(id: Id): Art {
     defs: (
       <>
         {bodyGrad(id('fur'), fur, 0.02, -0.1, [28, 69])}
+        <ClipPath id={id('bodyc')}><Path d="M30 66 C28 54 38 44 56 42 C74 40 92 46 96 58 C98 64 94 68 86 68 L36 68 C32 68 30 67.6 30 66 Z" /></ClipPath>
         <LinearGradient id={id('tail')} x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor={fur} />
           <Stop offset="0.65" stopColor={fur} />
@@ -690,7 +903,7 @@ function kitsuneArt(id: Id): Art {
         </LinearGradient>
       </>
     ),
-    still: shadow(56, 67.6, 50, 3),
+    still: <>{shadow(56, 67.6, 50, 3)}{contact(56, 68.4, 40)}</>,
     body: (
       <>
         {/* nine bushy tails, all from the one rump */}
@@ -705,6 +918,10 @@ function kitsuneArt(id: Id): Art {
           />
         ))}
         <Path d="M30 66 C28 54 38 44 56 42 C74 40 92 46 96 58 C98 64 94 68 86 68 L36 68 C32 68 30 67.6 30 66 Z" fill={url(id('fur'))} />
+        <G clipPath={url(id('bodyc'))}>
+          {ao(id, 84, 46, 14, 6, 0.25)}
+          {ao(id, 42, 58, 10, 8, 0.3)}
+        </G>
         <Path d="M74 68 C68 62 70 50 82 49 C92 48.6 97 56 95 64" stroke="#d8ccba" strokeWidth={0.9} fill="none" />
         <Path d="M76 69 C70 69 64 68.4 62 67 C61 65.6 63 64.6 66 64.8 L78 65.4 Z" fill={shade(fur, -0.04)} />
         {/* front paws, under its chin */}
@@ -721,7 +938,8 @@ function kitsuneArt(id: Id): Art {
         <Path d="M24 50 C18 50 10 52.4 5 56 C3.4 57.4 4.4 59.2 6.6 59.2 C12 59.6 20 60 27 61 Z" fill={url(id('fur'))} />
         <Ellipse cx={5.2} cy={57.4} rx={1.8} ry={1.4} fill="#2a1a1a" />
         <Path d="M6.4 59.2 Q14 60.6 22 60" stroke="#c8bca8" strokeWidth={0.6} fill="none" />
-        <Path d="M22.6 48.6 q3 1.8 6 0" stroke="#3a2a2a" strokeWidth={1} fill="none" strokeLinecap="round" />
+        {ao(id, 36, 50, 5, 6, 0.2)}
+        {lid(23, 47.6, 5.4, '#3a2a2a', 'left')}
         <Path d="M29.6 47.6 C31.4 46.8 32.8 45.8 33.6 44.4" stroke={mark} strokeWidth={0.9} fill="none" strokeLinecap="round" opacity={0.8} />
         <Path d="M27.4 41 C26.8 42.4 27 43.6 28 44.6 C29 43.6 29.2 42.4 28.6 41 Z" fill={mark} opacity={0.85} />
       </>
@@ -763,10 +981,11 @@ function phoenixArt(id: Id): Art & { flames: [number, number, number][] } {
         <Path d={streamer(2, 76, 8)} fill={url(id('plume'))} />
         {/* body, head and neck as one */}
         <Path d="M28 50 C26 42 30 36 37 36 C44 36 47 42 45 49 C50 56 50 68 46 76 C43 81 38 83 33 82 C27 80 25 72 26 64 C27 58 29 55 28 50 Z" fill={url(id('body'))} />
+        <Path d={scaleRows([26, 46, 48, 82], 3)} stroke="#a82a0a" strokeWidth={0.4} fill="none" opacity={0.45} />
         <Path d="M36 52 C46 52 52 62 49 74 C48 79 45 82 41 84 C38 76 36 64 36 52 Z" fill="#ff8a1f" />
         <Path d="M40 58 C46 60 48 66 47 74 M38.6 64 C43 66 45 70 44 78" stroke="#ffd24a" strokeWidth={1} fill="none" />
         <Path d="M29.4 44 L20 47 L29.6 49.6 Z" fill="#e8b23a" />
-        <Path d="M32 44.6 q2 1.4 4 0" stroke="#5a1a0a" strokeWidth={0.9} fill="none" strokeLinecap="round" />
+        {lid(32, 44.2, 3.8, '#5a1a0a', 'left')}
         {/* a crest of flame-feathers from its crown */}
         {[[-5, -16], [0, -19], [5, -15]].map(([dx, dy]) => (
           <Path key={dx} d={`M${cx - 2} 39 Q${cx + dx - 4} ${36 + dy + 6} ${cx + dx} ${36 + dy} Q${cx + dx + 3} ${36 + dy + 8} ${cx + 3} 39 Z`} fill="#ffb02a" />
@@ -993,7 +1212,9 @@ export function Pet({ kind, scale }: { kind: PetKind; scale: number }) {
   const uid = useId().replace(/:/g, '');
   const id: Id = (n) => `${n}${uid}`;
   const { w, h } = PET_SIZE[kind];
-  const breathe = (art: Art, ms: number, amount?: number, over?: ReactNode) => <Breathing w={w} h={h} scale={scale} ms={ms} amount={amount} art={art} over={over} />;
+  const breathe = (art: Art, ms: number, amount?: number, over?: ReactNode) => (
+    <Breathing w={w} h={h} scale={scale} ms={ms} amount={amount} art={{ ...art, defs: <>{art.defs}{shadeDefs(id)}</> }} over={over} />
+  );
   if (kind in CATS) return breathe(catArt(CATS[kind as CatKind], id), 3600);
   if (kind in DOGS) return breathe(dogArt(DOGS[kind as DogKind], id), 4200);
   if (kind in DRAGONS) return breathe(dragonArt(kind as DragonKind, id), 5200, 0.04, <Smoke x={6} y={52} scale={scale} />);
