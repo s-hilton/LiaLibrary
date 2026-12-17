@@ -579,10 +579,10 @@ function dragonArt(kind: DragonKind, id: Id): Art {
   const d = DRAGONS[kind];
   const ink = inkOf(d.scales);
   const lids = ink;
-  const BODY = 'M44 78 C40 62 52 47 76 45 C100 43 118 51 122 65 C124 73 120 79 112 79 Z';
+  const BODY = 'M34 80 C28 61 42 45 68 43.6 C96 42 118 50 122 65 C124 73 120 80 112 80 Z';
   const HAUNCH = 'M93 79 C87 69 91 57 103 56 C113 55 120 63 118 72 C117 77 113.4 79 109.6 79 Z';
-  const HEAD = 'M11 61 C9 47 19 37 34 37 C49 37 59 47 57 61 C56 71 47 78 34 78 C21 78 12 71 11 61 Z';
-  const ridge: [number, number][] = [[58, 49], [66, 46.4], [74, 45], [82, 44.4], [90, 44.6], [98, 45.6], [106, 48], [113, 51.6], [118.6, 56.6], [126, 67.4], [133, 70.6], [139, 74.6]];
+  const HEAD = 'M11 63.4 C9 49.4 19 39.4 34 39.4 C49 39.4 59 49.4 57 63.4 C56 73.4 47 80.4 34 80.4 C21 80.4 12 73.4 11 63.4 Z';
+  const ridge: [number, number][] = [[52, 47.4], [58, 45.6], [66, 46.4], [74, 45], [82, 44.4], [90, 44.6], [98, 45.6], [106, 48], [113, 51.6], [118.6, 56.6], [126, 67.4], [133, 70.6], [139, 74.6]];
   const wing = (bone: string, membrane: string, fingers: string, col: string) => (
     <G>
       <Path d={membrane} fill={col} {...inked(ink)} />
@@ -600,7 +600,7 @@ function dragonArt(kind: DragonKind, id: Id): Art {
         <ClipPath id={id('head')}><Path d={HEAD} /></ClipPath>
       </>
     ),
-    still: floor(76, 81, 70, 3.4),
+    still: floor(76, 82.4, 70, 3.4),
     body: (
       <>
         {/* wings held up over its back: the far one, then the near one */}
@@ -614,9 +614,11 @@ function dragonArt(kind: DragonKind, id: Id): Art {
           {[[70, 60, 1.4], [78, 55, 1.1], [86, 62, 1.6], [96, 52, 1.2], [104, 62, 1.4], [110, 70, 1.1], [64, 70, 1.2], [80, 70, 1.4]].map(([x, y, r]) => <Circle key={`${x}${y}`} cx={x} cy={y} r={r} fill={shade(d.scales, -0.2)} />)}
           {glow(id, 84, 47, 22, 3.4, 0.5)}
         </G>
-        <Ellipse cx={98} cy={79.6} rx={7.6} ry={3.2} fill={d.scales} {...inked(ink)} />
+        <Path d="M48 60 C58 58 64 66 62.6 80.4 L48 80.4 Z" fill={url(id('scales'))} {...inked(ink)} />
+        <Ellipse cx={98} cy={80.2} rx={7.6} ry={3.2} fill={d.scales} {...inked(ink)} />
         <Path d="M92.4 81.6 l-1 1.6 M96 82.4 l-0.6 1.6 M99.6 82.4 l0 1.6" stroke={d.horn} strokeWidth={1} strokeLinecap="round" />
-        {/* head: horns sweeping back, a crest of little spikes between them */}
+        {/* head, resting on the floor against its shoulder: horns sweeping back, a crest of little spikes between them */}
+        <G transform="translate(0 2.4)">
         <Path d="M20 42 C13 36 12 27 15.6 20 C18 27 22 32 28 37.4 Z" fill={d.horn} {...inked(ink)} />
         <Path d="M46 39 C48 32 52 27.6 58.6 25.6 C56.6 31 54.6 36 52 41.4 Z" fill={d.horn} {...inked(ink)} />
         <Path d="M16.6 30 l3 -1 M17.6 34 l3.4 -1.4 M51 33 l2.4 1.6 M49.6 36.6 l2.4 1.4" stroke={ink} strokeWidth={0.7} strokeLinecap="round" />
@@ -632,11 +634,12 @@ function dragonArt(kind: DragonKind, id: Id): Art {
         {blush(49.4, 66, 3.4, 2, '#ff6a4a')}
         <Path d="M30.6 67 h0.01 M37.4 67 h0.01" stroke={ink} strokeWidth={1.4} strokeLinecap="round" />
         <Path d="M27 71.4 C30.6 74 37.4 74 41 71.4" stroke={ink} strokeWidth={1} fill="none" strokeLinecap="round" />
+        </G>
         {/* front paws with little claws */}
-        {[15, 53].map((x) => (
+        {[13, 56].map((x) => (
           <G key={x}>
-            <Ellipse cx={x} cy={78.6} rx={7.4} ry={3.6} fill={d.scales} {...inked(ink)} />
-            <Path d={`M${x - 4.4} ${81.6} l-1 1.6 M${x - 1} ${82.4} l-0.4 1.6 M${x + 2.6} ${82.2} l0.4 1.6`} stroke={d.horn} strokeWidth={1} strokeLinecap="round" />
+            <Ellipse cx={x} cy={80} rx={7.4} ry={3.6} fill={d.scales} {...inked(ink)} />
+            <Path d={`M${x - 4.4} ${83} l-1 1.6 M${x - 1} ${83.8} l-0.4 1.6 M${x + 2.6} ${83.6} l0.4 1.6`} stroke={d.horn} strokeWidth={1} strokeLinecap="round" />
           </G>
         ))}
       </>
@@ -1091,7 +1094,7 @@ export function Pet({ kind, scale }: { kind: PetKind; scale: number }) {
   );
   if (kind in CATS) return breathe(catArt(CATS[kind as CatKind], id), 3600);
   if (kind in DOGS) return breathe(dogArt(DOGS[kind as DogKind], id), 4200);
-  if (kind in DRAGONS) return breathe(dragonArt(kind as DragonKind, id), 5200, 0.04, <Smoke x={34} y={64} scale={scale} />);
+  if (kind in DRAGONS) return breathe(dragonArt(kind as DragonKind, id), 5200, 0.04, <Sparkles scale={scale} color="#fffbe8" spots={[[8, 30], [14, 14], [62, 22], [4, 50]]} />);
   switch (kind) {
     case 'bunny':
       return breathe(bunnyArt(id), 2400, 0.04);
