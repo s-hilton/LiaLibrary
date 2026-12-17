@@ -11,6 +11,7 @@ import { PALETTES, shade, WOODS, type Design, type RoomItem, type RoomItemKind }
 import { paintingScene } from './paintings';
 import { DRINK_SIZE, drinkItem, isDrinkKind } from './RoomDrinks';
 import { isMoreKind, MORE_ITEM_SIZE, moreItem } from './RoomItemsMore';
+import { isPetKind, Pet, PET_SIZE } from './RoomPets';
 import { FramedPhoto, PHOTO_SIZE, photoSize } from './PhotoFrame';
 import { Fire, LiveFlame, useLoop } from './RoomLife';
 import { isWindowKind, WINDOW_SIZE, windowItem } from './RoomWindows';
@@ -32,6 +33,7 @@ export const ROOM_ITEM_SIZE: Record<RoomItemKind, { w: number; h: number }> = {
   candelabra: { w: 54, h: 150 },
   cat: { w: 74, h: 40 },
   ...MORE_ITEM_SIZE,
+  ...PET_SIZE,
   ...DRINK_SIZE,
   ...WINDOW_SIZE,
   photo_frame: PHOTO_SIZE,
@@ -272,6 +274,7 @@ export function RoomItemArt({ kind, design, scale = 1, item }: { kind: RoomItemK
       break;
     default:
       if (isMoreKind(kind)) ({ art, live, defs } = moreItem(kind, { id, p, wood, scale, clock }));
+      else if (isPetKind(kind)) live = <Pet kind={kind} scale={scale} />;
       else if (isDrinkKind(kind)) ({ art, live, defs } = drinkItem(kind, { id, p, scale }));
       else if (isWindowKind(kind)) ({ art, live, defs } = windowItem(kind, { id, wood, design, scale, clock }));
       else if (kind === 'photo_frame') live = <FramedPhoto frame={item?.frame} photo={item?.photo} landscape={item?.landscape} wood={wood} scale={scale} />;
