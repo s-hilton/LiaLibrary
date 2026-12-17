@@ -917,7 +917,7 @@ export const PET_SIZE: Record<PetKind, { w: number; h: number }> = {
 export const isPetKind = (k: RoomItemKind): k is PetKind => k in PET_SIZE;
 
 /** Something that breathes: a still part (its shadow, a perch), a body that rises and falls, and anything moving over it. */
-function Breathing({ w, h, scale, ms = 3800, amount = 0.045, art, over }: { w: number; h: number; scale: number; ms?: number; amount?: number; art: Art; over?: ReactNode }) {
+function Breathing({ w, h, scale, ms = 3800, amount = 0.045, art, over, footY = h, attached }: { w: number; h: number; scale: number; ms?: number; amount?: number; art: Art; over?: ReactNode; footY?: number; attached?: ReactNode }) {
   const t = useLoop(ms);
   const box = { position: 'absolute' as const, left: 0, top: 0, width: w * scale, height: h * scale };
   return (
@@ -926,11 +926,13 @@ function Breathing({ w, h, scale, ms = 3800, amount = 0.045, art, over }: { w: n
         {art.defs && <Defs>{art.defs}</Defs>}
         {art.still}
       </Svg>
-      <Animated.View style={[box, { transformOrigin: '50% 100%', transform: [{ scaleY: t.interpolate({ inputRange: [0, 0.45, 1], outputRange: [1, 1 + amount, 1] }) }] }]}>
+      <Animated.View style={[box, { transformOrigin: `50% ${(footY / h) * 100}%`, transform: [{ scaleY: t.interpolate({ inputRange: [0, 0.45, 1], outputRange: [1, 1 + amount, 1] }) }] }]}>
         <Svg width={w * scale} height={h * scale} viewBox={`0 0 ${w} ${h}`} style={{ overflow: 'visible' }}>
           {art.defs && <Defs>{art.defs}</Defs>}
           {art.body}
         </Svg>
+        {/* things that grow from the body, like flames on its feathers, rise and fall with it */}
+        {attached}
       </Animated.View>
       {over}
     </>
@@ -1073,8 +1075,9 @@ export function Pet({ kind, scale }: { kind: PetKind; scale: number }) {
   const uid = useId().replace(/:/g, '');
   const id: Id = (n) => `${n}${uid}`;
   const { w, h } = PET_SIZE[kind];
-  const breathe = (art: Art, ms: number, amount?: number, over?: ReactNode) => (
-    <Breathing w={w} h={h} scale={scale} ms={ms} amount={amount} art={{ ...art, defs: <>{art.defs}{shadeDefs(id)}</> }} over={over} />
+  // a bird on a stand breathes from its feet on the bar, so it never lifts off it
+  const breathe = (art: Art, ms: number, amount?: number, over?: ReactNode, footY?: number, attached?: ReactNode) => (
+    <Breathing w={w} h={h} scale={scale} ms={ms} amount={amount} art={{ ...art, defs: <>{art.defs}{shadeDefs(id)}</> }} over={over} footY={footY} attached={attached} />
   );
   if (kind in CATS) return breathe(catArt(CATS[kind as CatKind], id), 3600);
   if (kind in DOGS) return breathe(dogArt(DOGS[kind as DogKind], id), 4200);
@@ -1087,7 +1090,7 @@ export function Pet({ kind, scale }: { kind: PetKind; scale: number }) {
     case 'hedgehog':
       return breathe(hedgehogArt(id), 3000, 0.05);
     case 'parrot':
-      return breathe(parrotArt(id), 3000, 0.012);
+      return breathe(parrotArt(id), 3000, 0.035, undefined, 72);
     case 'goldfish':
       return <Goldfish w={w} h={h} scale={scale} />;
     case 'griffin':
@@ -1098,7 +1101,7 @@ export function Pet({ kind, scale }: { kind: PetKind; scale: number }) {
       return breathe(kitsuneArt(id), 4000, 0.04, <FoxFire scale={scale} spots={[[8, 30], [112, 62]]} />);
     case 'phoenix': {
       const { flames, ...art } = phoenixArt(id);
-      return breathe(art, 3200, 0.015, <PhoenixFlames flames={flames} scale={scale} />);
+      return breathe(art, 3200, 0.035, undefined, 94, <PhoenixFlames flames={flames} scale={scale} />);
     }
   }
   return null;
