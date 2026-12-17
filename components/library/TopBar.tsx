@@ -8,6 +8,7 @@ import { serif } from '@/lib/fonts';
 import { useFriends } from '@/lib/friends';
 import { useLibrary } from '@/lib/library';
 import { useTopBarPadding } from '@/lib/safeArea';
+import { useTourTarget } from '@/lib/tour';
 
 import { PodiumIcon } from './Podium';
 
@@ -17,9 +18,9 @@ import { PodiumIcon } from './Podium';
  */
 const ICON = '#ffffff';
 
-function IconButton({ name, label, color, onPress }: { name: IconName; label: string; color: string; onPress: () => void }) {
+function IconButton({ name, label, color, onPress, tourRef }: { name: IconName; label: string; color: string; onPress: () => void; tourRef?: ReturnType<typeof useTourTarget> }) {
   return (
-    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}>
+    <Pressable ref={tourRef} onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}>
       <Icon name={name} size={26} color={color} />
     </Pressable>
   );
@@ -59,18 +60,25 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
   const { letters } = useFriends();
   const padding = useTopBarPadding();
   const p = PALETTES[design.palette];
+  // The walkthrough points at each of these buttons in turn (lib/tour.tsx).
+  const homeRef = useTourTarget('home', showHome);
+  const discoverRef = useTourTarget('discover');
+  const addRef = useTourTarget('add-book');
+  const friendsRef = useTourTarget('friends');
+  const settingsRef = useTourTarget('settings');
 
   return (
     <View style={[styles.bar, padding]}>
       <View style={styles.side}>
         {showHome && (
           // Your own podium's shape, in silhouette.
-          <Pressable onPress={() => router.navigate('/')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the podium" style={styles.iconButton}>
+          <Pressable ref={homeRef} onPress={() => router.navigate('/')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the podium" style={styles.iconButton}>
             <PodiumIcon style={design.podium.style} size={26} color={ICON} />
           </Pressable>
         )}
       </View>
       <Pressable
+        ref={discoverRef}
         onPress={() => router.push('/discover')}
         accessibilityRole="button"
         accessibilityLabel="Discover new books"
@@ -81,10 +89,11 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
         <Text style={[styles.caption, { color: p.ink }]}>Discover</Text>
       </Pressable>
       <View style={[styles.side, { justifyContent: 'flex-end' }]}>
-        <Pressable onPress={() => router.push('/book/new')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Add a book" style={styles.iconButton}>
+        <Pressable ref={addRef} onPress={() => router.push('/book/new')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Add a book" style={styles.iconButton}>
           <AddBookIcon color={ICON} />
         </Pressable>
         <Pressable
+          ref={friendsRef}
           onPress={() => router.push('/friends')}
           hitSlop={8}
           accessibilityRole="button"
@@ -97,7 +106,7 @@ export function TopBar({ showHome = true }: { showHome?: boolean }) {
             </View>
           )}
         </Pressable>
-        <IconButton color={ICON} name="cog-outline" label="Settings" onPress={() => router.push('/customize')} />
+        <IconButton color={ICON} name="cog-outline" label="Settings" tourRef={settingsRef} onPress={() => router.push('/customize')} />
       </View>
     </View>
   );

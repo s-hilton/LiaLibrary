@@ -10,7 +10,7 @@ import { PodiumArt } from '@/components/library/Podium';
 import { RoomPreview } from '@/components/library/RoomPicture';
 import { CurtainPicker, RugPicker } from '@/components/library/RoomPickers';
 import { Cover } from '@/components/library/Cover';
-import { Body, Button, entries, ErrorText, Field, Heading, Icon, OptionPicker, Page, Section, usePalette } from '@/components/ui';
+import { Body, Button, entries, ErrorText, Field, Heading, Icon, type IconName, OptionPicker, Page, Section, usePalette } from '@/components/ui';
 import { deleteAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
@@ -19,6 +19,7 @@ import { useLibrary } from '@/lib/library';
 import { customShelves, finishedThisYear, shelfLabel, usernameFromName } from '@/lib/queries';
 import { SAMPLE_BOOKS } from '@/lib/sample';
 import { supabase } from '@/lib/supabase';
+import { TOUR_PARTS, useTour } from '@/lib/tour';
 import { CUSTOM_SHELF_COLUMN, CUSTOM_SHELVES, type CustomShelf, type ShelfKey } from '@/lib/types';
 
 const paintOptions = PAINTS.map((x) => ({ id: x.color ?? 'natural', label: x.name }));
@@ -71,6 +72,8 @@ export default function CustomizeScreen() {
       <Heading sub={`@${library?.username}`}>Customize</Heading>
       <ErrorText>{error}</ErrorText>
       {saved && <Body muted>{saved} ✓</Body>}
+
+      <Walkthrough />
 
       <Section title="Library name">
         <Field label="Name" value={name} onChangeText={setName} onSubmitEditing={saveName} />
@@ -269,6 +272,22 @@ export default function CustomizeScreen() {
         <DeleteAccount bookTotal={books.length} />
       </Section>
     </Page>
+  );
+}
+
+/** Watch the walkthrough again: all of it, or just the part you need. Afterwards you're brought back here. */
+function Walkthrough() {
+  const { start } = useTour();
+  return (
+    <Section title="Walkthrough">
+      <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Forgot how something works? Watch the whole tour again, or tap one part to see just that.</Body>
+      <Button label="Watch the whole walkthrough" icon="play-circle-outline" onPress={() => start('all', '/customize')} style={{ alignSelf: 'flex-start' }} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        {TOUR_PARTS.map((part) => (
+          <Button key={part.id} label={part.label} icon={part.icon as IconName} kind="secondary" onPress={() => start(part.id, '/customize')} />
+        ))}
+      </View>
+    </Section>
   );
 }
 

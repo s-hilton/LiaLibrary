@@ -28,7 +28,7 @@ type LibraryState = {
   createLibrary: (name: string, design: Design) => Promise<Library>;
   /** Renames your library, and your username to match (with a few digits if someone else has it). */
   renameLibrary: (name: string) => Promise<Library>;
-  updateLibrary: (patch: Partial<Pick<Library, 'custom_shelf_name' | 'custom_shelf_name_2' | 'custom_shelf_name_3'>>) => Promise<void>;
+  updateLibrary: (patch: Partial<Pick<Library, 'custom_shelf_name' | 'custom_shelf_name_2' | 'custom_shelf_name_3' | 'tour_seen_at'>>) => Promise<void>;
   updateDesign: (change: (d: Design) => Design) => Promise<void>;
   addBook: (input: BookInput, tagIds?: string[]) => Promise<Book>;
   updateBook: (id: string, patch: Partial<BookInput>) => Promise<void>;
