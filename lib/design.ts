@@ -34,8 +34,12 @@ export type RoomItemKind =
   | 'portrait' | 'tapestry' | 'old_map' | 'wreath' | 'wall_shelf' | 'moon_phases' | 'fairy_lights' | 'hanging_plant' | 'sun_mirror'
   | 'floor_lamp' | 'grandfather_clock' | 'desk' | 'chaise' | 'pouf' | 'trunk' | 'harp' | 'telescope' | 'birdcage'
   | 'fern' | 'fiddle_fig' | 'monstera' | 'pampas' | 'dog' | 'gramophone' | 'cauldron' | 'pillar_candles'
-  | 'coffee' | 'tea' | 'teapot' | 'latte' | 'hot_chocolate' | 'matcha_latte' | 'iced_coffee' | 'coffee_to_go' | 'french_press' | 'wine';
-export type RoomItemGroup = 'wall' | 'furniture' | 'plants' | 'lights' | 'curios' | 'drinks';
+  | 'coffee' | 'tea' | 'teapot' | 'latte' | 'hot_chocolate' | 'matcha_latte' | 'iced_coffee' | 'coffee_to_go' | 'french_press' | 'wine'
+  | 'cat_ginger' | 'cat_white' | 'cat_grey' | 'cat_tabby' | 'cat_calico' | 'cat_siamese' | 'cat_tuxedo'
+  | 'dog_golden' | 'dog_black_lab' | 'dog_dachshund' | 'dog_corgi' | 'dog_dalmatian' | 'dog_pug' | 'dog_poodle' | 'dog_husky' | 'dog_beagle'
+  | 'bunny' | 'parrot' | 'goldfish' | 'tortoise' | 'hedgehog'
+  | 'dragon_emerald' | 'dragon_ruby' | 'dragon_midnight' | 'phoenix' | 'griffin' | 'unicorn' | 'kitsune';
+export type RoomItemGroup = 'wall' | 'furniture' | 'plants' | 'lights' | 'curios' | 'pets' | 'magical' | 'drinks';
 export type RugId =
   | 'none' | 'persian' | 'oushak' | 'braided' | 'sheepskin' | 'kilim' | 'moroccan'
   | 'celestial' | 'aubusson' | 'checker' | 'deco_fan' | 'moss' | 'shell';
@@ -396,8 +400,36 @@ export const ROOM_ITEMS: Record<RoomItemKind, { name: string; place: 'wall' | 'f
   gramophone: { name: 'Gramophone', place: 'floor', group: 'curios' },
   birdcage: { name: 'Birdcage', place: 'floor', group: 'curios' },
   cauldron: { name: 'Cauldron', place: 'floor', group: 'curios' },
-  cat: { name: 'Sleeping cat', place: 'floor', group: 'curios' },
-  dog: { name: 'Sleeping dog', place: 'floor', group: 'curios' },
+  cat: { name: 'Black cat', place: 'floor', group: 'pets' },
+  cat_tuxedo: { name: 'Tuxedo cat', place: 'floor', group: 'pets' },
+  cat_ginger: { name: 'Ginger cat', place: 'floor', group: 'pets' },
+  cat_white: { name: 'White cat', place: 'floor', group: 'pets' },
+  cat_grey: { name: 'Grey cat', place: 'floor', group: 'pets' },
+  cat_tabby: { name: 'Tabby cat', place: 'floor', group: 'pets' },
+  cat_calico: { name: 'Calico cat', place: 'floor', group: 'pets' },
+  cat_siamese: { name: 'Siamese cat', place: 'floor', group: 'pets' },
+  dog: { name: 'Sleeping pup', place: 'floor', group: 'pets' },
+  dog_golden: { name: 'Golden retriever', place: 'floor', group: 'pets' },
+  dog_black_lab: { name: 'Black lab', place: 'floor', group: 'pets' },
+  dog_dachshund: { name: 'Dachshund', place: 'floor', group: 'pets' },
+  dog_corgi: { name: 'Corgi', place: 'floor', group: 'pets' },
+  dog_dalmatian: { name: 'Dalmatian', place: 'floor', group: 'pets' },
+  dog_pug: { name: 'Pug', place: 'floor', group: 'pets' },
+  dog_poodle: { name: 'Poodle', place: 'floor', group: 'pets' },
+  dog_husky: { name: 'Husky', place: 'floor', group: 'pets' },
+  dog_beagle: { name: 'Beagle', place: 'floor', group: 'pets' },
+  bunny: { name: 'Lop bunny', place: 'floor', group: 'pets' },
+  parrot: { name: 'Parrot on a perch', place: 'floor', group: 'pets' },
+  goldfish: { name: 'Goldfish bowl', place: 'floor', group: 'pets' },
+  tortoise: { name: 'Tortoise', place: 'floor', group: 'pets' },
+  hedgehog: { name: 'Hedgehog', place: 'floor', group: 'pets' },
+  dragon_emerald: { name: 'Emerald dragon', place: 'floor', group: 'magical' },
+  dragon_ruby: { name: 'Ruby dragon', place: 'floor', group: 'magical' },
+  dragon_midnight: { name: 'Midnight dragon', place: 'floor', group: 'magical' },
+  phoenix: { name: 'Phoenix', place: 'floor', group: 'magical' },
+  griffin: { name: 'Griffin', place: 'floor', group: 'magical' },
+  unicorn: { name: 'Unicorn', place: 'floor', group: 'magical' },
+  kitsune: { name: 'Nine-tailed fox', place: 'floor', group: 'magical' },
   coffee: { name: 'Coffee', place: 'floor', group: 'drinks' },
   tea: { name: 'Cup of tea', place: 'floor', group: 'drinks' },
   teapot: { name: 'Teapot', place: 'floor', group: 'drinks' },
@@ -414,7 +446,9 @@ export const ROOM_ITEM_GROUPS: Record<RoomItemGroup, string> = {
   furniture: 'Furniture',
   plants: 'Plants',
   lights: 'Lights & fire',
-  curios: 'Curios & pets',
+  curios: 'Curios',
+  pets: 'Pets',
+  magical: 'Magical creatures',
   drinks: 'Drinks',
 };
 

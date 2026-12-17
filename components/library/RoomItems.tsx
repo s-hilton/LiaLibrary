@@ -1,7 +1,7 @@
 // Things that can be placed in the podium room: paintings, a mirror, a clock, a window, candles,
-// a fireplace, furniture, a plant, a globe, books and a cat. Each is drawn in its own unit box
+// a fireplace, furniture, a plant, a globe, books, and (from RoomPets) pets and magical creatures. Each is drawn in its own unit box
 // (ROOM_ITEM_SIZE) and scaled; the parts that move (flames, fire, the clock's second hand, the
-// lamp's glow, the plant's leaves, the cat's breathing, the weather) run off looping clocks.
+// lamp's glow, the plant's leaves, the weather) run off looping clocks.
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -11,6 +11,7 @@ import { PALETTES, shade, WOODS, type Design, type RoomItem, type RoomItemKind }
 import { paintingScene } from './paintings';
 import { DRINK_SIZE, drinkItem, isDrinkKind } from './RoomDrinks';
 import { isMoreKind, MORE_ITEM_SIZE, moreItem } from './RoomItemsMore';
+import { isPetKind, Pet, PET_SIZE } from './RoomPets';
 import { FramedPhoto, PHOTO_SIZE, photoSize } from './PhotoFrame';
 import { Fire, LiveFlame, useLoop } from './RoomLife';
 import { isWindowKind, WINDOW_SIZE, windowItem } from './RoomWindows';
@@ -30,8 +31,8 @@ export const ROOM_ITEM_SIZE: Record<RoomItemKind, { w: number; h: number }> = {
   globe: { w: 56, h: 104 },
   book_stack: { w: 60, h: 48 },
   candelabra: { w: 54, h: 150 },
-  cat: { w: 74, h: 40 },
   ...MORE_ITEM_SIZE,
+  ...PET_SIZE,
   ...DRINK_SIZE,
   ...WINDOW_SIZE,
   photo_frame: PHOTO_SIZE,
@@ -267,11 +268,9 @@ export function RoomItemArt({ kind, design, scale = 1, item }: { kind: RoomItemK
         </>
       );
       break;
-    case 'cat':
-      live = <SleepingCat w={w} h={h} scale={scale} />;
-      break;
     default:
       if (isMoreKind(kind)) ({ art, live, defs } = moreItem(kind, { id, p, wood, scale, clock }));
+      else if (isPetKind(kind)) live = <Pet kind={kind} scale={scale} />;
       else if (isDrinkKind(kind)) ({ art, live, defs } = drinkItem(kind, { id, p, scale }));
       else if (isWindowKind(kind)) ({ art, live, defs } = windowItem(kind, { id, wood, design, scale, clock }));
       else if (kind === 'photo_frame') live = <FramedPhoto frame={item?.frame} photo={item?.photo} landscape={item?.landscape} wood={wood} scale={scale} />;
@@ -387,34 +386,3 @@ function SwayingLeaves({ w, h, scale }: { w: number; h: number; scale: number })
 }
 
 /** A cat curled up asleep, breathing slowly. */
-function SleepingCat({ w, h, scale }: { w: number; h: number; scale: number }) {
-  const t = useLoop(3600);
-  const fur = '#3a3330';
-  return (
-    <>
-      <Svg width={w * scale} height={h * scale} viewBox={`0 0 ${w} ${h}`} style={{ position: 'absolute', left: 0, top: 0 }}>
-        <Ellipse cx={w / 2} cy={h - 2} rx={w / 2 - 2} ry={3.5} fill="#000" opacity={0.3} />
-        <Path d={`M${w * 0.12} ${h * 0.86} Q ${w * 0.02} ${h * 0.96} ${w * 0.3} ${h - 3} L${w * 0.86} ${h - 3} Q ${w * 1.02} ${h * 0.9} ${w * 0.8} ${h * 0.86}`} stroke={fur} strokeWidth={6} fill="none" strokeLinecap="round" />
-      </Svg>
-      <Animated.View
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: w * scale,
-          height: h * scale,
-          transformOrigin: '50% 100%',
-          transform: [{ scaleY: t.interpolate({ inputRange: [0, 0.45, 1], outputRange: [1, 1.05, 1] }) }],
-        }}>
-        <Svg width={w * scale} height={h * scale} viewBox={`0 0 ${w} ${h}`}>
-          <Ellipse cx={w * 0.52} cy={h * 0.62} rx={w * 0.4} ry={h * 0.36} fill={fur} />
-          <Ellipse cx={w * 0.46} cy={h * 0.5} rx={w * 0.22} ry={h * 0.16} fill="#4a423e" opacity={0.6} />
-          <Circle cx={w * 0.2} cy={h * 0.6} r={h * 0.25} fill={fur} />
-          <Path d={`M${w * 0.1} ${h * 0.46} L${w * 0.1} ${h * 0.22} L${w * 0.2} ${h * 0.38} Z M${w * 0.22} ${h * 0.38} L${w * 0.3} ${h * 0.2} L${w * 0.32} ${h * 0.44} Z`} fill={fur} />
-          <Path d={`M${w * 0.12} ${h * 0.6} q 3 2 6 0 M${w * 0.22} ${h * 0.6} q 3 2 6 0`} stroke="#c9b88a" strokeWidth={1} fill="none" />
-          <Path d={`M${w * 0.8} ${h * 0.82} Q ${w * 0.6} ${h * 0.98} ${w * 0.3} ${h * 0.86}`} stroke="#2a2422" strokeWidth={5} fill="none" strokeLinecap="round" />
-        </Svg>
-      </Animated.View>
-    </>
-  );
-}

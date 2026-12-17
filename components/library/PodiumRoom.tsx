@@ -93,14 +93,17 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
   // window when that's wider (the wall carries on to the sides). Both depend on height alone.
   const roomW = size.height ? roomWidth(size.height) : size.width;
   const stageW = Math.max(size.width, roomW);
-  const scrolls = stageW > size.width + 1;
+  // What scrolls: the stage as it's drawn. While decorating it's shrunk, so the scrolling shrinks with
+  // it and stops at the ends of the room rather than running on past them into bare wall.
+  const contentW = Math.max(size.width, stageW * zoom);
+  const scrolls = contentW > size.width + 1;
   const scroller = useRef<ScrollViewInstance>(null);
   const scrollX = useRef(0);
   const [topH, setTopH] = useState(0);
   /** Whether there's more room to the left or right, once you've scrolled; until then you're in the middle. */
   const [scrolledEdges, setEdges] = useState<{ left: boolean; right: boolean } | null>(null);
   const edges = scrolls ? (scrolledEdges ?? { left: true, right: true }) : { left: false, right: false };
-  const centre = (stageW - size.width) / 2;
+  const centre = (contentW - size.width) / 2;
   // Start (and stay, as the window changes) looking at the middle of the room, where the podium is.
   useEffect(() => {
     scrollX.current = centre;
@@ -108,18 +111,17 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
   }, [centre, scrolls]);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrollX.current = e.nativeEvent.contentOffset.x;
-    const next = { left: scrollX.current > 8, right: scrollX.current < stageW - size.width - 8 };
+    const next = { left: scrollX.current > 8, right: scrollX.current < contentW - size.width - 8 };
     if (next.left !== scrolledEdges?.left || next.right !== scrolledEdges?.right) setEdges(next);
   };
   /** Scroll most of a screen's width to one side. */
   const look = (dir: -1 | 1) =>
-    scroller.current?.scrollTo({ x: Math.max(0, Math.min(stageW - size.width, scrollX.current + dir * size.width * 0.6)), animated: true });
+    scroller.current?.scrollTo({ x: Math.max(0, Math.min(contentW - size.width, scrollX.current + dir * size.width * 0.6)), animated: true });
   const roomLeft = (stageW - roomW) / 2;
+  /** Where a point on screen (scrolled into view) is in the room, as a fraction of its width. */
+  const inRoom = (screenX: number) => (stageW / 2 + (scrollX.current + screenX - contentW / 2) / zoom - roomLeft) / roomW;
   /** The part of the room's width on screen, as fractions of it. */
-  const visibleRange = () => ({
-    from: Math.max(0, (scrollX.current - roomLeft) / roomW),
-    to: Math.min(1, (scrollX.current + size.width - roomLeft) / roomW),
-  });
+  const visibleRange = () => ({ from: Math.max(0, inRoom(0)), to: Math.min(1, inRoom(size.width)) });
 
   const items = (
     <RoomItemsLayer
@@ -152,13 +154,16 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
         horizontal
         // While a decoration is being dragged, a sideways drag moves it rather than the view.
         scrollEnabled={scrolls && !(decorating && draggingItem)}
+        // and it doesn't bounce past the ends of the room while you're arranging it
+        bounces={!decorating}
+        overScrollMode={decorating ? 'never' : 'auto'}
         showsHorizontalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={32}
         contentOffset={{ x: centre, y: 0 }}
         style={StyleSheet.absoluteFill}
-        contentContainerStyle={{ width: stageW, height: size.height }}>
-      <View style={{ position: 'absolute', left: 0, top: 0, width: stageW, height: size.height, transformOrigin: '50% 0%', transform: [{ translateY: decorTop }, { scale: zoom }] }}>
+        contentContainerStyle={{ width: contentW, height: size.height }}>
+      <View style={{ position: 'absolute', left: (contentW - stageW) / 2, top: 0, width: stageW, height: size.height, transformOrigin: '50% 0%', transform: [{ translateY: decorTop }, { scale: zoom }] }}>
       {/* The far wall: where you walk in from the door. */}
       {stageW > 0 && (
         <Depth fill scale={WALL_SCALE} enterZoom={0.3}>
