@@ -68,7 +68,13 @@ export const TOUR: Record<TourPart, TourStep[]> = {
       route: '/',
       target: 'podium',
       title: 'Keep track of your progress',
-      body: 'Tap the open book on the podium to write down how far you’ve got. You can use either the page you’re on (“Page number”) or how much you’ve read (“Percentage”). Pick whichever is easier, then tap “Save progress”.\n\nWhen you finish the book, tap “Finished!” and it moves to your Read bookcase by itself.\n\nReading more than one book? The others float above the podium. Tap one to swap it in.',
+      body: 'Tap the open book on the podium to write down how far you’ve got. Pick whichever way is easiest:\n\n• “Page number”: the page you’re on\n• “Percentage”: how much you’ve read\n• “Time”: how much time is left, or how long you’ve read so far (great for audiobooks)\n\nThen tap “Save progress”.',
+    },
+    {
+      route: '/',
+      target: 'podium',
+      title: 'Finished a book?',
+      body: 'Tap the open book on the podium, then tap “Finished!”. The book moves to your Read bookcase by itself.\n\nReading more than one book? The others float above the podium. Tap one to swap it in.',
     },
     {
       route: '/',

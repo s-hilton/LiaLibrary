@@ -9,7 +9,7 @@ import { BookCover } from '@/components/library/BookOnPodium';
 import { Body, Button, ErrorText, Flames, Heading, Stars, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
 import { today, useLibrary } from '@/lib/library';
-import { customShelves, progressPercent, shelfLabel } from '@/lib/queries';
+import { customShelves, hasProgress, progressLabel, shelfLabel } from '@/lib/queries';
 import { isReleaseDate, isReleased, releaseLabel, releasePatch, useToday } from '@/lib/releases';
 import { READARK_URL } from '@/lib/spice';
 
@@ -71,7 +71,6 @@ export default function BookScreen() {
 
   const reading = book.status === 'reading';
   const onPodium = lib.currentBook?.id === book.id;
-  const pct = progressPercent(book);
   const tagNames = book.tagIds.map((t) => lib.tags.find((x) => x.id === t)?.name).filter(Boolean);
   const statusName = shelfLabel(book.status, lib.library);
 
@@ -128,7 +127,7 @@ export default function BookScreen() {
                     </Text>
                   </Body>
                 ))}
-              {reading && pct != null && <Body muted>Progress: {book.progress_page != null ? `page ${book.progress_page}` : `${Math.round(pct)}%`}</Body>}
+              {reading && hasProgress(book) && <Body muted>Progress: {progressLabel(book)}</Body>}
             </View>
           </View>
           {tagNames.length > 0 && <Body muted style={{ marginTop: 12 }}>Tags: {tagNames.join(', ')}</Body>}

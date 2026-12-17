@@ -3,6 +3,7 @@
 // The same book may sit on different bookcases, but never twice on one, unless the copies are
 // different versions: a different edition ("Special edition", "Signed"), set on the book or named
 // in its title.
+import { hasProgress } from './queries';
 import type { Book } from './types';
 
 /** Words that make a bracketed part of a title name a version rather than a series. */
@@ -45,7 +46,7 @@ export function duplicateGroups(books: Book[]): Book[][] {
 
 /** How much a copy holds, to keep the fullest one. */
 const richness = (b: Book) =>
-  (b.cover_url ? 2 : 0) + (b.rating != null ? 2 : 0) + (b.progress_page != null || b.progress_percent != null ? 2 : 0) +
+  (b.cover_url ? 2 : 0) + (b.rating != null ? 2 : 0) + (hasProgress(b) ? 2 : 0) +
   b.tagIds.length + (b.spice != null ? 1 : 0) + (b.genre ? 1 : 0) + (b.total_pages ? 1 : 0) + (b.finished_on ? 1 : 0) + (b.owned ? 1 : 0) + (b.signed ? 1 : 0);
 
 /**
@@ -85,6 +86,9 @@ export function planMerge(group: Book[], podiumId: string | null) {
   if (latest && latest.id !== keep.id) {
     patch.progress_page = latest.progress_page;
     patch.progress_percent = latest.progress_percent;
+    patch.progress_minutes = latest.progress_minutes;
+    patch.progress_time_kind = latest.progress_time_kind;
+    if (latest.total_minutes != null) patch.total_minutes = latest.total_minutes;
     patch.progress_updated_at = latest.progress_updated_at;
   }
   const tagIds = [...new Set([keep, ...drop].flatMap((b) => b.tagIds))];

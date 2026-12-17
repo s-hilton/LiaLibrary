@@ -32,6 +32,11 @@ export type Book = {
   total_pages: number | null;
   progress_page: number | null;
   progress_percent: number | null;
+  /** Progress as time (audiobooks, or going by the clock): minutes left to go, or minutes in. */
+  progress_minutes: number | null;
+  progress_time_kind: 'left' | 'elapsed' | null;
+  /** How long the whole book is, in minutes, if you said: turns time into a percentage. */
+  total_minutes: number | null;
   progress_updated_at: string | null;
   cover_url: string | null;
   /** When a cover was last looked for and none found. */
