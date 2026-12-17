@@ -214,8 +214,11 @@ const Ctx = createContext<TourState | null>(null);
 export function TourProvider({ children, onFinished }: PropsWithChildren<{ onFinished?: (part: TourPart | 'all') => void }>) {
   const [running, setRunning] = useState<Running | null>(null);
   const targets = useRef(new Map<TourTarget, Set<Measure>>());
+  // The latest onFinished, kept up to date after each render (not during it).
   const finished = useRef(onFinished);
-  finished.current = onFinished;
+  useEffect(() => {
+    finished.current = onFinished;
+  }, [onFinished]);
 
   const register = useCallback((target: TourTarget, measure: Measure) => {
     const set = targets.current.get(target) ?? new Set();
@@ -246,13 +249,10 @@ export function TourProvider({ children, onFinished }: PropsWithChildren<{ onFin
 
   const start = useCallback((part: TourPart | 'all', returnTo?: TourStep['route']) => setRunning({ part, steps: tourSteps(part), index: 0, returnTo }), []);
   const go = useCallback((index: number) => setRunning((r) => (r ? { ...r, index: Math.max(0, Math.min(index, r.steps.length - 1)) } : r)), []);
-  const current = useRef(running);
-  current.current = running;
   const stop = useCallback(() => {
-    const r = current.current;
     setRunning(null);
-    if (r) finished.current?.(r.part);
-  }, []);
+    if (running) finished.current?.(running.part);
+  }, [running]);
 
   const value = useMemo<TourState>(() => ({ running, start, go, stop, locate, register }), [running, start, go, stop, locate, register]);
 
