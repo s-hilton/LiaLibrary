@@ -1,9 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PALETTES, shade, type Palette } from '@/lib/design';
+import { useTopRoom } from '@/lib/safeArea';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
 
@@ -14,17 +15,49 @@ export function usePalette(): Palette {
   return PALETTES[useLibrary().design.palette];
 }
 
-/** Scrollable parchment page used by every non-room screen. */
-export function Page({ children, contentStyle }: PropsWithChildren<{ contentStyle?: StyleProp<ViewStyle> }>) {
+/**
+ * Scrollable parchment page used by every non-room screen. `noHeader`: the screen has no header bar
+ * above it, so the page keeps its own room clear of the top of the screen.
+ */
+export function Page({ children, contentStyle, noHeader }: PropsWithChildren<{ contentStyle?: StyleProp<ViewStyle>; noHeader?: boolean }>) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  const top = useTopRoom();
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: p.wall }}
-      contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 32 }, contentStyle]}
+      contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 32 }, noHeader && { paddingTop: top }, contentStyle]}
       keyboardShouldPersistTaps="handled">
       <View style={[styles.sheet, { backgroundColor: p.paper }]}>{children}</View>
     </ScrollView>
+  );
+}
+
+/**
+ * A full-screen form with no header bar (signing in, creating an account, setting up the library):
+ * what you read and fill in sits in the middle of the screen, well clear of the top, and the buttons
+ * sit along the bottom, where a thumb reaches them easily.
+ */
+export function FormScreen({ children, footer }: PropsWithChildren<{ footer: ReactNode }>) {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  const top = useTopRoom();
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.wall }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.page, { flexGrow: 1, justifyContent: 'center', paddingTop: top, paddingBottom: 16 }]}
+        keyboardShouldPersistTaps="handled">
+        <View style={[styles.sheet, { backgroundColor: p.paper }]}>{children}</View>
+      </ScrollView>
+      <View
+        style={[
+          styles.footer,
+          { backgroundColor: p.paper, borderTopColor: shade(p.paper, -0.12), paddingBottom: insets.bottom + 14, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 },
+        ]}>
+        <View style={styles.footerInner}>{footer}</View>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -208,6 +241,8 @@ const styles = StyleSheet.create({
   half: { position: 'absolute', top: 0, bottom: 0, width: '50%' },
   page: { padding: 16, alignItems: 'center' },
   sheet: { width: '100%', maxWidth: 720, borderRadius: 14, padding: 18 },
+  footer: { borderTopWidth: 1, paddingTop: 12 },
+  footerInner: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 8 },
   heading: { fontFamily: serif, fontSize: 26, fontWeight: '700' },
   sub: { opacity: 0.65, marginTop: 4, fontSize: 14 },
   section: { marginTop: 18 },

@@ -22,6 +22,7 @@ import { useDecoratingTray } from '@/lib/decoratingNow';
 import { useFriends } from '@/lib/friends';
 import { useLibrary } from '@/lib/library';
 import { justReleased, useToday } from '@/lib/releases';
+import { useTopRoom } from '@/lib/safeArea';
 import { useDecorUndo } from '@/lib/useDecorUndo';
 import { readingNow, type Visit } from '@/lib/visit';
 
@@ -70,8 +71,14 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
   }
   const [selected, setSelected] = useState<string | null>(null);
   const [trayH, setTrayH] = useState(0);
-  // While decorating, the room shrinks a little so all of it shows above the tray.
-  const zoom = decorating && trayH && size.height ? Math.max(0.5, (size.height - trayH - 8) / size.height) : 1;
+  /** A decoration is being dragged: the room holds still meanwhile. */
+  const [draggingItem, setDraggingItem] = useState(false);
+  const topRoom = useTopRoom();
+  // While decorating, the top bar steps aside and the room shrinks a little so all of it shows between
+  // the tray and the top of the screen, with the top of the room well clear of the status bar, notch
+  // and Dynamic Island, where things can't be picked up.
+  const decorTop = decorating ? topRoom : 0;
+  const zoom = decorating && trayH && size.height ? Math.max(0.5, (size.height - trayH - 8 - decorTop) / size.height) : 1;
   const featureShown = !design.roomHide.feature;
   // The backdrop is drawn a little larger than the screen, so its floor line on screen is a little lower.
   const floorOnScreen = size.height ? wallLineOnScreen(size.height) / size.height : 0.75;
@@ -123,6 +130,7 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
       zoom={zoom}
       selected={selected}
       onSelect={setSelected}
+      onDragging={setDraggingItem}
       onMove={(moves) =>
         // One brought forward or sent back keeps its place among the others as it moves up or down.
         save((d) => ({ ...d, roomItems: d.roomItems.map((it) => { const m = moves.find((mv) => mv.id === it.id); return m ? { ...it, x: m.x, y: m.y, ...(it.z != null ? { z: it.z + (m.y - it.y) } : {}) } : it; }) }))
@@ -142,15 +150,15 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
       <ScrollView
         ref={scroller}
         horizontal
-        // While a decoration is picked up, a sideways drag moves it rather than the view.
-        scrollEnabled={scrolls && !(decorating && selected)}
+        // While a decoration is being dragged, a sideways drag moves it rather than the view.
+        scrollEnabled={scrolls && !(decorating && draggingItem)}
         showsHorizontalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={32}
         contentOffset={{ x: centre, y: 0 }}
         style={StyleSheet.absoluteFill}
         contentContainerStyle={{ width: stageW, height: size.height }}>
-      <View style={{ position: 'absolute', left: 0, top: 0, width: stageW, height: size.height, transformOrigin: '50% 0%', transform: [{ scale: zoom }] }}>
+      <View style={{ position: 'absolute', left: 0, top: 0, width: stageW, height: size.height, transformOrigin: '50% 0%', transform: [{ translateY: decorTop }, { scale: zoom }] }}>
       {/* The far wall: where you walk in from the door. */}
       {stageW > 0 && (
         <Depth fill scale={WALL_SCALE} enterZoom={0.3}>
@@ -235,7 +243,8 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
         <FriendLetters letters={letters} width={size.width} height={size.height} to={library?.name ?? 'you'} palette={p} onAccept={(f) => accept(f.user_id)} onDecline={(f) => remove(f.user_id)} />
       )}
       {!decorating && <ReleaseBubbles books={newlyOut} width={size.width} height={size.height} top={topH} palette={p} onPop={(b) => popBubble(b.id)} />}
-      <View pointerEvents="box-none" style={styles.topBar} onLayout={(e) => setTopH(e.nativeEvent.layout.height)}>
+      {/* Hidden (but kept, so the room keeps its layout) while decorating: things near the top stay reachable. */}
+      <View pointerEvents={decorating ? 'none' : 'box-none'} style={[styles.topBar, decorating && { opacity: 0 }]} onLayout={(e) => setTopH(e.nativeEvent.layout.height)}>
         {visit ? visit.topBar : <TopBar showHome={false} />}
       </View>
       {/* There's more of the room to this side: swipe, or tap the arrow (handy with a mouse). */}

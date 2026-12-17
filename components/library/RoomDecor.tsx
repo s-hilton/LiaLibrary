@@ -2,7 +2,7 @@
 // and the rest, drag them where they should go, resize, flip or remove them, choose the rug and
 // curtains, and take out or bring back the theme's own centrepiece.
 import { useRef, useState } from 'react';
-import { type GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type GestureResponderEvent, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -29,6 +29,8 @@ type LayerProps = {
   onSelect: (id: string | null) => void;
   /** Items moved to new places (a table may carry the drinks on it). */
   onMove: (moves: { id: string; x: number; y: number }[]) => void;
+  /** A decoration is being dragged (true) or let go (false): the room shouldn't scroll meanwhile. */
+  onDragging?: (on: boolean) => void;
 };
 
 type Room = { width: number; height: number; unit: number };
@@ -77,7 +79,7 @@ export function restack(all: RoomItem[], id: string, dir: 1 | -1, room: Room): n
 }
 
 /** Every placed item, nearer ones drawn in front (see drawOrder). Fills its parent. */
-export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, selected, onSelect, onMove }: LayerProps) {
+export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, selected, onSelect, onMove, onDragging }: LayerProps) {
   if (width <= 0) return null;
   const room = { width, height, unit: roomUnit(width) };
   const { items, under } = drawOrder(design.roomItems, room);
@@ -96,42 +98,64 @@ export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, se
   return (
     <View pointerEvents={decorating ? 'box-none' : 'none'} style={StyleSheet.absoluteFill}>
       {items.map((it) => (
-        <PlacedItem key={it.id} item={it} design={design} width={width} height={height} decorating={decorating} zoom={zoom} selected={it.id === selected} onSelect={onSelect} onMove={move} />
+        <PlacedItem key={it.id} item={it} design={design} width={width} height={height} decorating={decorating} zoom={zoom} selected={it.id === selected} onSelect={onSelect} onMove={move} onDragging={onDragging} />
       ))}
     </View>
   );
 }
 
-function PlacedItem({ item, design, width, height, decorating, zoom = 1, selected, onSelect, onMove }: { item: RoomItem; onMove: (id: string, x: number, y: number) => void } & Omit<LayerProps, 'selected' | 'onMove'> & { selected: boolean }) {
+/** How far a finger may wander and still count as a tap. */
+const TAP_SLOP = 8;
+
+/**
+ * A decoration in the room. While decorating, a tap picks it; only the picked one can be dragged, so
+ * a swipe that starts on (or crosses) any other just looks around the room, and nothing moves that
+ * you didn't mean to move.
+ */
+function PlacedItem({ item, design, width, height, decorating, zoom = 1, selected, onSelect, onMove, onDragging }: { item: RoomItem; onMove: (id: string, x: number, y: number) => void } & Omit<LayerProps, 'selected' | 'onMove'> & { selected: boolean }) {
   const scale = roomUnit(width) * item.scale;
   const { w, h } = itemSize(item.kind, item);
   const [drag, setDrag] = useState({ dx: 0, dy: 0 });
-  // Where the current drag started, in page coordinates.
+  // Where the current touch started, in page coordinates, and whether it is dragging the picked one.
   const start = useRef<{ x: number; y: number } | null>(null);
+  const dragging = useRef(false);
   const delta = (e: GestureResponderEvent) => {
     const from = start.current ?? { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
     return { dx: (e.nativeEvent.pageX - from.x) / zoom, dy: (e.nativeEvent.pageY - from.y) / zoom };
   };
+  const end = () => {
+    start.current = null;
+    setDrag({ dx: 0, dy: 0 });
+    if (dragging.current) onDragging?.(false);
+    dragging.current = false;
+  };
   const handlers = {
     onStartShouldSetResponder: () => true,
-    onMoveShouldSetResponder: () => true,
-    onResponderTerminationRequest: () => false,
+    // Not the one picked: give the touch up to the room's scrolling as soon as it asks.
+    onResponderTerminationRequest: () => !dragging.current,
     onResponderGrant: (e: GestureResponderEvent) => {
       start.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-      onSelect(item.id);
+      if (selected) {
+        dragging.current = true;
+        onDragging?.(true);
+      }
     },
-    onResponderMove: (e: GestureResponderEvent) => setDrag(delta(e)),
+    onResponderMove: (e: GestureResponderEvent) => {
+      if (dragging.current) setDrag(delta(e));
+    },
     onResponderRelease: (e: GestureResponderEvent) => {
       const { dx, dy } = delta(e);
-      start.current = null;
-      setDrag({ dx: 0, dy: 0 });
-      if (Math.abs(dx) + Math.abs(dy) < 3) return;
+      const wasDragging = dragging.current;
+      end();
+      const moved = Math.abs(dx * zoom) + Math.abs(dy * zoom);
+      if (!wasDragging) {
+        if (moved < TAP_SLOP) onSelect(item.id); // a tap picks it; a swipe was only looking around
+        return;
+      }
+      if (moved < 3) return;
       onMove(item.id, Math.max(0.02, Math.min(0.98, item.x + dx / width)), Math.max(0.12, Math.min(1, item.y + dy / height)));
     },
-    onResponderTerminate: () => {
-      start.current = null;
-      setDrag({ dx: 0, dy: 0 });
-    },
+    onResponderTerminate: end,
   };
 
   return (
@@ -145,6 +169,8 @@ function PlacedItem({ item, design, width, height, decorating, zoom = 1, selecte
         width: w * scale,
         height: h * scale,
         transform: item.flip ? [{ scaleX: -1 }] : undefined,
+        // In a browser, a finger on the picked one drags it rather than scrolling the room.
+        ...(decorating && selected && Platform.OS === 'web' ? ({ touchAction: 'none' } as object) : null),
       }}>
       <RoomItemArt kind={item.kind} design={design} scale={scale} item={item} />
       {decorating && <View pointerEvents="none" style={[styles.outline, selected ? styles.outlineOn : null]} />}
@@ -249,7 +275,7 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
         </View>
       ) : (
         <Text style={{ color: p.paperInk, opacity: 0.75, marginBottom: 6 }}>
-          {tab === 'rugs' ? 'Pick a rug for the floor:' : tab === 'curtains' ? 'Hang curtains at the windows, in any fabric:' : 'Drag things to move them, tap one to resize it, put it in front of or behind things, or remove it, or add more:'}
+          {tab === 'rugs' ? 'Pick a rug for the floor:' : tab === 'curtains' ? 'Hang curtains at the windows, in any fabric:' : 'Tap a thing to pick it, then drag it to move it, resize it, put it in front of or behind things, or remove it. Swipe anywhere else to look around. Or add more:'}
         </Text>
       )}
       {chosen?.kind === 'photo_frame' && (
