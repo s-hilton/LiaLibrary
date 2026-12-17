@@ -17,12 +17,12 @@ const CARRY_MS = 900; // the envelope comes down to the floor in front of the do
 const SLIP_MS = 750; // and slides under it
 const DONE_MS = 1600; // "on its way" shows this long before it closes by itself
 
-/** Their door: they haven't let you in yet, so you don't know what it looks like; a plain, friendly one. */
-const THEIR_DOOR = resolveDesign(undefined).door;
+/** The library you're writing to; door is their front door as search found it. */
+type Recipient = { name: string; username: string; door?: Pick<Partial<Design>, 'vibe' | 'door'> | null };
 
 type Props = {
   /** The library you're writing to, or null when no letter is being sent. */
-  to: { name: string; username: string } | null;
+  to: Recipient | null;
   /** Your own library, signing the letter, and whose colours the scene is in. */
   from: { name: string; username: string };
   design: Design;
@@ -37,10 +37,12 @@ export function SendLetter({ to, from, design, onDone }: Props) {
   );
 }
 
-function Scene({ to, from, design, onDone }: { to: { name: string; username: string }; from: { name: string; username: string }; design: Design; onDone: () => void }) {
+function Scene({ to, from, design, onDone }: { to: Recipient; from: { name: string; username: string }; design: Design; onDone: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
   const { reduced } = useMotion();
   const p = PALETTES[design.palette];
+  // Their own front door, as search found it (a plain, friendly one if it isn't known).
+  const [theirDoor] = useState(() => resolveDesign(to.door ?? undefined).door);
   const [fold] = useState(() => new Animated.Value(reduced ? 1 : 0));
   const [seal] = useState(() => new Animated.Value(reduced ? 1 : 0));
   const [carry] = useState(() => new Animated.Value(reduced ? 1 : 0));
@@ -93,7 +95,7 @@ function Scene({ to, from, design, onDone }: { to: { name: string; username: str
       {/* their door, on the floor */}
       <View style={[styles.floor, { top: floorY, backgroundColor: p.floor }]} />
       <View style={{ position: 'absolute', left: (W - doorW) / 2, top: doorTop }}>
-        <DoorPreview design={{ ...design, door: THEIR_DOOR }} width={doorW} name={to.name} />
+        <DoorPreview design={{ ...design, door: theirDoor }} width={doorW} name={to.name} />
       </View>
       <View style={[styles.step, { left: (W - doorW) / 2 - 8, top: floorY - 2, width: doorW + 16 }]} />
 
@@ -147,7 +149,7 @@ function Scene({ to, from, design, onDone }: { to: { name: string; username: str
       <Animated.View
         pointerEvents="none"
         style={{ position: 'absolute', left: (W - doorW) / 2, top: doorTop, width: doorW, height: doorH, overflow: 'hidden', opacity: slip.interpolate({ inputRange: [0, 0.01, 1], outputRange: [0, 1, 1] }) }}>
-        <DoorPreview design={{ ...design, door: THEIR_DOOR }} width={doorW} name={to.name} />
+        <DoorPreview design={{ ...design, door: theirDoor }} width={doorW} name={to.name} />
       </Animated.View>
 
       {finished && (

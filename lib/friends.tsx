@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { AppState, Platform } from 'react-native';
 
 import { useAuth } from './auth';
+import type { Design } from './design';
 import { supabase } from './supabase';
 
 export type Friendship = {
@@ -23,6 +24,8 @@ export type FoundLibrary = {
   name: string;
   username: string;
   friendship: 'none' | 'sent' | 'received' | 'friends';
+  /** Their front door and the vibe it falls back on (the rest of their design stays private). */
+  door?: Pick<Partial<Design>, 'vibe' | 'door'> | null;
 };
 
 type FriendsState = {

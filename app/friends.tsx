@@ -19,7 +19,7 @@ export default function FriendsScreen() {
   const { library, design } = useLibrary();
   const p = usePalette();
   // The letter being sent: it folds into an envelope and slips under their door.
-  const [sending, setSending] = useState<{ name: string; username: string } | null>(null);
+  const [sending, setSending] = useState<{ name: string; username: string; door?: FoundLibrary['door'] } | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ q: string; found: FoundLibrary[] } | null>(null);
   const [searching, setSearching] = useState(false);
@@ -112,7 +112,7 @@ export default function FriendsScreen() {
                 ) : state === 'received' ? (
                   <Button label="Accept" icon="email-open-outline" busy={busy === r.user_id} onPress={() => run(r.user_id, () => accept(r.user_id), 'Couldn’t accept')} />
                 ) : (
-                  <Button label="Add friend" icon="account-plus-outline" busy={busy === r.user_id} onPress={() => run(r.user_id, async () => { await sendRequest(r.user_id); setSending({ name: r.name, username: r.username }); }, 'Couldn’t send the request')} />
+                  <Button label="Add friend" icon="account-plus-outline" busy={busy === r.user_id} onPress={() => run(r.user_id, async () => { await sendRequest(r.user_id); setSending({ name: r.name, username: r.username, door: r.door }); }, 'Couldn’t send the request')} />
                 );
               return row(`found-${r.user_id}`, r.name, r.username, right, state === 'friends' ? () => visit(r) : undefined);
             })
