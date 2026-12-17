@@ -62,13 +62,13 @@ export const TOUR: Record<TourPart, TourStep[]> = {
       route: '/',
       target: 'podium',
       title: 'This is your podium',
-      body: 'The book you’re reading right now rests here, open on the stand.\n\nTo put a book here, open it from one of your bookcases and tap “Start reading”.',
+      body: 'The book you’re reading right now rests here, open on the stand.\n\nThere are two ways to put a book here:\n\n• When you add a new book, tap “Reading” where it asks which bookcase it goes on. It goes straight onto the podium.\n• Or open a book from one of your bookcases and tap “Start reading”.',
     },
     {
       route: '/',
       target: 'podium',
-      title: 'Write down your page',
-      body: 'Tap the open book on the podium to write down which page you’re on.\n\nWhen you finish the book, tap “Finished!” and it moves to your Read bookcase by itself.\n\nReading more than one book? The others float above the podium. Tap one to swap it in.',
+      title: 'Keep track of your progress',
+      body: 'Tap the open book on the podium to write down how far you’ve got. You can use either the page you’re on (“Page number”) or how much you’ve read (“Percentage”). Pick whichever is easier, then tap “Save progress”.\n\nWhen you finish the book, tap “Finished!” and it moves to your Read bookcase by itself.\n\nReading more than one book? The others float above the podium. Tap one to swap it in.',
     },
     {
       route: '/',
@@ -124,7 +124,7 @@ export const TOUR: Record<TourPart, TourStep[]> = {
     {
       route: '/book/new',
       title: 'Find your book',
-      body: 'Type the book’s title or author into the box and tap your book in the list. Its cover and page count come with it.\n\nCheck the details, choose which bookcase it goes on, and tap “Add to library”.\n\nCan’t find it? Tap “Add it by hand” and type in what you know. Only the title is needed.',
+      body: 'Type the book’s title or author into the box and tap your book in the list. Its cover and page count come with it.\n\nCheck the details, choose which bookcase it goes on, and tap “Add to library”. Reading it right now? Choose “Reading” and it goes straight onto your podium.\n\nCan’t find it? Tap “Add it by hand” and type in what you know. Only the title is needed.',
     },
   ],
   stats: [
