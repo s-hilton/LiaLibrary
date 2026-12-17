@@ -8,6 +8,7 @@ import { PALETTES, WOODS } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
 import { customShelves, finishedThisYear } from '@/lib/queries';
+import { useTourTarget } from '@/lib/tour';
 
 import { Dagger, DAGGER_VIEW, ENTRY_Y } from './Dagger';
 
@@ -44,6 +45,9 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
   const count = finishedThisYear(books);
   // While decorating, the tray sits where the dagger would stand: only its Stats label stays.
   const trayOpen = useTrayOpen();
+  // The walkthrough points at the bookcase names and at the dagger (lib/tour.tsx).
+  const tabsRef = useTourTarget('shelf-tabs');
+  const daggerRef = useTourTarget('stats', !trayOpen);
   const ink = '#f6ead2';
   const go = (name: string) => {
     const route = state.routes.find((r) => r.name === name);
@@ -64,7 +68,7 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
   );
 
   return (
-    <View style={[styles.bar, crowded && styles.crowdedBar, { paddingBottom: bottomRoom(insets.bottom), paddingLeft: insets.left + (crowded ? 2 : 8), paddingRight: insets.right + (crowded ? 2 : 8), backgroundColor: wood.dark, borderTopColor: wood.light }]}>
+    <View ref={tabsRef} style={[styles.bar, crowded && styles.crowdedBar, { paddingBottom: bottomRoom(insets.bottom), paddingLeft: insets.left + (crowded ? 2 : 8), paddingRight: insets.right + (crowded ? 2 : 8), backgroundColor: wood.dark, borderTopColor: wood.light }]}>
       <View style={styles.side}>{tabs.slice(0, half).map(label)}</View>
       {/* The dagger is stabbed into the bar; its blade shows this year's count. */}
       {/* Under where the blade goes in, a label so it's clear the dagger opens Stats. */}
@@ -73,6 +77,7 @@ export function BottomNav({ state, navigateToTab }: TabBarProps) {
       </Pressable>
       {!trayOpen && (
         <Pressable
+          ref={daggerRef}
           onPress={() => router.push('/stats')}
           style={[styles.dagger, { top: DAGGER_ENTRY_OFFSET - ENTRY_Y * (DAGGER_H / DAGGER_VIEW.height), marginLeft: -(DAGGER_VIEW.width * (DAGGER_H / DAGGER_VIEW.height)) / 2 }]}
           accessibilityRole="button"

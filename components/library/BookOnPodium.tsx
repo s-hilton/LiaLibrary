@@ -4,7 +4,7 @@ import Svg, { ClipPath, Defs, G, LinearGradient, Path, Stop } from 'react-native
 
 import { hashString, isDark, shade, type Palette } from '@/lib/design';
 import { serif } from '@/lib/fonts';
-import { progressPercent } from '@/lib/queries';
+import { progressLabel, progressPercent } from '@/lib/queries';
 import type { Book } from '@/lib/types';
 
 import { Texture } from './materials';
@@ -38,7 +38,7 @@ export function OpenBook({ book, width, palette }: { book: Book; width: number; 
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const pct = progressPercent(book);
   const height = width * 0.68;
-  const label = book.progress_page != null ? `p. ${book.progress_page}${book.total_pages ? ` of ${book.total_pages}` : ''}` : `${Math.round(pct ?? 0)}%`;
+  const label = progressLabel(book) ?? '0%';
   const cover = palette.spines[hashString(book.id + book.title) % palette.spines.length];
   const W = width;
   const H = height;

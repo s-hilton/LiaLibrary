@@ -12,6 +12,7 @@ import { useKeptScroll } from '@/lib/useKeptScroll';
 import { usePinchSteps } from '@/lib/usePinchSteps';
 import { useLibrary } from '@/lib/library';
 import { useDecorUndo } from '@/lib/useDecorUndo';
+import { useTourTarget } from '@/lib/tour';
 import { arrangeBooks, shelfLabel } from '@/lib/queries';
 import type { ShelfKey } from '@/lib/types';
 import type { Visit } from '@/lib/visit';
@@ -81,6 +82,10 @@ export function BookcaseScreen({ shelf, visit }: { shelf: ShelfKey; visit?: Visi
   const params = useLocalSearchParams<{ decorate?: string }>();
   const [decoratingOwn, setDecorating] = useState(!!params.decorate && !visit);
   const decorating = decoratingOwn && !visit;
+  // The walkthrough points at the bookcase and its buttons (lib/tour.tsx); not at a friend's.
+  const caseRef = useTourTarget('bookcase', !visit);
+  const arrangeRef = useTourTarget('arrange', !visit);
+  const decorateRef = useTourTarget('decorate-case', !visit);
   // "Decorate this bookcase" from Customize passes a fresh ?decorate= value each time.
   const [seenDecorate, setSeenDecorate] = useState(params.decorate);
   if (params.decorate !== seenDecorate) {
@@ -367,7 +372,7 @@ export function BookcaseScreen({ shelf, visit }: { shelf: ShelfKey; visit?: Visi
           </View>
           {/* A tiny filter button: put the books in order, or move them about freely. */}
           {phone && !decorating && !moving && !visit && (
-            <Pressable onPress={() => setArranging(true)} style={[styles.decorate, styles.filterPhone, { borderColor: palette.ink, backgroundColor: shade(palette.wallTrim, -0.1) }]} accessibilityRole="button" accessibilityLabel="Arrange books">
+            <Pressable ref={arrangeRef} onPress={() => setArranging(true)} style={[styles.decorate, styles.filterPhone, { borderColor: palette.ink, backgroundColor: shade(palette.wallTrim, -0.1) }]} accessibilityRole="button" accessibilityLabel="Arrange books">
               <Icon name="filter-variant" size={16} color={palette.ink} />
             </Pressable>
           )}
@@ -375,7 +380,7 @@ export function BookcaseScreen({ shelf, visit }: { shelf: ShelfKey; visit?: Visi
           {!phone && !decorating && (
             <View style={styles.zoomButtons}>
               {!moving && !visit && (
-                <Pressable onPress={() => setArranging(true)} style={[styles.zoomButton, { borderColor: palette.ink }]} accessibilityRole="button" accessibilityLabel="Arrange books">
+                <Pressable ref={arrangeRef} onPress={() => setArranging(true)} style={[styles.zoomButton, { borderColor: palette.ink }]} accessibilityRole="button" accessibilityLabel="Arrange books">
                   <Icon name="filter-variant" size={18} color={palette.ink} />
                 </Pressable>
               )}
@@ -398,6 +403,7 @@ export function BookcaseScreen({ shelf, visit }: { shelf: ShelfKey; visit?: Visi
             </Pressable>
           ) : (
           <Pressable
+            ref={decorateRef}
             onPress={() => {
               if (decorating) decor.finish();
               setDecorating(!decorating);
@@ -419,7 +425,7 @@ export function BookcaseScreen({ shelf, visit }: { shelf: ShelfKey; visit?: Visi
           setCaseBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height);
         }}>
         <View style={styles.caseRow}>
-          <View style={styles.case} onLayout={(e) => shown(e) && setWidth(Math.floor(e.nativeEvent.layout.width))}>
+          <View ref={caseRef} style={styles.case} onLayout={(e) => shown(e) && setWidth(Math.floor(e.nativeEvent.layout.width))}>
           <Bookcase
             shelf={shelf}
             books={onShelf}

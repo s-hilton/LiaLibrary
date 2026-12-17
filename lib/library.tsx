@@ -28,7 +28,7 @@ type LibraryState = {
   createLibrary: (name: string, design: Design) => Promise<Library>;
   /** Renames your library, and your username to match (with a few digits if someone else has it). */
   renameLibrary: (name: string) => Promise<Library>;
-  updateLibrary: (patch: Partial<Pick<Library, 'custom_shelf_name' | 'custom_shelf_name_2' | 'custom_shelf_name_3'>>) => Promise<void>;
+  updateLibrary: (patch: Partial<Pick<Library, 'custom_shelf_name' | 'custom_shelf_name_2' | 'custom_shelf_name_3' | 'tour_seen_at'>>) => Promise<void>;
   updateDesign: (change: (d: Design) => Design) => Promise<void>;
   addBook: (input: BookInput, tagIds?: string[]) => Promise<Book>;
   updateBook: (id: string, patch: Partial<BookInput>) => Promise<void>;
@@ -50,7 +50,7 @@ type LibraryState = {
 const Ctx = createContext<LibraryState | null>(null);
 
 export const BOOK_COLUMNS =
-  'id,title,author,edition,status,spice,spice_source,spice_checked_at,genre,rating,owned,signed,signed_where,multiple_copies,copy_count,copy_links,finished_on,total_pages,progress_page,progress_percent,progress_updated_at,cover_url,cover_checked_at,source_key,release_date,release_manual,release_checked_at,release_noticed_at,release_popped,sequel_awaited_at,sequel_checked_at,sequel_found,created_at,book_tags(tag_id)';
+  'id,title,author,edition,status,spice,spice_source,spice_checked_at,genre,rating,owned,signed,signed_where,multiple_copies,copy_count,copy_links,finished_on,total_pages,progress_page,progress_percent,progress_minutes,progress_time_kind,total_minutes,progress_updated_at,cover_url,cover_checked_at,source_key,release_date,release_manual,release_checked_at,release_noticed_at,release_popped,sequel_awaited_at,sequel_checked_at,sequel_found,created_at,book_tags(tag_id)';
 
 export type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
 export const toBook = ({ book_tags, ...row }: BookRow): Book => ({

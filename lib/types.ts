@@ -32,6 +32,11 @@ export type Book = {
   total_pages: number | null;
   progress_page: number | null;
   progress_percent: number | null;
+  /** Progress as time (audiobooks, or going by the clock): minutes left to go, or minutes in. */
+  progress_minutes: number | null;
+  progress_time_kind: 'left' | 'elapsed' | null;
+  /** How long the whole book is, in minutes, if you said: turns time into a percentage. */
+  total_minutes: number | null;
   progress_updated_at: string | null;
   cover_url: string | null;
   /** When a cover was last looked for and none found. */
@@ -81,6 +86,8 @@ export type Library = {
   custom_shelf_name_2: string | null;
   custom_shelf_name_3: string | null;
   current_book_id: string | null;
+  /** When the walkthrough was finished or skipped; null for a new library, so it plays once. */
+  tour_seen_at?: string | null;
 };
 
 export const SHELF_STATUS: Record<ShelfKey, BookStatus> = {

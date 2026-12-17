@@ -23,6 +23,7 @@ import { useFriends } from '@/lib/friends';
 import { useLibrary } from '@/lib/library';
 import { justReleased, useToday } from '@/lib/releases';
 import { useTopRoom } from '@/lib/safeArea';
+import { useTourTarget } from '@/lib/tour';
 import { useDecorUndo } from '@/lib/useDecorUndo';
 import { readingNow, type Visit } from '@/lib/visit';
 
@@ -63,6 +64,9 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
   const params = useLocalSearchParams<{ decorate?: string }>();
   const [decoratingOwn, setDecorating] = useState(!!params.decorate && !visit);
   const decorating = decoratingOwn && !visit;
+  // The walkthrough points at the podium and the Decorate button (lib/tour.tsx); not in a friend's room.
+  const stageRef = useTourTarget('podium', !visit);
+  const decorateRef = useTourTarget('decorate-room', !visit && !decorating);
   // "Decorate the room" from Customize passes a fresh ?decorate= value each time.
   const [seenDecorate, setSeenDecorate] = useState(params.decorate);
   if (params.decorate !== seenDecorate) {
@@ -218,7 +222,7 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
           </Pressable>
         )}
 
-        <View style={[styles.stage, { paddingBottom: below }]}>
+        <View ref={stageRef} style={[styles.stage, { paddingBottom: below }]}>
           <PodiumStage
             design={design}
             palette={p}
@@ -269,7 +273,7 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
           <RoomDecorTray design={design} selected={selected} onSelect={setSelected} updateDesign={save} floorFraction={floorOnScreen} visibleRange={visibleRange} roomSize={{ width: roomW, height: size.height }} canUndo={decor.canUndo} onUndo={undo} onDone={() => { decor.finish(); setDecorating(false); setSelected(null); }} />
         </View>
       ) : visit ? null : (
-        <Pressable onPress={() => setDecorating(true)} style={[styles.decorate, { borderColor: p.ink, backgroundColor: shade(p.wallTrim, -0.25) + 'cc' }]} accessibilityRole="button" accessibilityLabel="Decorate the room">
+        <Pressable ref={decorateRef} onPress={() => setDecorating(true)} style={[styles.decorate, { borderColor: p.ink, backgroundColor: shade(p.wallTrim, -0.25) + 'cc' }]} accessibilityRole="button" accessibilityLabel="Decorate the room">
           <Icon name="flower-tulip-outline" size={16} color={p.ink} />
           <Text style={{ color: p.ink, fontWeight: '600' }}>Decorate</Text>
         </Pressable>

@@ -194,10 +194,30 @@ export function usernameFromName(name: string) {
 export function progressPercent(b: Book) {
   if (b.progress_percent != null) return b.progress_percent;
   if (b.progress_page != null && b.total_pages) return Math.min(100, (b.progress_page / b.total_pages) * 100);
+  if (b.progress_minutes != null && b.total_minutes) {
+    const done = b.progress_time_kind === 'left' ? b.total_minutes - b.progress_minutes : b.progress_minutes;
+    return Math.max(0, Math.min(100, (done / b.total_minutes) * 100));
+  }
+  if (b.progress_minutes != null && b.progress_time_kind === 'left' && b.progress_minutes === 0) return 100;
   return null;
 }
 
-export const hasProgress = (b: Book) => b.progress_page != null || b.progress_percent != null;
+export const hasProgress = (b: Book) => b.progress_page != null || b.progress_percent != null || b.progress_minutes != null;
+
+/** Minutes as "3h 20m", "45m" or "2h". */
+export function formatMinutes(m: number) {
+  const h = Math.floor(m / 60);
+  const min = Math.round(m % 60);
+  return h ? (min ? `${h}h ${min}m` : `${h}h`) : `${min}m`;
+}
+
+/** Saved progress in words, short: "p. 112 of 320", "3h 20m left", "5h in" or "45%". Null if none. */
+export function progressLabel(b: Book) {
+  if (b.progress_page != null) return `p. ${b.progress_page}${b.total_pages ? ` of ${b.total_pages}` : ''}`;
+  if (b.progress_minutes != null) return `${formatMinutes(b.progress_minutes)} ${b.progress_time_kind === 'left' ? 'left' : 'in'}`;
+  const pct = progressPercent(b);
+  return pct == null ? null : `${Math.round(pct)}%`;
+}
 
 export function isValidDate(s: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;

@@ -1,11 +1,12 @@
 import { useFonts } from 'expo-font';
 import { DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import 'react-native-reanimated';
 
 import { DoorIntro } from '@/components/library/Door';
+import { TourOverlay } from '@/components/TourOverlay';
 import { Button, Heading, Page } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { PALETTES } from '@/lib/design';
@@ -19,6 +20,7 @@ import { LibraryProvider, useLibrary } from '@/lib/library';
 import { MotionProvider, useMotion } from '@/lib/motion';
 import { SafeAreaFix, useTopRoom } from '@/lib/safeArea';
 import { supabase } from '@/lib/supabase';
+import { TourProvider, useTour, type TourPart } from '@/lib/tour';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -44,13 +46,31 @@ export default function RootLayout() {
         <LibraryProvider>
           <FriendsProvider>
             <MotionProvider>
-              <RootNavigator />
+              <Walkthrough>
+                <RootNavigator />
+              </Walkthrough>
             </MotionProvider>
           </FriendsProvider>
         </LibraryProvider>
       </AuthProvider>
     </SafeAreaFix>
   );
+}
+
+/**
+ * The walkthrough (lib/tour.tsx). Once the whole of it has been watched or skipped, the library
+ * remembers, so it doesn't play by itself again.
+ */
+function Walkthrough({ children }: { children: ReactNode }) {
+  const { library, updateLibrary } = useLibrary();
+  const seen = !!library?.tour_seen_at;
+  const onFinished = useCallback(
+    (part: TourPart | 'all') => {
+      if (part === 'all' && !seen) updateLibrary({ tour_seen_at: new Date().toISOString() }).catch(() => {});
+    },
+    [seen, updateLibrary]
+  );
+  return <TourProvider onFinished={onFinished}>{children}</TourProvider>;
 }
 
 function RootNavigator() {
@@ -70,6 +90,17 @@ function RootNavigator() {
   // system's header, which already does.
   const topRoom = useTopRoom();
   const showDoor = !!session && !!library && !doorOpened && !recovering;
+
+  // The first time you walk into a new library, once the door has swung open, the walkthrough
+  // plays. (Only a library with no tour_seen_at at all: libraries made before it existed are marked.)
+  const { start: startTour } = useTour();
+  const tourStarted = useRef(false);
+  const tourDue = doorOpened && !!session && !recovering && library?.tour_seen_at === null;
+  useEffect(() => {
+    if (!tourDue || tourStarted.current) return;
+    tourStarted.current = true;
+    startTour('all');
+  }, [tourDue, startTour]);
 
   // The door always opens onto the podium: whatever screen was open last (Stats, a bookcase, a
   // book, or a web address that was reloaded) is cleared away behind it before it swings open.
@@ -133,6 +164,7 @@ function RootNavigator() {
           <Stack.Screen name="friend/[id]" options={{ title: 'Visiting', headerShown: false }} />
         </Stack.Protected>
       </Stack>
+      <TourOverlay />
       {showDoor && <DoorIntro design={design} name={library?.name ?? ''} onDone={onDoorDone} onThrough={enter} />}
     </ThemeProvider>
   );
