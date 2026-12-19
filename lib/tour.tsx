@@ -74,7 +74,7 @@ export const TOUR: Record<TourPart, TourStep[]> = {
       route: '/',
       target: 'podium',
       title: 'Finished a book?',
-      body: 'Tap the open book on the podium, then tap “Finished!”. The book moves to your Read bookcase by itself.\n\nReading more than one book? The others float above the podium. Tap one to swap it in.',
+      body: 'Tap the open book on the podium, then tap “Finished!”. The book moves to your Read bookcase by itself, and you can rate it, give it a spice level and add tags straight away.\n\nReading more than one book? The others float above the podium. Tap one to swap it in.',
     },
     {
       route: '/',

@@ -112,25 +112,10 @@ type FormProps = {
 };
 
 export function BookForm({ value, onChange, showStatus = true, showCover = true, shared }: FormProps) {
-  const { tags, library, createTag } = useLibrary();
-  const [newTag, setNewTag] = useState('');
-  const [tagError, setTagError] = useState<string | null>(null);
+  const { library } = useLibrary();
   const set = <K extends keyof BookFormValues>(k: K, v: BookFormValues[K]) => onChange({ ...value, [k]: v });
 
   const statuses: BookStatus[] = ['tbr', 'reading', 'read', 'dnf', ...customShelves(library).map((c) => c.shelf)];
-
-  const addTag = async () => {
-    if (!newTag.trim()) return;
-    setTagError(null);
-    try {
-      const existing = tags.find((t) => t.name.toLowerCase() === newTag.trim().toLowerCase());
-      const tag = existing ?? (await createTag(newTag));
-      if (!value.tagIds.includes(tag.id)) set('tagIds', [...value.tagIds, tag.id]);
-      setNewTag('');
-    } catch (e) {
-      setTagError((e as Error).message);
-    }
-  };
 
   return (
     <View>
@@ -173,25 +158,7 @@ export function BookForm({ value, onChange, showStatus = true, showCover = true,
         <Flames value={value.spice} onChange={(v) => set('spice', v)} size={28} />
       </Section>
 
-      <Section title="Tags">
-        <ChipRow>
-          {tags.map((t) => (
-            <Chip
-              key={t.id}
-              label={t.name}
-              selected={value.tagIds.includes(t.id)}
-              onPress={() => set('tagIds', value.tagIds.includes(t.id) ? value.tagIds.filter((x) => x !== t.id) : [...value.tagIds, t.id])}
-            />
-          ))}
-        </ChipRow>
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Field label="New tag" value={newTag} onChangeText={setNewTag} placeholder="e.g. enemies to lovers" onSubmitEditing={addTag} />
-          </View>
-          <Button label="Add" kind="secondary" onPress={addTag} style={{ marginBottom: 12 }} />
-        </View>
-        <ErrorText>{tagError}</ErrorText>
-      </Section>
+      <TagPicker value={value.tagIds} onChange={(ids) => set('tagIds', ids)} />
 
       <Section title="Details">
         {(value.status === 'read' || value.finished_on) && (
@@ -257,5 +224,48 @@ export function ReleaseDateField({ value, onChange, autoFocus }: { value: string
         </Body>
       )}
     </View>
+  );
+}
+
+/** Your tags to tick for a book, and a box to make a new one (it's ticked straight away). */
+export function TagPicker({ value, onChange, hint }: { value: string[]; onChange: (ids: string[]) => void; hint?: string }) {
+  const { tags, createTag } = useLibrary();
+  const [newTag, setNewTag] = useState('');
+  const [tagError, setTagError] = useState<string | null>(null);
+
+  const addTag = async () => {
+    if (!newTag.trim()) return;
+    setTagError(null);
+    try {
+      const existing = tags.find((t) => t.name.toLowerCase() === newTag.trim().toLowerCase());
+      const tag = existing ?? (await createTag(newTag));
+      if (!value.includes(tag.id)) onChange([...value, tag.id]);
+      setNewTag('');
+    } catch (e) {
+      setTagError((e as Error).message);
+    }
+  };
+
+  return (
+    <Section title="Tags">
+      {!!hint && <Body muted style={{ fontSize: 13, marginBottom: 8 }}>{hint}</Body>}
+      <ChipRow>
+        {tags.map((t) => (
+          <Chip
+            key={t.id}
+            label={t.name}
+            selected={value.includes(t.id)}
+            onPress={() => onChange(value.includes(t.id) ? value.filter((x) => x !== t.id) : [...value, t.id])}
+          />
+        ))}
+      </ChipRow>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Field label="New tag" value={newTag} onChangeText={setNewTag} placeholder="e.g. enemies to lovers" onSubmitEditing={addTag} />
+        </View>
+        <Button label="Add" kind="secondary" onPress={addTag} style={{ marginBottom: 12 }} />
+      </View>
+      <ErrorText>{tagError}</ErrorText>
+    </Section>
   );
 }
