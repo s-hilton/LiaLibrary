@@ -8,7 +8,7 @@ import { Body, Button, ErrorText, Heading, OptionPicker, Page, Section, Toggle }
 import { duplicateKey } from '@/lib/duplicates';
 import { useLibrary } from '@/lib/library';
 import { pickTextFile } from '@/lib/pickTextFile';
-import { readReadingExport, type ReadingImport } from '@/lib/readingImport';
+import { readReadingExport, type ImportDates, type ReadingImport } from '@/lib/readingImport';
 import { CUSTOM_SHELF_COLUMN, CUSTOM_SHELVES } from '@/lib/types';
 
 // Phones label .csv files inconsistently (text/csv, text/comma-separated-values, application/octet-stream…),
@@ -19,9 +19,15 @@ const FILE_TYPES =
     : ['*/*'];
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** "their read date", "their start date" or "their read and start dates", for the dates being filled in. */
+const datesWord = (dates: ImportDates[]) => {
+  const finish = dates.some((d) => d.finished_on);
+  const start = dates.some((d) => d.started_on);
+  return finish && start ? 'their read and start dates' : start ? 'their start date' : 'their read date';
+};
 
 export default function ImportScreen() {
-  const { books, library, importBooks, setFinishDates } = useLibrary();
+  const { books, library, importBooks, setImportDates } = useLibrary();
   const [file, setFile] = useState<{ name: string; text: string; found: ReadingImport } | null>(null);
   const [unsureAs, setUnsureAs] = useState<'tbr' | 'read'>('tbr');
   const [shelvesAsTags, setShelvesAsTags] = useState(true);
@@ -33,10 +39,10 @@ export default function ImportScreen() {
   const read = (text: string, unsure: 'tbr' | 'read') =>
     readReadingExport(text, {
       existing: new Set(books.flatMap((b) => [duplicateKey(b), ...(b.source_key ? [b.source_key] : [])])),
-      undated: new Map(
+      known: new Map(
         books
-          .filter((b) => b.status === 'read' && !b.finished_on)
-          .flatMap((b) => [[duplicateKey(b), b.id] as const, ...(b.source_key ? [[b.source_key, b.id] as const] : [])])
+          .filter((b) => !b.started_on || (b.status === 'read' && !b.finished_on))
+          .flatMap((b) => [[duplicateKey(b), b] as const, ...(b.source_key ? [[b.source_key, b] as const] : [])])
       ),
       customShelves: CUSTOM_SHELVES.flatMap((status) => {
         const name = library?.[CUSTOM_SHELF_COLUMN[status]];
@@ -73,7 +79,7 @@ export default function ImportScreen() {
             setSaved
           )
         : [];
-      await setFinishDates(file.found.dates);
+      await setImportDates(file.found.dates);
       setDone({ added: added.length, dated: file.found.dates.length });
       setFile(null);
     } catch (e) {
@@ -96,13 +102,13 @@ export default function ImportScreen() {
 
   return (
     <Page>
-      <Heading sub="Bring your books, shelves, ratings and read dates over from Goodreads, StoryGraph or any reading tracker that exports a .csv file.">Import your books</Heading>
+      <Heading sub="Bring your books, shelves, ratings, and start and finish dates over from Goodreads, StoryGraph or any reading tracker that exports a .csv file.">Import your books</Heading>
 
       {done != null ? (
         <Section title="Done">
           <Body>
             {done.added ? `Added ${plural(done.added, 'book')} to your library. Covers are being found in the background; until one turns up, a book keeps its drawn cover.` : done.dated ? '' : 'Nothing new to add.'}
-            {done.dated ? `${done.added ? ' ' : ''}Filled in the read date of ${plural(done.dated, 'book')} already in your library.` : ''}
+            {done.dated ? `${done.added ? ' ' : ''}Filled in missing dates on ${plural(done.dated, 'book')} already in your library.` : ''}
           </Body>
           <Button label="Go to my library" icon="bookshelf" onPress={() => router.navigate('/')} style={{ marginTop: 14 }} />
           <Button label="Import another file" kind="ghost" onPress={() => setDone(null)} style={{ marginTop: 6 }} />
@@ -145,7 +151,11 @@ export default function ImportScreen() {
               ) : (
                 <Body>Every book in this file is already in your library.</Body>
               )}
-              {found.dates.length > 0 && <Body>{plural(found.dates.length, 'book')} already in your library will get the read date from {from}.</Body>}
+              {found.dates.length > 0 && (
+                <Body>
+                  {plural(found.dates.length, 'book')} already in your library will get {datesWord(found.dates)} from {from}. Dates you already have are kept.
+                </Body>
+              )}
               {found.duplicates > 0 && <Body muted>{plural(found.duplicates, 'book')} already in your library will be skipped.</Body>}
               {found.unsure > 0 && (
                 <View style={{ marginTop: 8 }}>
@@ -168,7 +178,7 @@ export default function ImportScreen() {
               </Body>
               {(found.books.length > 0 || found.dates.length > 0) && (
                 <Button
-                  label={busy ? `Adding ${saved ?? 0} of ${found.books.length}…` : found.books.length ? `Import ${plural(found.books.length, 'book')}` : 'Add read dates'}
+                  label={busy ? `Adding ${saved ?? 0} of ${found.books.length}…` : found.books.length ? `Import ${plural(found.books.length, 'book')}` : 'Add dates'}
                   icon="import"
                   onPress={start}
                   busy={busy}

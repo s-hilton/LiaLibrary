@@ -14,6 +14,8 @@ export type ImportBook = {
   /** 0.5–5 stars, in half-star steps. */
   rating: number | null;
   finished_on: string | null;
+  /** When you started it, if the file says (StoryGraph's dates read, or a "Date Started" column). */
+  started_on: string | null;
   total_pages: number | null;
   owned: boolean;
   genre: string | null;
@@ -24,6 +26,12 @@ export type ImportBook = {
   shelves: string[];
 };
 
+/** Dates to fill in on a book already in your library: only the ones it doesn't have yet. */
+export type ImportDates = { id: string; finished_on?: string; started_on?: string };
+
+/** What the import needs to know about a book already in your library, to fill in its missing dates. */
+export type KnownBook = { id: string; status: BookStatus; started_on: string | null; finished_on: string | null };
+
 /** The app the file came from, when its columns give it away. */
 export type ImportSource = 'Goodreads' | 'StoryGraph' | 'LibraryThing' | 'Hardcover' | 'BookWyrm' | 'Libib' | null;
 
@@ -33,8 +41,8 @@ export type ReadingImport = {
   books: ImportBook[];
   /** Books already in your library (or listed twice in the file), left out. */
   duplicates: number;
-  /** Books already in your library with no finish date, and the date the file has for them. */
-  dates: { id: string; finished_on: string }[];
+  /** Books already in your library missing a finish or start date, and the dates the file has for them. */
+  dates: ImportDates[];
   /** Books whose row says nothing about whether they were read: they went on the `unsure` bookcase asked for. */
   unsure: number;
   /** Which columns were understood, for the preview ("rating", "read date"…). */
@@ -165,7 +173,10 @@ const COLUMNS = {
   isbn: ['isbn13', 'isbn', 'isbnuid', 'isbn10', 'ean', 'upc'],
   rating: ['myrating', 'starrating', 'rating', 'yourrating', 'userrating', 'stars', 'score'],
   pages: ['numberofpages', 'pages', 'pagecount', 'numpages'],
-  readDate: ['dateread', 'lastdateread', 'datefinished', 'finishdate', 'finisheddate', 'finishedon', 'datecompleted', 'completed', 'completeddate', 'enddate', 'readdate', 'finished', 'readdates', 'datesread'],
+  startDate: ['datestarted', 'startdate', 'startedon', 'started', 'startdatereading', 'startedreading', 'datebegun', 'began', 'begun', 'datestartedreading'],
+  /** Every read, as ranges: StoryGraph's "Dates Read" ("2022/01/03-2022/01/09, 2023/05/01-2023/05/14"). */
+  readRanges: ['datesread', 'readdates'],
+  readDate: ['dateread', 'lastdateread', 'datefinished', 'finishdate', 'finisheddate', 'finishedon', 'datecompleted', 'completed', 'completeddate', 'enddate', 'readdate', 'finished'],
   status: ['exclusiveshelf', 'readstatus', 'readingstatus', 'status', 'shelf', 'state', 'readstate'],
   shelves: ['bookshelves', 'shelves', 'tags', 'collections', 'lists', 'labels'],
   genre: ['genre', 'genres', 'category', 'categories'],
@@ -226,13 +237,55 @@ const firstLast = (name: string) => {
 
 const yes = (v: string) => /^(y|yes|true|x|✓|✔|owned|own)$/i.test(v) || Number(v) > 0;
 
-/** The last date in a cell: StoryGraph writes every read, "2022/01/03-2022/01/09, 2023/05/01-2023/05/14". */
+/** The last date in a cell, for a read-date column that lists more than one ("2022/01/09, 2023/05/14"). */
 function lastDateIn(cell: string, dayFirst: boolean): string | null {
   const whole = readDate(cell, dayFirst);
   if (whole || !cell.trim()) return whole;
   const parts = cell.match(/\d{4}[/.-]\d{1,2}[/.-]\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/g) ?? [];
   const dates = parts.map((p) => readDate(p, dayFirst)).filter((d): d is string => !!d).sort();
   return dates[dates.length - 1] ?? null;
+}
+
+const DATE_IN_TEXT = /\d{4}[/.-]\d{1,2}[/.-]\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/g;
+
+type Read = { start: string | null; end: string | null };
+
+/**
+ * Every read in a cell of ranges, as StoryGraph writes them: "2022/01/03-2022/01/09, 2023/05/01-2023/05/14".
+ * A range left open ("2024/03/01-") is a read still going: a start and no end. A lone date is a finish.
+ */
+export function readsIn(cell: string, dayFirst: boolean): Read[] {
+  const reads: Read[] = [];
+  for (const part of cell.split(/[,;]/)) {
+    const dates = (part.match(DATE_IN_TEXT) ?? []).map((d) => readDate(d, dayFirst));
+    if (dates.some((d) => !d)) continue;
+    const [a, b] = dates as string[];
+    const read: Read | null = b ? { start: a, end: b } : a ? (/[-–]\s*$/.test(part) ? { start: a, end: null } : { start: null, end: a }) : null;
+    if (read && !(read.start && read.end && read.start > read.end)) reads.push(read);
+  }
+  return reads;
+}
+
+/** The newest of those reads: one still going, else the one that ended last. */
+function lastRead(reads: Read[]): Read | null {
+  let last: Read | null = null;
+  for (const read of reads) {
+    if (!last || (last.end && (!read.end || read.end >= last.end))) last = read;
+  }
+  return last;
+}
+
+/**
+ * The start date to keep for a book on this shelf, from the start and end of its latest read: a finished book
+ * keeps the start of the read that finished it, a book you're reading keeps the start of a read still going,
+ * and a TBR book keeps none.
+ */
+function startFor(status: BookStatus, start: string | null, end: string | null): string | null {
+  if (!start || status === 'tbr') return null;
+  if (end && start > end) return null;
+  if (status === 'reading') return end ? null : start;
+  if (status === 'read') return end ? start : null;
+  return start;
 }
 
 /** A rating as 0.5–5 stars in half steps; 0 means "not rated". Ratings out of 10 or 100 are scaled down. */
@@ -253,8 +306,8 @@ const SOURCE_PREFIX: Record<NonNullable<ImportSource>, string> = {
 export type ReadOptions = {
   /** bookKey()s and source keys already in the library, so a second import adds only new books. */
   existing: Set<string>;
-  /** Keys of books already in the library that are read but have no finish date, to their ids, so their dates get filled in. */
-  undated?: Map<string, string>;
+  /** Books already in the library by bookKey() and source key, so a finish or start date they lack gets filled in. */
+  known?: Map<string, KnownBook>;
   /** Your own bookcases by name: a shelf in the file with the same name puts the book there. */
   customShelves?: { status: BookStatus; name: string }[];
   /** Where a book goes when its row doesn't say whether it was read. */
@@ -263,7 +316,7 @@ export type ReadOptions = {
 
 /** Reads a library export from any reading tracker. Throws when the file has no title column. */
 export function readReadingExport(text: string, options: ReadOptions): ReadingImport {
-  const { existing, undated = new Map(), customShelves = [], unsure: unsureStatus = 'tbr' } = options;
+  const { existing, known = new Map(), customShelves = [], unsure: unsureStatus = 'tbr' } = options;
   const allRows = parseCsv(text);
   // Some files start with a line or two about the export; the header is the first row with a title column.
   const headerAt = allRows.slice(0, 10).findIndex((r) => findColumns(r).title >= 0);
@@ -279,14 +332,16 @@ export function readReadingExport(text: string, options: ReadOptions): ReadingIm
   const ratings = at.rating >= 0 ? rows.map((r) => parseFloat((r[at.rating] ?? '').replace(',', '.'))).filter((n) => n > 0) : [];
   const top = Math.max(0, ...ratings);
   const outOf = top > 10 ? 100 : top > 5 ? 10 : 5;
-  const dayFirst = at.readDate >= 0 && datesAreDayFirst(rows.flatMap((r) => (r[at.readDate] ?? '').split(/[-–,]\s*(?=\d{1,2}[/.])/)));
+  const dateColumns = [at.readDate, at.startDate, at.readRanges].filter((i) => i >= 0);
+  const dayFirst = datesAreDayFirst(rows.flatMap((r) => dateColumns.flatMap((i) => (r[i] ?? '').split(/[-–,]\s*(?=\d{1,2}[/.])/))));
   const customByName = new Map(customShelves.filter((c) => c.name.trim()).map((c) => [shelfWords(c.name), c.status]));
 
   const understood = (
     [
       [at.author >= 0 || at.authorLastFirst >= 0, 'author'],
       [at.status >= 0 || at.shelves >= 0, 'shelf'],
-      [at.readDate >= 0, 'read date'],
+      [at.readDate >= 0 || at.readRanges >= 0, 'read date'],
+      [at.startDate >= 0 || at.readRanges >= 0, 'start date'],
       [at.rating >= 0, 'rating'],
       [at.cover >= 0, 'cover'],
       [at.pages >= 0, 'page count'],
@@ -310,13 +365,28 @@ export function readReadingExport(text: string, options: ReadOptions): ReadingIm
     const isbn = cleanIsbn(get(at.isbn));
     const sourceKey =
       source === 'Goodreads' && get(at.goodreadsId) ? `goodreads:${get(at.goodreadsId)}` : `${prefix}:${isbn.length >= 10 ? `isbn${isbn}` : key}`;
-    const readOn = lastDateIn(get(at.readDate), dayFirst);
+    const reads = readsIn(get(at.readRanges), dayFirst);
+    const ranges = lastRead(reads);
+    const readOn = lastDateIn(get(at.readDate), dayFirst) ?? ranges?.end ?? null;
+    // The latest read's start, and the end that goes with it: from the ranges, else a start date column.
+    const startCell = readDate(get(at.startDate), dayFirst);
+    const read = ranges?.start ? ranges : startCell ? { start: startCell, end: readOn } : null;
     if (seen.has(sourceKey) || seen.has(key)) {
       duplicates++;
-      const id = undated.get(sourceKey) ?? undated.get(key);
-      if (id && readOn && !dated.has(id)) {
-        dated.add(id);
-        dates.push({ id, finished_on: readOn });
+      const mine = known.get(sourceKey) ?? known.get(key);
+      if (mine && !dated.has(mine.id)) {
+        const fill: ImportDates = { id: mine.id };
+        if (mine.status === 'read' && !mine.finished_on && readOn) fill.finished_on = readOn;
+        const finished = mine.finished_on ?? fill.finished_on ?? null;
+        // A finished book takes the start of the read that ended on its finish date (an earlier read, for a
+        // reread), not of some other read.
+        const same = mine.status === 'read' && finished ? (reads.find((r) => r.end === finished && r.start) ?? (read?.end === finished ? read : null)) : read;
+        const start = mine.started_on ? null : startFor(mine.status, same?.start ?? null, same?.end ?? null);
+        if (start && (!finished || start <= finished)) fill.started_on = start;
+        if (fill.finished_on || fill.started_on) {
+          dated.add(mine.id);
+          dates.push(fill);
+        }
       }
       continue;
     }
@@ -364,12 +434,15 @@ export function readReadingExport(text: string, options: ReadOptions): ReadingIm
     }
 
     const pages = parseInt(get(at.pages).replace(/[^0-9]/g, ''), 10);
+    const finishedOn = status === 'tbr' || status === 'reading' || status === 'dnf' ? null : readOn;
+    const startedOn = startFor(status, read?.start ?? null, read?.end ?? null);
     books.push({
       title,
       author,
       status,
       rating: stars,
-      finished_on: status === 'tbr' || status === 'reading' || status === 'dnf' ? null : readOn,
+      finished_on: finishedOn,
+      started_on: startedOn && (!finishedOn || startedOn <= finishedOn) ? startedOn : null,
       total_pages: pages > 0 && pages < 100000 ? pages : null,
       owned: at.owned >= 0 && yes(get(at.owned)),
       genre,
