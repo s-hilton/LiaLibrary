@@ -4,10 +4,10 @@
 //
 // "This year" steps month by month through the current year; "all time" picks any month and year.
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { Body, Chip, ChipRow, Icon, usePalette } from '@/components/ui';
+import { Body, Chip, Icon, usePalette } from '@/components/ui';
 import { shade } from '@/lib/design';
 import { today as todayString } from '@/lib/library';
 import { dateOf, daysLabel, firstReadingYear, monthReading, readDays, type ReadingSpan } from '@/lib/queries';
@@ -67,17 +67,18 @@ export function ReadingCalendar({ books, scope, colors }: { books: Book[]; scope
     <View>
       {scope === 'all' && (
         <View style={styles.pickers}>
-          <ChipRow>
-            {years.map((y) => (
-              <Chip key={y} label={String(y)} selected={y === shownYear} onPress={() => go(y, y === thisYear ? Math.min(month, thisMonth) : month)} />
-            ))}
-          </ChipRow>
-          <ChipRow>
-            {MONTH_SHORT.map((m, i) => {
-              const future = shownYear === thisYear && i > thisMonth;
-              return future ? null : <Chip key={m} label={m} selected={i === month} onPress={() => go(shownYear, i)} />;
-            })}
-          </ChipRow>
+          {/* One row each, swiped sideways: however many years of reading, they never push the calendar down. */}
+          <SideScroll selected={String(shownYear)}>
+            {years.map((y) => ({
+              key: String(y),
+              node: <Chip label={String(y)} selected={y === shownYear} onPress={() => go(y, y === thisYear ? Math.min(month, thisMonth) : month)} />,
+            }))}
+          </SideScroll>
+          <SideScroll selected={MONTH_SHORT[month]}>
+            {MONTH_SHORT.flatMap((m, i) =>
+              shownYear === thisYear && i > thisMonth ? [] : [{ key: m, node: <Chip label={m} selected={i === month} onPress={() => go(shownYear, i)} /> }]
+            )}
+          </SideScroll>
         </View>
       )}
 
@@ -168,6 +169,37 @@ export function ReadingCalendar({ books, scope, colors }: { books: Book[]; scope
   );
 }
 
+/** A sideways-scrolling row of chips that keeps the selected one in view (when the arrows change month or year too). */
+function SideScroll({ children, selected }: { children: { key: string; node: ReactNode }[]; selected: string }) {
+  const ref = useRef<ScrollViewInstance>(null);
+  const spots = useRef(new Map<string, number>());
+  const width = useRef(0);
+  const reveal = () => {
+    const x = spots.current.get(selected);
+    if (x != null) ref.current?.scrollTo({ x: Math.max(0, x - width.current / 3), animated: true });
+  };
+  useEffect(reveal, [selected]);
+  return (
+    <ScrollView
+      ref={ref}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      onLayout={(e) => (width.current = e.nativeEvent.layout.width)}
+      contentContainerStyle={styles.sideRow}>
+      {children.map((c) => (
+        <View
+          key={c.key}
+          onLayout={(e) => {
+            spots.current.set(c.key, e.nativeEvent.layout.x);
+            if (c.key === selected) reveal();
+          }}>
+          {c.node}
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
 function SpanRow({ span: s, color, year, day }: { span: ReadingSpan; color: string; year: number; day?: string }) {
   const p = usePalette();
   const days = readDays(s.book);
@@ -194,6 +226,7 @@ function SpanRow({ span: s, color, year, day }: { span: ReadingSpan; color: stri
 
 const styles = StyleSheet.create({
   pickers: { gap: 8, marginBottom: 10 },
+  sideRow: { gap: 8, paddingRight: 8 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
   monthName: { fontSize: 16, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },

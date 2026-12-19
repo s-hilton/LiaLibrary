@@ -6,7 +6,7 @@
 // between fills, every figure printed in text (never colour alone), and a fixed colour per
 // genre or shelf so switching between "this year" and "whole library" never repaints one.
 import { useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ReadingCalendar } from '@/components/ReadingCalendar';
 import { Body, Chip, ChipRow, formatRating, Icon, type IconName, Stars, usePalette } from '@/components/ui';
@@ -123,6 +123,7 @@ function Ranked({ list, color, max: limit = 8 }: { list: Tally[]; color: string;
 function ReadingTime({ books, scope, year }: { books: Book[]; scope: 'year' | 'all'; year: number }) {
   const p = usePalette();
   const t = useMemo(() => readingTimes(books), [books]);
+  const [all, setAll] = useState(false);
   if (!t.timed.length) {
     return (
       <Card title="How long books took">
@@ -154,7 +155,7 @@ function ReadingTime({ books, scope, year }: { books: Book[]; scope: 'year' | 'a
         </Text>
       )}
       <Text style={[styles.timeHead, { color: p.paperInk }]}>{scope === 'year' ? `Finished in ${year}` : 'Most recently finished'}</Text>
-      {t.timed.slice(0, 10).map((x) => (
+      {(all ? t.timed : t.timed.slice(0, 10)).map((x) => (
         <View key={x.book.id} style={styles.rankRow} accessible accessibilityLabel={`${x.book.title}: ${daysLabel(x.days)}`}>
           <Text style={[styles.rankName, { color: p.paperInk }]} numberOfLines={1}>{x.book.title}</Text>
           <View style={styles.rankTrack}>
@@ -163,7 +164,11 @@ function ReadingTime({ books, scope, year }: { books: Book[]; scope: 'year' | 'a
           <Text style={[styles.timeDays, { color: p.paperInk }]}>{daysLabel(x.days)}</Text>
         </View>
       ))}
-      {t.timed.length > 10 && <Text style={[styles.note, { color: p.paperInk }]}>And {t.timed.length - 10} more.</Text>}
+      {t.timed.length > 10 && (
+        <Pressable onPress={() => setAll((v) => !v)} accessibilityRole="button" hitSlop={8}>
+          <Text style={[styles.more, { color: p.accent }]}>{all ? 'Show fewer' : `Show all ${t.timed.length}`}</Text>
+        </Pressable>
+      )}
     </Card>
   );
 }
@@ -345,6 +350,7 @@ const styles = StyleSheet.create({
   rankTrack: { flex: 1, height: 10 },
   rankBar: { height: 10, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
   rankCount: { width: 30, textAlign: 'right', fontWeight: '700', fontSize: 14 },
+  more: { fontSize: 13, fontWeight: '700', marginTop: 10 },
   timeLine: { fontSize: 14, marginTop: 10 },
   timeHead: { fontSize: 13, fontWeight: '700', opacity: 0.75, marginTop: 14, marginBottom: 2 },
   timeDays: { width: 62, textAlign: 'right', fontWeight: '700', fontSize: 13 },
