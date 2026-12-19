@@ -26,7 +26,8 @@ const HOOK: Record<Design['podium']['style'], number> = { lectern: 0.2, pedestal
 export function ReadingStreak({ design, podiumWidth, count }: { design: Design; podiumWidth: number; count: number }) {
   const w = podiumWidth;
   const h = podiumHeight(design, w);
-  const signW = w * 0.62;
+  // On a phone's narrower podium the sign keeps a readable size, overlapping the podium's sides a little.
+  const signW = Math.min(w * 0.8, Math.max(w * 0.62, 128));
   const pad = Math.max(3, signW * 0.04);
   const gap = Math.max(2, signW * 0.025);
   const cardW = (signW - pad * 2 - gap * (SLOTS - 1)) / SLOTS;
