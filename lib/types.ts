@@ -54,6 +54,12 @@ export type Book = {
   release_noticed_at: string | null;
   /** You popped its "out now" bubble in the podium room. */
   release_popped: boolean;
+  /** The series it's in, e.g. "A Court of Thorns and Roses"; null when none (or not known yet). */
+  series: string | null;
+  /** Its number in that series (1, 2, 2.5…), if known. */
+  series_position: number | null;
+  /** When the series was looked up (lib/seriesFinder.ts), or set by hand or by an import; null: not yet. */
+  series_checked_at: string | null;
   /** You said another book is to come after this one: the app keeps an eye out for it (lib/sequelFinder.ts). */
   sequel_awaited_at: string | null;
   /** When the catalogues were last asked about the next book. */

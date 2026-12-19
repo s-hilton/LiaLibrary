@@ -53,7 +53,7 @@ export default function BookScreen() {
   const save = () =>
     run('save', async () => {
       const cols = formToColumns(value);
-      const { status, release_date, cover_url, ...rest } = cols;
+      const { status, release_date, cover_url, series, series_position, ...rest } = cols;
       // A spice level you change is yours now, not Readark's or an estimate.
       const patch = rest.spice === book.spice ? rest : { ...rest, spice_source: null };
       // So is a release date; clearing it lets the lookup look again.
@@ -62,7 +62,10 @@ export default function BookScreen() {
       // Removing it means you'd rather have the drawn cover, so the finder leaves it alone for a while.
       const unchanged = cover_url === startCover || cover_url === book.cover_url;
       const cover = unchanged ? {} : cover_url ? { cover_url } : { cover_url: null, cover_checked_at: new Date().toISOString() };
-      await lib.updateBook(book.id, { ...patch, ...release, ...cover });
+      // A series you changed (or cleared) is yours: the series finder leaves it alone from now on.
+      const seriesChanged = series !== book.series || series_position !== book.series_position;
+      const seriesCols = seriesChanged ? { series, series_position, series_checked_at: new Date().toISOString() } : {};
+      await lib.updateBook(book.id, { ...patch, ...release, ...cover, ...seriesCols });
       await lib.setBookTags(book.id, value.tagIds);
       if (status !== book.status) {
         if (status === 'reading') await lib.startReading(book.id, cols.started_on !== book.started_on ? cols.started_on : null);

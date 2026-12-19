@@ -75,7 +75,11 @@ export default function ImportScreen() {
     try {
       const added = file.found.books.length
         ? await importBooks(
-            file.found.books.map(({ shelves, ...input }) => ({ input, tagNames: shelvesAsTags ? shelves : [] })),
+            file.found.books.map(({ shelves, ...input }) => ({
+              // A series from the file is kept as it is; the rest are looked up in the background.
+              input: input.series ? { ...input, series_checked_at: new Date().toISOString() } : input,
+              tagNames: shelvesAsTags ? shelves : [],
+            })),
             setSaved
           )
         : [];

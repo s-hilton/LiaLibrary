@@ -1,6 +1,6 @@
 // Pure helpers for filtering and summarising books (no network, easy to test).
 import type { BookSort } from './design';
-import { gatherSeries } from './series';
+import { bookSeries, gatherSeries } from './series';
 import { CUSTOM_SHELF_COLUMN, CUSTOM_SHELVES, type Book, type BookStatus, type CustomShelf, type Library, type ShelfKey } from './types';
 
 export const STATUS_LABEL: Record<BookStatus, string> = {
@@ -53,18 +53,27 @@ export function authorKey(author: string): [string, string] {
 
 /**
  * A bookcase's books in the order it's set to (the filter button on the bookcase): as they were added,
- * by title, or by author's last name (a series by one author staying together, in series order). Free
- * move starts from the order they were added; where each book stands is then up to you (Bookcase.tsx).
+ * by title, or by author's last name: each author's series first, A to Z, every series in its own order,
+ * then the author's books outside a series, A to Z. Free move starts from the order they were added;
+ * where each book stands is then up to you (Bookcase.tsx).
  */
 export function arrangeBooks(books: Book[], shelf: ShelfKey, sort: BookSort = 'added') {
   const onShelf = shelfBooks(books, shelf);
   if (sort === 'title') return [...onShelf].sort((a, b) => collator.compare(titleKey(a.title), titleKey(b.title)));
   if (sort === 'author') {
-    const keyed = onShelf.map((b) => ({ b, k: authorKey(b.author ?? '') }));
+    const keyed = onShelf.map((b) => ({ b, k: authorKey(b.author ?? ''), s: bookSeries(b) }));
     keyed.sort((x, y) => {
       if (!x.k[0] !== !y.k[0]) return x.k[0] ? -1 : 1; // books with no author go last
-      return collator.compare(x.k[0], y.k[0]) || collator.compare(x.k[1], y.k[1]) || collator.compare(titleKey(x.b.title), titleKey(y.b.title));
+      return (
+        collator.compare(x.k[0], y.k[0]) ||
+        collator.compare(x.k[1], y.k[1]) ||
+        Number(!x.s) - Number(!y.s) || // the author's series before their other books
+        collator.compare(x.s?.key ?? '', y.s?.key ?? '') ||
+        (x.s?.number ?? Infinity) - (y.s?.number ?? Infinity) ||
+        collator.compare(titleKey(x.b.title), titleKey(y.b.title))
+      );
     });
+    // A series written by more than one author stays in one piece, where its first book stands.
     return gatherSeries(keyed.map((x) => x.b));
   }
   return onShelf;

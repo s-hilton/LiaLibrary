@@ -78,6 +78,8 @@ export default function NewBookScreen() {
           release_checked_at: cols.release_date ? new Date().toISOString() : null,
           status: cols.status === 'reading' ? 'tbr' : cols.status,
           source_key: found?.key ?? null,
+          // A series you typed is kept; otherwise it's looked up in the background.
+          series_checked_at: cols.series ? new Date().toISOString() : null,
         },
         value.tagIds
       );

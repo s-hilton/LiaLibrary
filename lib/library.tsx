@@ -52,13 +52,14 @@ type LibraryState = {
 const Ctx = createContext<LibraryState | null>(null);
 
 export const BOOK_COLUMNS =
-  'id,title,author,edition,status,spice,spice_source,spice_checked_at,genre,rating,owned,signed,signed_where,multiple_copies,copy_count,copy_links,started_on,finished_on,total_pages,progress_page,progress_percent,progress_minutes,progress_time_kind,total_minutes,progress_updated_at,cover_url,cover_checked_at,source_key,release_date,release_manual,release_checked_at,release_noticed_at,release_popped,sequel_awaited_at,sequel_checked_at,sequel_found,created_at,book_tags(tag_id)';
+  'id,title,author,edition,status,spice,spice_source,spice_checked_at,genre,rating,owned,signed,signed_where,multiple_copies,copy_count,copy_links,started_on,finished_on,total_pages,progress_page,progress_percent,progress_minutes,progress_time_kind,total_minutes,progress_updated_at,cover_url,cover_checked_at,source_key,release_date,release_manual,release_checked_at,release_noticed_at,release_popped,series,series_position,series_checked_at,sequel_awaited_at,sequel_checked_at,sequel_found,created_at,book_tags(tag_id)';
 
 export type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
 export const toBook = ({ book_tags, ...row }: BookRow): Book => ({
   ...row,
   progress_percent: row.progress_percent == null ? null : Number(row.progress_percent),
   rating: row.rating == null ? null : Number(row.rating), // numeric columns arrive as strings
+  series_position: row.series_position == null ? null : Number(row.series_position),
   tagIds: (book_tags ?? []).map((t) => t.tag_id),
 });
 

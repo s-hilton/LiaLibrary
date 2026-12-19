@@ -15,6 +15,7 @@ import { useCoverFinder } from '@/lib/covers';
 import { FriendsProvider } from '@/lib/friends';
 import { useReleaseFinder } from '@/lib/releaseFinder';
 import { useSequelFinder } from '@/lib/sequelFinder';
+import { useSeriesFinder } from '@/lib/seriesFinder';
 import { useSpiceFinder } from '@/lib/spiceFinder';
 import { LibraryProvider, useLibrary } from '@/lib/library';
 import { MotionProvider, useMotion } from '@/lib/motion';
@@ -84,6 +85,7 @@ function RootNavigator() {
   useSpiceFinder(); // and books without a spice level get one
   useReleaseFinder(); // and a release date, and books you were waiting for are noticed when they come out
   useSequelFinder(); // and books you said have more to come are watched for their next book
+  useSeriesFinder(); // and every book's series is found, so sorting by author keeps series in order
   const palette = PALETTES[design.palette];
   // On the web (and the home-screen app) the screens' header bars keep their back buttons well clear
   // of the top of the screen, like the room's own bars (lib/safeArea.tsx). Native builds use the
