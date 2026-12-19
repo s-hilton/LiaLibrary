@@ -88,6 +88,9 @@ export type Library = {
   current_book_id: string | null;
   /** When the walkthrough was finished or skipped; null for a new library, so it plays once. */
   tour_seen_at?: string | null;
+  /** Days in a row with reading logged (lib/streak.ts), and the last of them ('YYYY-MM-DD'). */
+  streak_count?: number;
+  streak_day?: string | null;
 };
 
 export const SHELF_STATUS: Record<ShelfKey, BookStatus> = {
