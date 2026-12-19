@@ -66,6 +66,9 @@ To redeploy without a code change: **Actions → Deploy to GitHub Pages → Run 
 - **Discover (the star):** search the free Open Library catalog by genres, tropes and your tags, and add
   results to your TBR. Catalogs don't rate spice, so your spice preference is saved on added books
   rather than used to filter.
+- **Email updates:** readers get an email when a book they shelved before its release day comes out,
+  and when Discover's "Waiting for what's next" finds the next book after one they're watching. On by
+  default; turn it off under Customize → Email updates, or with the Unsubscribe link in any email.
 
 ## Project layout
 
@@ -86,5 +89,11 @@ desktop/          Electron wrapper
 - Only the **publishable** key belongs in the app. Never ship the secret / service_role key.
 - Every table has Row Level Security: each account can only see and change its own library.
 - Schema changes live in `supabase/migrations/` and are applied to the project after the PR merges.
+- **Email updates** are sent by the `email-updates` edge function, which pg_cron calls every 15 minutes
+  (`supabase/migrations/20270101000000_email_updates.sql`). It sends through [Resend](https://resend.com)
+  and needs these edge function secrets (Edge Functions → Secrets): `RESEND_API_KEY`, `EMAIL_FROM`
+  (e.g. `Lore <updates@yourdomain.com>`, on a domain verified in Resend) and `APP_URL` (the web app's
+  address, e.g. `https://<user>.github.io/LiaLibrary`, for the links in each email). Until the first two
+  are set, nothing is sent and nothing is marked as sent.
 - New Supabase projects require email confirmation on sign-up. For a personal app you can turn this off
   under Authentication → Sign In / Providers → Email → "Confirm email".
