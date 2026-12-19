@@ -1,5 +1,6 @@
 // A book standing face-out on a shelf: its cover picture with the title along the bottom so it can
 // always be read, or, for a book with no cover picture, a drawn cover in the book's own colour.
+// `bare` leaves the writing off: just the cover (the bookcase in the podium room).
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -34,9 +35,11 @@ type Props = {
   onPress?: () => void;
   /** It's just come out, after you shelved it: it glows (lib/releases.ts). */
   glowing?: boolean;
+  /** Just the cover, with no title or author written on it (the bookcase in the podium room). */
+  bare?: boolean;
 };
 
-export function Cover({ book, palette, spineStyle, shelfHeight, onPress, glowing }: Props) {
+export function Cover({ book, palette, spineStyle, shelfHeight, onPress, glowing, bare }: Props) {
   const { width, height, color } = coverMetrics(book, palette, shelfHeight);
   const [broken, setBroken] = useState<string | null>(null);
   const picture = book.cover_url && book.cover_url !== broken ? book.cover_url : null;
@@ -61,14 +64,16 @@ export function Cover({ book, palette, spineStyle, shelfHeight, onPress, glowing
       {picture ? (
         <>
           <Image source={{ uri: picture }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBroken(picture)} accessibilityIgnoresInvertColors />
-          <View pointerEvents="none" style={styles.caption}>
-            <Text numberOfLines={2} style={[styles.captionText, { fontSize: titleSize, lineHeight: titleSize * 1.15 }]}>
-              {book.title}
-            </Text>
-          </View>
+          {!bare && (
+            <View pointerEvents="none" style={styles.caption}>
+              <Text numberOfLines={2} style={[styles.captionText, { fontSize: titleSize, lineHeight: titleSize * 1.15 }]}>
+                {book.title}
+              </Text>
+            </View>
+          )}
         </>
       ) : (
-        <DrawnCover book={book} color={color} spineStyle={spineStyle} width={width} height={height} />
+        <DrawnCover book={book} color={color} spineStyle={spineStyle} width={width} height={height} bare={bare} />
       )}
       {/* the hinge where the cover meets the spine, and a sheen across the front */}
       <View pointerEvents="none" style={[styles.hinge, { backgroundColor: 'rgba(0,0,0,0.28)' }]} />
@@ -106,7 +111,7 @@ function CoverGlow() {
 }
 
 /** A cover for a book with no picture: its colour, title and author, finished like the chosen spines. */
-function DrawnCover({ book, color, spineStyle, width, height }: { book: Book; color: string; spineStyle: SpineStyleId; width: number; height: number }) {
+function DrawnCover({ book, color, spineStyle, width, height, bare }: { book: Book; color: string; spineStyle: SpineStyleId; width: number; height: number; bare?: boolean }) {
   const dark = isDark(color);
   const gold = '#d8b45a';
   const ink = spineStyle === 'gilded' && dark ? gold : dark ? '#f6efe2' : '#2a211b';
@@ -133,16 +138,18 @@ function DrawnCover({ book, color, spineStyle, width, height }: { book: Book; co
           <View pointerEvents="none" style={[styles.band, { bottom: height * 0.14, backgroundColor: rule }]} />
         </>
       )}
-      <View pointerEvents="none" style={[styles.drawnText, { paddingHorizontal: inset + 3 }]}>
-        <Text numberOfLines={4} style={[styles.drawnTitle, { color: ink, fontSize: titleSize, lineHeight: titleSize * 1.15 }]}>
-          {book.title}
-        </Text>
-        {book.author ? (
-          <Text numberOfLines={2} style={{ color: ink, opacity: 0.8, fontSize: Math.max(6, titleSize * 0.62), textAlign: 'center', marginTop: 3 }}>
-            {book.author}
+      {!bare && (
+        <View pointerEvents="none" style={[styles.drawnText, { paddingHorizontal: inset + 3 }]}>
+          <Text numberOfLines={4} style={[styles.drawnTitle, { color: ink, fontSize: titleSize, lineHeight: titleSize * 1.15 }]}>
+            {book.title}
           </Text>
-        ) : null}
-      </View>
+          {book.author ? (
+            <Text numberOfLines={2} style={{ color: ink, opacity: 0.8, fontSize: Math.max(6, titleSize * 0.62), textAlign: 'center', marginTop: 3 }}>
+              {book.author}
+            </Text>
+          ) : null}
+        </View>
+      )}
     </>
   );
 }

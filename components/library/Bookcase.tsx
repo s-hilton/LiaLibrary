@@ -499,7 +499,7 @@ export function RoomBookcaseArt({ design, books, shelves, selectedShelf, onShelf
             <View key={r} pointerEvents="none" style={[styles.row, { left: box.x, top: box.y, width: box.w, height: rowH, paddingHorizontal: PAD }]}>
               {row.shown.map((it) =>
                 it.book ? (
-                  <Cover key={it.index} book={it.book} palette={palette} spineStyle={design.spines.style} shelfHeight={rowH} />
+                  <Cover key={it.index} book={it.book} palette={palette} spineStyle={design.spines.style} shelfHeight={rowH} bare />
                 ) : (
                   <View key={it.index} style={styles.knick}>
                     <KnickknackArt kind={(it.thing as { knick: KnickknackKind }).knick} scale={scale} accent={palette.accent} />
