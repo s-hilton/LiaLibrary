@@ -8,12 +8,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { ReadingCalendar } from '@/components/ReadingCalendar';
 import { Body, Chip, ChipRow, formatRating, Icon, type IconName, Stars, usePalette } from '@/components/ui';
 import { shade } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useLibrary } from '@/lib/library';
-import { bookBreakdown, customShelves, finishedIn, shelfLabel, tally, type Tally } from '@/lib/queries';
-import type { BookStatus } from '@/lib/types';
+import { bookBreakdown, customShelves, daysLabel, finishedIn, readingTimes, shelfLabel, tally, type Tally } from '@/lib/queries';
+import type { Book, BookStatus } from '@/lib/types';
 
 // Categorical colours, in a fixed order checked for colour-blind separation on the parchment.
 const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
@@ -118,6 +119,54 @@ function Ranked({ list, color, max: limit = 8 }: { list: Tally[]; color: string;
   );
 }
 
+/** How long finished books took, from their start and finish dates. */
+function ReadingTime({ books, scope, year }: { books: Book[]; scope: 'year' | 'all'; year: number }) {
+  const p = usePalette();
+  const t = useMemo(() => readingTimes(books), [books]);
+  if (!t.timed.length) {
+    return (
+      <Card title="How long books took">
+        <Body muted>Books get a start date when you move them to Currently Reading. Finish one and how long it took shows here.</Body>
+      </Card>
+    );
+  }
+  const avg = t.averageDays!;
+  const top = Math.max(...t.timed.map((x) => x.days));
+  const missing = books.filter((b) => b.status === 'read').length - t.timed.length;
+  return (
+    <Card
+      title="How long books took"
+      note={missing > 0 ? `${missing} finished ${missing === 1 ? 'book has' : 'books have'} no start date (imported, or finished before start dates were kept).` : undefined}>
+      <View style={styles.tiles}>
+        <StatTile value={avg < 10 ? avg.toFixed(1) : String(Math.round(avg))} label="days per book, on average" icon={<Icon name="timer-sand" size={20} color={p.accent} />} />
+        <StatTile value={t.pagesPerDay != null ? String(Math.round(t.pagesPerDay)) : '–'} label="pages a day" icon={<Icon name="file-document-outline" size={20} color={p.accent} />} />
+      </View>
+      {t.fastest && (
+        <Text style={[styles.timeLine, { color: p.paperInk }]}>
+          <Text style={{ fontWeight: '700' }}>Fastest: </Text>
+          {t.fastest.book.title} · {daysLabel(t.fastest.days)}
+        </Text>
+      )}
+      {t.slowest && t.slowest.book.id !== t.fastest?.book.id && (
+        <Text style={[styles.timeLine, { color: p.paperInk }]}>
+          <Text style={{ fontWeight: '700' }}>Longest: </Text>
+          {t.slowest.book.title} · {daysLabel(t.slowest.days)}
+        </Text>
+      )}
+      <Text style={[styles.timeHead, { color: p.paperInk }]}>{scope === 'year' ? `Finished in ${year}` : 'Most recently finished'}</Text>
+      {t.timed.slice(0, 10).map((x) => (
+        <View key={x.book.id} style={styles.rankRow} accessible accessibilityLabel={`${x.book.title}: ${daysLabel(x.days)}`}>
+          <Text style={[styles.rankName, { color: p.paperInk }]} numberOfLines={1}>{x.book.title}</Text>
+          <View style={styles.rankTrack}>
+            <View style={[styles.rankBar, { width: `${Math.max(4, (x.days / top) * 100)}%`, backgroundColor: p.accent }]} />
+          </View>
+          <Text style={[styles.timeDays, { color: p.paperInk }]}>{daysLabel(x.days)}</Text>
+        </View>
+      ))}
+      {t.timed.length > 10 && <Text style={[styles.note, { color: p.paperInk }]}>And {t.timed.length - 10} more.</Text>}
+    </Card>
+  );
+}
 
 export function InDepthStats() {
   const { books, tags, library } = useLibrary();
@@ -164,6 +213,12 @@ export function InDepthStats() {
     </ChipRow>
   );
 
+  const calendar = (
+    <Card title={scope === 'year' ? `What you read, day by day in ${year}` : 'What you read, any month'}>
+      <ReadingCalendar books={books} scope={scope} colors={SERIES} />
+    </Card>
+  );
+
   if (s.total === 0) {
     return (
       <View style={styles.wrap}>
@@ -171,6 +226,7 @@ export function InDepthStats() {
         <Body muted style={{ marginTop: 12 }}>
           {scope === 'year' ? `Finish a book in ${year} and its stats will show here.` : 'Add some books and their stats will show here.'}
         </Body>
+        {calendar}
       </View>
     );
   }
@@ -198,6 +254,10 @@ export function InDepthStats() {
           <Split parts={shelfParts} />
         </Card>
       )}
+
+      <ReadingTime books={shown} scope={scope} year={year} />
+
+      {calendar}
 
       <Card title="Genres" note={s.genres.some((g) => g.label === 'No genre') ? 'Set a genre on a book from its page, with Edit details.' : undefined}>
         <Split parts={genreParts} />
@@ -285,6 +345,9 @@ const styles = StyleSheet.create({
   rankTrack: { flex: 1, height: 10 },
   rankBar: { height: 10, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
   rankCount: { width: 30, textAlign: 'right', fontWeight: '700', fontSize: 14 },
+  timeLine: { fontSize: 14, marginTop: 10 },
+  timeHead: { fontSize: 13, fontWeight: '700', opacity: 0.75, marginTop: 14, marginBottom: 2 },
+  timeDays: { width: 62, textAlign: 'right', fontWeight: '700', fontSize: 13 },
   avg: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   avgText: { fontWeight: '700', fontSize: 14 },
 });

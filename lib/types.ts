@@ -28,6 +28,8 @@ export type Book = {
   copy_count: number | null;
   /** Links for the copies: shop pages, photos, anything. */
   copy_links: string[];
+  /** The day you started reading it (set when it goes onto Currently Reading; blank for imports). */
+  started_on: string | null; // YYYY-MM-DD
   finished_on: string | null; // YYYY-MM-DD
   total_pages: number | null;
   progress_page: number | null;

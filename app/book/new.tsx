@@ -81,7 +81,7 @@ export default function NewBookScreen() {
         },
         value.tagIds
       );
-      if (cols.status === 'reading') await startReading(book.id);
+      if (cols.status === 'reading') await startReading(book.id, cols.started_on);
       // No cover yet: the cover finder looks for one in the background (see lib/covers.ts).
       router.replace({ pathname: '/book/[id]', params: { id: book.id } });
     } catch (e) {
