@@ -177,7 +177,7 @@ export default function BookScreen() {
                 <Button label="Start reading" icon="book-open-page-variant" busy={busy === 'start'} onPress={() => run('start', async () => { await lib.startReading(book.id); router.navigate('/'); })} />
               )}
               {book.status !== 'read' && (
-                <Button label="Mark finished" icon="check-decagram" kind="secondary" busy={busy === 'read'} onPress={() => run('read', () => lib.setStatus(book.id, 'read', today()))} />
+                <Button label="Mark finished" icon="check-decagram" kind="secondary" busy={busy === 'read'} onPress={() => run('read', async () => { await lib.setStatus(book.id, 'read', today()); router.push({ pathname: '/finished', params: { id: book.id } }); })} />
               )}
               {book.status !== 'dnf' && (
                 <Button label="Did not finish" icon="close-octagon-outline" kind="secondary" busy={busy === 'dnf'} onPress={() => run('dnf', () => lib.setStatus(book.id, 'dnf'))} />
