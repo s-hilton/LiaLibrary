@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { DefaultTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
+import { DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
@@ -89,9 +89,7 @@ function RootNavigator() {
   // of the top of the screen, like the room's own bars (lib/safeArea.tsx). Native builds use the
   // system's header, which already does.
   const topRoom = useTopRoom();
-  // The unsubscribe page from an email opens as it is, without the door (app/unsubscribe.tsx).
-  const unsubscribing = usePathname() === '/unsubscribe';
-  const showDoor = !!session && !!library && !doorOpened && !recovering && !unsubscribing;
+  const showDoor = !!session && !!library && !doorOpened && !recovering;
 
   // The first time you walk into a new library, once the door has swung open, the walkthrough
   // plays. (Only a library with no tour_seen_at at all: libraries made before it existed are marked.)
@@ -139,7 +137,6 @@ function RootNavigator() {
   return (
     <ThemeProvider value={theme}>
       <Stack screenOptions={{ headerTitleStyle: { fontFamily: serif }, headerTintColor: palette.ink, headerBackButtonDisplayMode: 'minimal', ...(Platform.OS === 'web' ? { headerStatusBarHeight: topRoom } : {}) }}>
-        <Stack.Screen name="unsubscribe" options={{ headerShown: false }} />
         <Stack.Protected guard={!session}>
           <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         </Stack.Protected>

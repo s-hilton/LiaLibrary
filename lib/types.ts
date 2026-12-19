@@ -93,8 +93,6 @@ export type Library = {
   /** Days in a row with reading logged (lib/streak.ts), and the last of them ('YYYY-MM-DD'). */
   streak_count?: number;
   streak_day?: string | null;
-  /** Email the reader when a book they were waiting for comes out, or the next book is found. */
-  email_updates?: boolean;
 };
 
 export const SHELF_STATUS: Record<ShelfKey, BookStatus> = {

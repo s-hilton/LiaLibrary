@@ -32,7 +32,7 @@ const plaqueColors = [
 const WINDOWLESS: Design['backdrop'][] = ['hearth', 'rose_window', 'chandelier', 'sunburst'];
 
 export default function CustomizeScreen() {
-  const { library, design, books, updateDesign, renameLibrary, updateLibrary } = useLibrary();
+  const { library, design, books, updateDesign, renameLibrary } = useLibrary();
   const p = usePalette();
   const [name, setName] = useState(library?.name ?? '');
   const [plaqueText, setPlaqueText] = useState(design.door.plaqueText);
@@ -270,17 +270,6 @@ export default function CustomizeScreen() {
       <Section title="Import books">
         <Body muted style={{ marginBottom: 8, fontSize: 13 }}>Bring your books over from Goodreads, StoryGraph or any reading tracker that exports a .csv file.</Body>
         <Button label="Import books" icon="import" kind="secondary" onPress={() => router.push('/import')} style={{ alignSelf: 'flex-start' }} />
-      </Section>
-
-      <Section title="Email updates">
-        <Body muted style={{ marginBottom: 8, fontSize: 13 }}>
-          We’ll email you when a book you shelved before its release day comes out, and when Discover finds the next book after one you’re waiting on.
-        </Body>
-        <Toggle
-          label="Email me book news"
-          value={library?.email_updates !== false}
-          onChange={(v) => updateLibrary({ email_updates: v }).then(() => flash(v ? 'Email updates on' : 'Email updates off'), (e) => setError((e as Error).message))}
-        />
       </Section>
 
       <Section title="Account">
