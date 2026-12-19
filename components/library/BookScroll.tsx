@@ -1,11 +1,13 @@
 // A rolled-up paper scroll in the corner of a bookcase screen. Tapping it unrolls a list of
-// every book on that bookcase: cover, title, author, spice level and release date.
+// every book on that bookcase: cover, title, author, spice level, release date, whether you own
+// it or it's signed, and on the Read bookcase your star rating.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Animated, Easing, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-import { Flames, Icon } from '@/components/ui';
+import { SignedMark } from '@/components/BookRow';
+import { Flames, Icon, Stars } from '@/components/ui';
 import { PALETTES, shade, WOODS, type Design } from '@/lib/design';
 import { serif } from '@/lib/fonts';
 import { useKeptScroll } from '@/lib/useKeptScroll';
@@ -121,11 +123,19 @@ export function BookScroll({ books, title, keepAs, design, width, height, onBook
                 onPress={() => (onBookPress ? onBookPress(item) : router.push({ pathname: '/book/[id]', params: { id: item.id } }))}
                 style={({ pressed }) => [styles.row, pressed && { backgroundColor: shade(PAPER, -0.06) }]}
                 accessibilityRole="button"
-                accessibilityLabel={`${item.title}${item.author ? ` by ${item.author}` : ''}`}>
+                accessibilityLabel={`${item.title}${item.author ? ` by ${item.author}` : ''}${item.owned ? ', owned' : ''}${item.signed ? ', signed' : ''}${item.status === 'read' && item.rating != null ? `, rated ${item.rating} of 5` : ''}`}>
                 <BookCover book={item} width={40} palette={palette} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
+                  <View style={styles.titleRow}>
+                    <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={2}>{item.title}</Text>
+                    {item.signed && <SignedMark size={16} />}
+                  </View>
                   <Text style={styles.author} numberOfLines={1}>{item.author || 'Unknown author'}</Text>
+                  {item.status === 'read' && item.rating != null && (
+                    <View style={styles.spice}>
+                      <Stars value={item.rating} size={13} />
+                    </View>
+                  )}
                   <View style={styles.spice}>
                     {item.spice ? <Flames value={item.spice} size={13} /> : <Text style={styles.noSpice}>{item.spice === 0 ? 'No spice' : 'Spice not rated yet'}</Text>}
                   </View>
@@ -139,6 +149,7 @@ export function BookScroll({ books, title, keepAs, design, width, height, onBook
                     )
                   )}
                 </View>
+                {item.owned && <Icon name="bookshelf" size={20} color={INK} accessibilityLabel="Owned" />}
               </Pressable>
             )}
           />
@@ -243,6 +254,7 @@ const styles = StyleSheet.create({
   count: { fontSize: 12, color: INK, opacity: 0.7 },
   rule: { height: 2, backgroundColor: INK, opacity: 0.25, marginTop: 8, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderRadius: 6 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontFamily: serif, fontSize: 16, fontWeight: '700', color: INK },
   author: { fontSize: 13, color: INK, opacity: 0.75, marginTop: 1 },
   spice: { marginTop: 3, flexDirection: 'row' },

@@ -5,6 +5,7 @@ import { Linking, Text, View } from 'react-native';
 import { BookForm, formFromBook, formToColumns, ReleaseDateField, type BookFormValues } from '@/components/BookForm';
 import { CoverPicker } from '@/components/CoverPicker';
 import { SequelWatch } from '@/components/SequelWatch';
+import { Synopsis } from '@/components/Synopsis';
 import { BookCover } from '@/components/library/BookOnPodium';
 import { Body, Button, ErrorText, Flames, Heading, Stars, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
@@ -131,6 +132,8 @@ export default function BookScreen() {
             </View>
           </View>
           {tagNames.length > 0 && <Body muted style={{ marginTop: 12 }}>Tags: {tagNames.join(', ')}</Body>}
+
+          <Synopsis book={book} />
 
           {/* The cover finder found nothing: add one yourself, from Google Images or your photos. */}
           {!book.cover_url && !!book.cover_checked_at && (

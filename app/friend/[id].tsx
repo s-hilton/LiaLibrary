@@ -1,12 +1,13 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BookCover } from '@/components/library/BookOnPodium';
 import { BookcaseScreen } from '@/components/library/BookcaseScreen';
 import { DoorIntro } from '@/components/library/Door';
 import { PodiumRoom } from '@/components/library/PodiumRoom';
+import { Synopsis } from '@/components/Synopsis';
 import { goHome, VisitBar, type Where } from '@/components/library/VisitBar';
 import { Body, Button, Flames, Heading, Page, Stars } from '@/components/ui';
 import { PALETTES, resolveDesign } from '@/lib/design';
@@ -127,6 +128,9 @@ function BookPeek({ book, library, onClose }: { book: Book | null; library: Libr
                 {book.total_pages != null && <Body muted>{book.total_pages} pages</Body>}
               </View>
             </View>
+            <ScrollView style={{ maxHeight: 260 }}>
+              <Synopsis book={book} />
+            </ScrollView>
             <Button label="Close" kind="secondary" onPress={onClose} style={{ marginTop: 14 }} />
           </Pressable>
         )}
