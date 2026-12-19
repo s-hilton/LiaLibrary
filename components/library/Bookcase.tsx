@@ -5,7 +5,7 @@ import { useDragHandlers, type DragCallbacks } from '@/lib/useDragHandlers';
 import { useKeptScroll } from '@/lib/useKeptScroll';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-import { bookcaseLook, PALETTES, shade, type BookcaseStyleId, type BookPlace, type Design, type Knickknack } from '@/lib/design';
+import { bookcaseLook, PALETTES, ROOM_BOOKCASE_SHELVES, shade, WOODS, type BookcaseStyleId, type BookPlace, type Design, type Knickknack, type KnickknackKind, type RoomShelfThing } from '@/lib/design';
 import { justReleased, useToday } from '@/lib/releases';
 import type { Book, ShelfKey } from '@/lib/types';
 
@@ -414,6 +414,115 @@ export function fitBookcase(shelf: ShelfKey, design: Design, width: number, maxH
     else hi = mid;
   }
   return { rows, rowHeight: Math.floor(lo) };
+}
+
+// ---- A bookcase standing in the podium room ----
+// Always the same size and four shelves, in the room's bookcase style and wood, so changing your
+// bookcases changes it too. What's on each shelf is chosen for it alone; whatever no longer fits
+// (a narrower style, say) waits off the shelf until there's room again.
+
+/** Its drawing box, in the room's units (an item of usual size). */
+export const ROOM_BOOKCASE_SIZE = { w: 150, h: 270 };
+
+function roomBookcaseLook(design: Design) {
+  const wood = WOODS[design.wood];
+  return { style: design.bookcaseStyle, wood, back: shade(wood.dark, -0.35) };
+}
+
+export type RoomShelfItem = { thing: RoomShelfThing; index: number; width: number; book?: Book };
+
+/**
+ * How a room bookcase's shelves come out in the room's current bookcase style: each shelf's things
+ * in order, as many as fit (`shown`), how many wait off it (`hidden`), and the room left (`free`, px).
+ */
+export function roomBookcaseLayout(design: Design, books: Book[], shelves: RoomShelfThing[][] = []) {
+  const { w, h } = ROOM_BOOKCASE_SIZE;
+  const { style } = roomBookcaseLook(design);
+  // The shelves as tall as will let the whole bookcase fit its box.
+  let lo = 22;
+  let hi = 54;
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2;
+    if (geometry(style, w, ROOM_BOOKCASE_SHELVES, mid).height <= h) lo = mid;
+    else hi = mid;
+  }
+  const rowH = Math.floor(lo);
+  const geo = geometry(style, w, ROOM_BOOKCASE_SHELVES, rowH);
+  const m = measure(design, rowH);
+  const byId = new Map(books.map((b) => [b.id, b]));
+  const knickWidth = (kind: KnickknackKind) => KNICKKNACK_WIDTH[kind] * m.scale + 6;
+  const rows = geo.rows.map((box, r) => {
+    let free = box.w - PAD * 2;
+    const shown: RoomShelfItem[] = [];
+    let hidden = 0;
+    (shelves[r] ?? []).forEach((thing, index) => {
+      const book = 'book' in thing ? byId.get(thing.book) : undefined;
+      if ('book' in thing && !book) return; // a book since deleted
+      const width = book ? m.bWidth(book) : knickWidth((thing as { knick: KnickknackKind }).knick);
+      if (width <= free && !hidden) {
+        shown.push({ thing, index, width, book });
+        free -= width;
+      } else hidden++;
+    });
+    return { shown, hidden, free, width: box.w - PAD * 2 };
+  });
+  return {
+    geo,
+    rowH,
+    scale: m.scale,
+    rows,
+    /** Whether a book or knick-knack would still fit on shelf `r`. */
+    fits: (r: number, thing: RoomShelfThing) => {
+      const row = rows[r];
+      if (!row || row.hidden) return false;
+      const book = 'book' in thing ? byId.get(thing.book) : undefined;
+      const width = book ? m.bWidth(book) : 'knick' in thing ? knickWidth(thing.knick) : Infinity;
+      return width <= row.free;
+    },
+  };
+}
+
+/** A room bookcase drawn at its usual size (ROOM_BOOKCASE_SIZE); scale it from outside. */
+export function RoomBookcaseArt({ design, books, shelves, selectedShelf, onShelfPress }: { design: Design; books: Book[]; shelves?: RoomShelfThing[][]; selectedShelf?: number; onShelfPress?: (r: number) => void }) {
+  const { w, h } = ROOM_BOOKCASE_SIZE;
+  const look = roomBookcaseLook(design);
+  const palette = PALETTES[design.palette];
+  const { geo, rowH, scale, rows } = roomBookcaseLayout(design, books, shelves);
+  return (
+    <View style={{ width: w, height: h }}>
+      {/* Standing on the floor: the bookcase's foot at the bottom of its box, whatever its shape. */}
+      <View style={{ position: 'absolute', left: (w - geo.width) / 2, top: h - geo.height, width: geo.width, height: geo.height }}>
+        <Frame geo={geo} wood={look.wood} back={look.back} rowH={rowH} accent={palette.accent} />
+        {rows.map((row, r) => {
+          const box = geo.rows[r];
+          return (
+            <View key={r} pointerEvents="none" style={[styles.row, { left: box.x, top: box.y, width: box.w, height: rowH, paddingHorizontal: PAD }]}>
+              {row.shown.map((it) =>
+                it.book ? (
+                  <Cover key={it.index} book={it.book} palette={palette} spineStyle={design.spines.style} shelfHeight={rowH} />
+                ) : (
+                  <View key={it.index} style={styles.knick}>
+                    <KnickknackArt kind={(it.thing as { knick: KnickknackKind }).knick} scale={scale} accent={palette.accent} />
+                  </View>
+                )
+              )}
+            </View>
+          );
+        })}
+        {onShelfPress &&
+          geo.rows.map((box, r) => (
+            <Pressable
+              key={`p${r}`}
+              onPress={() => onShelfPress(r)}
+              accessibilityRole="button"
+              accessibilityLabel={`Shelf ${r + 1}`}
+              accessibilityState={{ selected: selectedShelf === r }}
+              style={[styles.shelfPick, { left: box.x - 2, top: box.y - 2, width: box.w + 4, height: rowH + BOARD + 2 }, selectedShelf === r && styles.shelfPicked]}
+            />
+          ))}
+      </View>
+    </View>
+  );
 }
 
 type Props = {
@@ -1222,5 +1331,7 @@ const styles = StyleSheet.create({
   placed: { position: 'absolute' },
   standing: { justifyContent: 'flex-end' },
   inHand: { position: 'absolute', zIndex: 10, transform: [{ scale: 1.06 }, { rotate: '-3deg' }], shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
+  shelfPick: { position: 'absolute', borderRadius: 4, borderWidth: 2, borderColor: 'transparent' },
+  shelfPicked: { borderColor: '#ffd778', backgroundColor: 'rgba(255,215,120,0.18)' },
   knickSelected: { backgroundColor: 'rgba(255,215,120,0.35)', borderColor: '#ffd778' },
 });

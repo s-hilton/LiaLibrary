@@ -7,6 +7,9 @@ import { Animated, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { PALETTES, shade, WOODS, type Design, type RoomItem, type RoomItemKind } from '@/lib/design';
+import type { Book } from '@/lib/types';
+
+import { ROOM_BOOKCASE_SIZE, RoomBookcaseArt } from './Bookcase';
 
 import { paintingScene } from './paintings';
 import { DRINK_SIZE, drinkItem, isDrinkKind } from './RoomDrinks';
@@ -36,6 +39,7 @@ export const ROOM_ITEM_SIZE: Record<RoomItemKind, { w: number; h: number }> = {
   ...DRINK_SIZE,
   ...WINDOW_SIZE,
   photo_frame: PHOTO_SIZE,
+  bookcase: ROOM_BOOKCASE_SIZE,
 };
 
 /** A placed item's drawing box (a framed photo may be turned on its side). */
@@ -56,6 +60,23 @@ function Framed({ kind, w, h }: { kind: 'landscape' | 'still_life' | 'seascape';
       {paintingScene(kind, b, b, w - 1 - b * 2, h - 2 - b * 2)}
       <Rect x={b} y={b} width={w - 1 - b * 2} height={h - 2 - b * 2} fill="none" stroke={GOLD_DARK} strokeWidth={1.2} />
     </G>
+  );
+}
+
+/**
+ * Any room item, `scale` times its usual size. A bookcase shows what's on its shelves, so it needs the
+ * library's `books` (the room's owner's: yours, or a friend's while visiting).
+ */
+export function RoomThing({ kind, design, scale = 1, item, books = [] }: { kind: RoomItemKind; design: Design; scale?: number; item?: RoomItem; books?: Book[] }) {
+  if (kind !== 'bookcase') return <RoomItemArt kind={kind} design={design} scale={scale} item={item} />;
+  const { w, h } = ROOM_BOOKCASE_SIZE;
+  return (
+    <View style={{ width: w * scale, height: h * scale }}>
+      {/* Drawn at its usual size and scaled about its centre, so it keeps one fixed shape at any size. */}
+      <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, transform: [{ translateX: (w * scale - w) / 2 }, { translateY: (h * scale - h) / 2 }, { scale }] }}>
+        <RoomBookcaseArt design={design} books={books} shelves={item?.shelves} />
+      </View>
+    </View>
   );
 }
 
