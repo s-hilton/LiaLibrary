@@ -6,11 +6,14 @@ import { type GestureResponderEvent, Platform, Pressable, ScrollView, StyleSheet
 
 import { Icon, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { useLibrary } from '@/lib/library';
 import { BACKDROPS, PALETTES, PHOTO_FRAMES, ROOM_ITEM_GROUPS, ROOM_ITEMS, shade, type Design, type PhotoFrameId, type RoomItem, type RoomItemGroup, type RoomItemKind } from '@/lib/design';
 import { pickRoomPhoto } from '@/lib/roomPhotos';
+import type { Book } from '@/lib/types';
 
 import { DRINK_SCALE, isDrinkKind, restDrink, spotForDrink, standingOn } from './RoomDrinks';
-import { itemSize, RoomItemArt } from './RoomItems';
+import { itemSize, RoomThing } from './RoomItems';
+import { RoomBookcaseEditor } from './RoomBookcaseEditor';
 import { CurtainPicker, RugPicker } from './RoomPickers';
 
 /** How big items are drawn in a room `width` wide: their usual size on a phone, a little larger on big screens. */
@@ -31,6 +34,8 @@ type LayerProps = {
   onMove: (moves: { id: string; x: number; y: number }[]) => void;
   /** A decoration is being dragged (true) or let go (false): the room shouldn't scroll meanwhile. */
   onDragging?: (on: boolean) => void;
+  /** The room owner's books, for what stands on a bookcase's shelves. */
+  books?: Book[];
 };
 
 type Room = { width: number; height: number; unit: number };
@@ -79,7 +84,7 @@ export function restack(all: RoomItem[], id: string, dir: 1 | -1, room: Room): n
 }
 
 /** Every placed item, nearer ones drawn in front (see drawOrder). Fills its parent. */
-export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, selected, onSelect, onMove, onDragging }: LayerProps) {
+export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, selected, onSelect, onMove, onDragging, books }: LayerProps) {
   if (width <= 0) return null;
   const room = { width, height, unit: roomUnit(width) };
   const { items, under } = drawOrder(design.roomItems, room);
@@ -98,7 +103,7 @@ export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, se
   return (
     <View pointerEvents={decorating ? 'box-none' : 'none'} style={StyleSheet.absoluteFill}>
       {items.map((it) => (
-        <PlacedItem key={it.id} item={it} design={design} width={width} height={height} decorating={decorating} zoom={zoom} selected={it.id === selected} onSelect={onSelect} onMove={move} onDragging={onDragging} />
+        <PlacedItem key={it.id} item={it} design={design} width={width} height={height} decorating={decorating} zoom={zoom} selected={it.id === selected} onSelect={onSelect} onMove={move} onDragging={onDragging} books={books} />
       ))}
     </View>
   );
@@ -112,7 +117,7 @@ const TAP_SLOP = 8;
  * a swipe that starts on (or crosses) any other just looks around the room, and nothing moves that
  * you didn't mean to move.
  */
-function PlacedItem({ item, design, width, height, decorating, zoom = 1, selected, onSelect, onMove, onDragging }: { item: RoomItem; onMove: (id: string, x: number, y: number) => void } & Omit<LayerProps, 'selected' | 'onMove'> & { selected: boolean }) {
+function PlacedItem({ item, design, width, height, decorating, zoom = 1, selected, onSelect, onMove, onDragging, books }: { item: RoomItem; onMove: (id: string, x: number, y: number) => void } & Omit<LayerProps, 'selected' | 'onMove'> & { selected: boolean }) {
   const scale = roomUnit(width) * item.scale;
   const { w, h } = itemSize(item.kind, item);
   const [drag, setDrag] = useState({ dx: 0, dy: 0 });
@@ -172,7 +177,7 @@ function PlacedItem({ item, design, width, height, decorating, zoom = 1, selecte
         // In a browser, a finger on the picked one drags it rather than scrolling the room.
         ...(decorating && selected && Platform.OS === 'web' ? ({ touchAction: 'none' } as object) : null),
       }}>
-      <RoomItemArt kind={item.kind} design={design} scale={scale} item={item} />
+      <RoomThing kind={item.kind} design={design} scale={scale} item={item} books={books} />
       {decorating && <View pointerEvents="none" style={[styles.outline, selected ? styles.outlineOn : null]} />}
     </View>
   );
@@ -236,6 +241,8 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
   const { session } = useAuth();
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [filling, setFilling] = useState(false);
+  const { books } = useLibrary();
   const chosen = design.roomItems.find((it) => it.id === selected) ?? null;
   // Where Send back / Bring forward would put the chosen one (null: nothing it overlaps on that side).
   const room = roomSize ? { ...roomSize, unit: roomUnit(roomSize.width) } : null;
@@ -277,6 +284,22 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
         <Text style={{ color: p.paperInk, opacity: 0.75, marginBottom: 6 }}>
           {tab === 'rugs' ? 'Pick a rug for the floor:' : tab === 'curtains' ? 'Hang curtains at the windows, in any fabric:' : 'Tap a thing to pick it, then drag it to move it, resize it, put it in front of or behind things, or remove it. Swipe anywhere else to look around. Or add more:'}
         </Text>
+      )}
+      {chosen?.kind === 'bookcase' && (
+        <View style={styles.ctlRow}>
+          <Pill label="Fill the shelves" icon="bookshelf" color={p.paperInk} border={p.accent} onPress={() => setFilling(true)} />
+          <Text style={{ color: p.paperInk, opacity: 0.7, fontSize: 12, flexShrink: 1 }}>Covers from your read books and knick-knacks, as many as fit.</Text>
+        </View>
+      )}
+      {chosen?.kind === 'bookcase' && (
+        <RoomBookcaseEditor
+          visible={filling}
+          design={design}
+          books={books}
+          shelves={chosen.shelves ?? []}
+          onChange={(shelves) => change((it) => ({ ...it, shelves }))}
+          onClose={() => setFilling(false)}
+        />
       )}
       {chosen?.kind === 'photo_frame' && (
         <View style={{ marginBottom: 8 }}>
@@ -350,7 +373,7 @@ export function RoomDecorTray({ design, selected, onSelect, updateDesign, floorF
             return (
               <Pressable key={kind} onPress={() => add(kind)} style={[styles.kind, { borderColor: p.wallTrim, backgroundColor: shade(p.wall, -0.1) }]} accessibilityLabel={`Add ${ROOM_ITEMS[kind].name}`}>
                 <View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
-                  <RoomItemArt kind={kind} design={design} scale={fit} />
+                  <RoomThing kind={kind} design={design} scale={fit} />
                 </View>
                 <Text style={{ fontSize: 11, color: p.ink, textAlign: 'center' }} numberOfLines={2}>{ROOM_ITEMS[kind].name}</Text>
               </Pressable>

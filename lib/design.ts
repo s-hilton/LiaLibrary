@@ -32,7 +32,7 @@ export type RoomItemKind =
   | 'photo_frame' | 'arched_window' | 'round_window' | 'tall_window' | 'gothic_window' | 'stained_window'
   | 'fireplace' | 'armchair' | 'side_table' | 'plant' | 'globe' | 'book_stack' | 'candelabra' | 'cat'
   | 'portrait' | 'tapestry' | 'old_map' | 'wreath' | 'wall_shelf' | 'moon_phases' | 'fairy_lights' | 'hanging_plant' | 'sun_mirror'
-  | 'floor_lamp' | 'grandfather_clock' | 'desk' | 'chaise' | 'pouf' | 'trunk' | 'harp' | 'telescope' | 'birdcage'
+  | 'floor_lamp' | 'grandfather_clock' | 'bookcase' | 'desk' | 'chaise' | 'pouf' | 'trunk' | 'harp' | 'telescope' | 'birdcage'
   | 'fern' | 'fiddle_fig' | 'monstera' | 'pampas' | 'dog' | 'gramophone' | 'cauldron' | 'pillar_candles'
   | 'coffee' | 'tea' | 'teapot' | 'latte' | 'hot_chocolate' | 'matcha_latte' | 'iced_coffee' | 'coffee_to_go' | 'french_press' | 'wine'
   | 'cat_ginger' | 'cat_white' | 'cat_grey' | 'cat_tabby' | 'cat_calico' | 'cat_siamese' | 'cat_tuxedo'
@@ -63,11 +63,21 @@ export type RoomItem = {
   /** A framed photo turned on its side, wider than it is tall. */
   landscape?: boolean;
   /**
+   * A bookcase's shelves, top to bottom (ROOM_BOOKCASE_SHELVES of them): each a row of covers from your
+   * read books and knick-knacks, as many as fit on that shelf.
+   */
+  shelves?: RoomShelfThing[][];
+  /**
    * Where it's drawn among the others, if it's been brought forward or sent back: in the same units
    * as `y`, which sets the order otherwise (lower in the room is nearer).
    */
   z?: number;
 };
+
+/** Something on a room bookcase's shelf: one of your books (by id) or a knick-knack. */
+export type RoomShelfThing = { book: string } | { knick: KnickknackKind };
+/** A room bookcase always has this many shelves. */
+export const ROOM_BOOKCASE_SHELVES = 4;
 
 export type PhotoFrameId = 'gilded' | 'wood' | 'black' | 'white' | 'silver' | 'oval';
 export const PHOTO_FRAMES: Record<PhotoFrameId, string> = {
@@ -383,6 +393,7 @@ export const ROOM_ITEMS: Record<RoomItemKind, { name: string; place: 'wall' | 'f
   side_table: { name: 'Lamp table', place: 'floor', group: 'furniture' },
   trunk: { name: 'Steamer trunk', place: 'floor', group: 'furniture' },
   grandfather_clock: { name: 'Grandfather clock', place: 'floor', group: 'furniture' },
+  bookcase: { name: 'Bookcase', place: 'floor', group: 'furniture' },
   book_stack: { name: 'Book stack', place: 'floor', group: 'furniture' },
   plant: { name: 'Plant', place: 'floor', group: 'plants' },
   fern: { name: 'Fern', place: 'floor', group: 'plants' },

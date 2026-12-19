@@ -138,6 +138,7 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
       selected={selected}
       onSelect={setSelected}
       onDragging={setDraggingItem}
+      books={books}
       onMove={(moves) =>
         // One brought forward or sent back keeps its place among the others as it moves up or down.
         save((d) => ({ ...d, roomItems: d.roomItems.map((it) => { const m = moves.find((mv) => mv.id === it.id); return m ? { ...it, x: m.x, y: m.y, ...(it.z != null ? { z: it.z + (m.y - it.y) } : {}) } : it; }) }))
