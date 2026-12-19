@@ -7,6 +7,7 @@ import { resolveDesign, type Design } from './design';
 import { cachedCovers } from './coverCache';
 import { duplicateGroups, duplicateKey, planMerge } from './duplicates';
 import { findSpice, spiceInFlight, spicePatch } from './spice';
+import { loggedToday } from './streak';
 import { supabase } from './supabase';
 import type { Book, BookStatus, Library, Tag } from './types';
 
@@ -149,6 +150,25 @@ export function LibraryProvider({ children }: PropsWithChildren) {
     setBooks((all) => all.map((b) => (b.id === book.id ? book : b)));
   }, [setBooks]);
 
+  /**
+   * Today counts towards the reading streak (lib/streak.ts). Saved in the background: if it can't
+   * be, the progress you logged still stands.
+   */
+  const logReadingDay = useCallback(() => {
+    const patch = loggedToday(library, today());
+    if (patch) patchLibrary(patch).catch(() => {});
+  }, [library, patchLibrary]);
+
+  /** Saves a change to a book; logging progress on a book you're reading counts as reading today. */
+  const updateBookLogged = useCallback(
+    async (id: string, patch: Partial<BookInput>) => {
+      const reading = books.find((b) => b.id === id)?.status === 'reading';
+      await updateBook(id, patch);
+      if (patch.progress_updated_at && reading) logReadingDay();
+    },
+    [books, updateBook, logReadingDay]
+  );
+
   /** Looks up a new book's spice straight away (rather than waiting its turn in the background finder). */
   const fillSpice = useCallback(
     (book: Book) => {
@@ -284,7 +304,7 @@ export function LibraryProvider({ children }: PropsWithChildren) {
       return book;
     },
 
-    updateBook,
+    updateBook: updateBookLogged,
 
     async setBookTags(id, tagIds) {
       const book = books.find((b) => b.id === id);

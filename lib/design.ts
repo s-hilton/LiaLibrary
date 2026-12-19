@@ -156,6 +156,8 @@ export type Design = {
   knickknacks: Knickknack[];
   /** How each bookcase's books are ordered; a bookcase not listed is in the order they were added. */
   bookOrder: Partial<Record<ShelfKey, BookOrder>>;
+  /** The reading streak counter hanging on the front of the podium; on unless turned off in Settings. */
+  readingStreak: boolean;
 };
 
 export type Wood = { name: string; base: string; dark: string; light: string };
@@ -724,7 +726,7 @@ export const VIBES: Record<VibeId, { name: string; blurb: string; preset: Pick<D
 
 export function designFromVibe(vibe: VibeId): Design {
   const p = VIBES[vibe].preset;
-  return { vibe, ...p, door: { ...doorExtras(p.door.style), ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, weather: 'clear', roomItems: [], roomHide: {}, rug: VIBE_RUGS[vibe], curtains: { style: 'none', color: null }, bookcases: {}, knickknacks: [], bookOrder: {} };
+  return { vibe, ...p, door: { ...doorExtras(p.door.style), ...p.door }, podium: { ...p.podium }, spines: { ...p.spines }, dagger: { ...p.dagger }, weather: 'clear', roomItems: [], roomHide: {}, rug: VIBE_RUGS[vibe], curtains: { style: 'none', color: null }, bookcases: {}, knickknacks: [], bookOrder: {}, readingStreak: true };
 }
 
 /** Fill in anything missing (older rows, partial JSON) with the vibe's defaults. */
@@ -764,6 +766,7 @@ export function resolveDesign(partial: Partial<Design> | null | undefined): Desi
     roomItems: (partial?.roomItems ?? []).filter((it) => ROOM_ITEMS[it.kind]),
     bookOrder: partial?.bookOrder && typeof partial.bookOrder === 'object' ? partial.bookOrder : {},
     roomHide: partial?.roomHide ?? {},
+    readingStreak: partial?.readingStreak !== false,
     // Before rugs could be chosen, taking the rug out was a switch of its own.
     rug: partial?.rug && RUGS[partial.rug] ? partial.rug : partial?.roomHide?.rug ? 'none' : base.rug,
     curtains: {

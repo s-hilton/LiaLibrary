@@ -8,6 +8,7 @@ import type { Book } from '@/lib/types';
 
 import { BookCover, OpenBook } from './BookOnPodium';
 import { PodiumArt } from './Podium';
+import { ReadingStreak } from './ReadingStreak';
 
 const native = Platform.OS !== 'web';
 
@@ -22,10 +23,12 @@ type Props = {
   onEmptyPress: () => void;
   /** What the empty podium says; by default, how to start reading a book of your own. */
   emptyText?: string;
+  /** Days in the reading streak, shown on a counter hanging from the podium; null hides it. */
+  streak?: number | null;
 };
 
 /** Podium with the settled book on it and any other in-progress books floating above. */
-export function PodiumStage({ design, palette, reading, settled, podiumWidth, onSettle, onSettledPress, onEmptyPress, emptyText }: Props) {
+export function PodiumStage({ design, palette, reading, settled, podiumWidth, onSettle, onSettledPress, onEmptyPress, emptyText, streak = null }: Props) {
   const floating = reading.filter((b) => b.id !== settled?.id);
   const coverW = floating.length > 5 ? 44 : 58;
 
@@ -48,6 +51,7 @@ export function PodiumStage({ design, palette, reading, settled, podiumWidth, on
         ) : null}
         <View style={{ marginTop: -6 }}>
           <PodiumArt design={design} width={podiumWidth} />
+          {streak !== null && <ReadingStreak design={design} podiumWidth={podiumWidth} count={streak} />}
         </View>
       </View>
     </View>

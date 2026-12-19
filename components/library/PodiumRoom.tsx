@@ -25,6 +25,7 @@ import { justReleased, useToday } from '@/lib/releases';
 import { useTopRoom } from '@/lib/safeArea';
 import { useTourTarget } from '@/lib/tour';
 import { useDecorUndo } from '@/lib/useDecorUndo';
+import { currentStreak } from '@/lib/streak';
 import { readingNow, type Visit } from '@/lib/visit';
 
 /**
@@ -233,6 +234,7 @@ export function PodiumRoom({ visit }: { visit?: Visit }) {
             onSettledPress={(b) => (visit ? visit.onBookPress(b) : router.push({ pathname: '/progress', params: { id: b.id } }))}
             onEmptyPress={() => !visit && router.navigate('/tbr')}
             emptyText={visit ? `${library?.name ?? 'They'} isn’t reading anything right now.` : undefined}
+            streak={design.readingStreak && library ? currentStreak(library, today) : null}
           />
         </View>
       </Depth>

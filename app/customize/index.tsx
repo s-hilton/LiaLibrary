@@ -10,7 +10,7 @@ import { PodiumArt } from '@/components/library/Podium';
 import { RoomPreview } from '@/components/library/RoomPicture';
 import { CurtainPicker, RugPicker } from '@/components/library/RoomPickers';
 import { Cover } from '@/components/library/Cover';
-import { Body, Button, entries, ErrorText, Field, Heading, Icon, type IconName, OptionPicker, Page, Section, usePalette } from '@/components/ui';
+import { Body, Button, entries, ErrorText, Field, Heading, Icon, type IconName, OptionPicker, Page, Section, Toggle, usePalette } from '@/components/ui';
 import { deleteAccount } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
@@ -235,6 +235,11 @@ export default function CustomizeScreen() {
             <OptionPicker options={woodOptions} value={design.podium.wood} onChange={(v) => change((d) => ({ ...d, podium: { ...d.podium, wood: v } }))} />
           </View>
         </View>
+      </Section>
+
+      <Section title="Reading streak">
+        <Body muted>A flip counter hangs from the front of your podium, counting the days in a row you’ve logged progress on a book you’re currently reading. Miss a day and it starts again from 0.</Body>
+        <Toggle label="Show the reading streak on the podium" value={design.readingStreak} onChange={(v) => change((d) => ({ ...d, readingStreak: v }))} />
       </Section>
 
       <Section title="Dagger">
