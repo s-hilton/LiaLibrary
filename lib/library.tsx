@@ -44,8 +44,8 @@ type LibraryState = {
    * Saves in batches and reports how many are saved so far. If a batch fails, the books before it stay saved.
    */
   importBooks: (items: { input: BookInput; tagNames: string[] }[], onProgress?: (saved: number) => void) => Promise<Book[]>;
-  /** Sets many books' finish dates at once (one request per distinct date). */
-  setFinishDates: (dates: { id: string; finished_on: string }[]) => Promise<void>;
+  /** Fills in many books' finish and start dates at once, from an import (one request per distinct date). */
+  setImportDates: (dates: { id: string; finished_on?: string; started_on?: string }[]) => Promise<void>;
   deleteTag: (id: string) => Promise<void>;
 };
 
@@ -402,15 +402,20 @@ export function LibraryProvider({ children }: PropsWithChildren) {
       return saved;
     },
 
-    async setFinishDates(dates) {
-      const byDate = new Map<string, string[]>();
-      dates.forEach(({ id, finished_on }) => byDate.set(finished_on, [...(byDate.get(finished_on) ?? []), id]));
-      for (const [finished_on, ids] of byDate) {
-        for (let i = 0; i < ids.length; i += 100) {
-          const chunk = ids.slice(i, i + 100);
-          fail((await supabase.from('books').update({ finished_on }).in('id', chunk)).error);
-          const set = new Set(chunk);
-          setBooks((all) => all.map((b) => (set.has(b.id) ? { ...b, finished_on } : b)));
+    async setImportDates(dates) {
+      for (const column of ['finished_on', 'started_on'] as const) {
+        const byDate = new Map<string, string[]>();
+        dates.forEach((d) => {
+          const date = d[column];
+          if (date) byDate.set(date, [...(byDate.get(date) ?? []), d.id]);
+        });
+        for (const [date, ids] of byDate) {
+          for (let i = 0; i < ids.length; i += 100) {
+            const chunk = ids.slice(i, i + 100);
+            fail((await supabase.from('books').update({ [column]: date }).in('id', chunk)).error);
+            const set = new Set(chunk);
+            setBooks((all) => all.map((b) => (set.has(b.id) ? { ...b, [column]: date } : b)));
+          }
         }
       }
     },
