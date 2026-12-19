@@ -1,12 +1,13 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BookCover } from '@/components/library/BookOnPodium';
 import { BookcaseScreen } from '@/components/library/BookcaseScreen';
 import { DoorIntro } from '@/components/library/Door';
 import { PodiumRoom } from '@/components/library/PodiumRoom';
+import { Synopsis } from '@/components/Synopsis';
 import { goHome, VisitBar, type Where } from '@/components/library/VisitBar';
 import { Body, Button, Flames, Heading, Page, Stars } from '@/components/ui';
 import { PALETTES, resolveDesign } from '@/lib/design';
@@ -32,7 +33,7 @@ export default function FriendLibraryScreen() {
   const [state, setState] = useState<{ id: string; library: Library | null; books: Book[]; error?: string } | null>(null);
   const [where, setWhere] = useState<Where>('podium');
   const [inside, setInside] = useState(false); // walked in through their door
-  const [open, setOpen] = useState<Book | null>(null);
+  const [open, setOpen] = useState<{ book: Book; fromShelf: boolean } | null>(null);
   const walkedIn = useCallback(() => setInside(true), []);
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export default function FriendLibraryScreen() {
         library,
         books,
         design,
-        onBookPress: setOpen,
+        onBookPress: (book, fromShelf) => setOpen({ book, fromShelf: !!fromShelf }),
         topBar: <VisitBar design={design} where={where} cases={cases} onGo={setWhere} />,
       }
     : null;
@@ -100,13 +101,13 @@ export default function FriendLibraryScreen() {
       <Stack.Screen options={{ title: library.name }} />
       {where === 'podium' ? <PodiumRoom visit={visit} /> : <BookcaseScreen key={where} shelf={where} visit={visit} />}
       {!inside && <DoorIntro design={design} name={library.name} onDone={walkedIn} onThrough={enter} />}
-      <BookPeek book={open} library={library} onClose={() => setOpen(null)} />
+      <BookPeek book={open?.book ?? null} synopsis={!!open?.fromShelf} library={library} onClose={() => setOpen(null)} />
     </View>
   );
 }
 
-/** A book's details, read only. */
-function BookPeek({ book, library, onClose }: { book: Book | null; library: Library; onClose: () => void }) {
+/** A book's details, read only; with its synopsis when its cover was tapped on a bookshelf. */
+function BookPeek({ book, synopsis, library, onClose }: { book: Book | null; synopsis: boolean; library: Library; onClose: () => void }) {
   const p = PALETTES[resolveDesign(library.design).palette];
   return (
     <Modal visible={!!book} transparent animationType="fade" onRequestClose={onClose}>
@@ -127,6 +128,11 @@ function BookPeek({ book, library, onClose }: { book: Book | null; library: Libr
                 {book.total_pages != null && <Body muted>{book.total_pages} pages</Body>}
               </View>
             </View>
+            {synopsis && (
+              <ScrollView style={{ maxHeight: 260 }}>
+                <Synopsis book={book} />
+              </ScrollView>
+            )}
             <Button label="Close" kind="secondary" onPress={onClose} style={{ marginTop: 14 }} />
           </Pressable>
         )}

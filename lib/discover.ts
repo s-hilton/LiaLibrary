@@ -610,3 +610,32 @@ export async function releaseFromOtherCatalogues(title: string, author: string |
   if (found) return { date: found };
   return gb === 'none' || ol === 'none' ? 'none' : 'failed';
 }
+
+/** The Open Library work for a title and author, found by search: its key, or null. */
+async function openLibraryWorkKey(title: string, author: string, signal?: AbortSignal): Promise<string | null> {
+  const params = new URLSearchParams({ title: shortTitle(title), limit: '5', fields: 'key,title,author_name' });
+  if (author) params.set('author', author.split(',')[0]);
+  const res = await fetch(`https://openlibrary.org/search.json?${params}`, { signal });
+  if (!res.ok) return null;
+  const json = (await res.json()) as { docs?: { key?: string; title?: string; author_name?: string[] }[] };
+  const hit = json.docs?.find((d) => d.key?.startsWith('/works/') && sameBook({ title: d.title, authors: d.author_name }, title, author.split(',')[0]));
+  return hit?.key ?? null;
+}
+
+/**
+ * The synopsis of a book in a library: its Open Library work's blurb (from its own key, or found by
+ * title and author), else Google Books'. Null if none is found; throws only when aborted.
+ */
+export async function librarySynopsis(book: { title: string; author: string; source_key: string | null }, signal?: AbortSignal): Promise<string | null> {
+  const attempt = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await fn();
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+      return null;
+    }
+  };
+  const key = book.source_key?.startsWith('/works/') ? book.source_key : await attempt(() => openLibraryWorkKey(book.title, book.author, signal));
+  const fromOpenLibrary = key ? (await attempt(() => openLibraryWork(key, signal)))?.description : null;
+  return fromOpenLibrary || (await attempt(() => googleDescription(book.title, book.author, signal)));
+}
