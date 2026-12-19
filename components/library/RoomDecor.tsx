@@ -36,6 +36,8 @@ type LayerProps = {
   onDragging?: (on: boolean) => void;
   /** The room owner's books, for what stands on a bookcase's shelves. */
   books?: Book[];
+  /** A book on a bookcase's shelves was tapped (not while decorating). */
+  onBookPress?: (book: Book) => void;
 };
 
 type Room = { width: number; height: number; unit: number };
@@ -84,7 +86,7 @@ export function restack(all: RoomItem[], id: string, dir: 1 | -1, room: Room): n
 }
 
 /** Every placed item, nearer ones drawn in front (see drawOrder). Fills its parent. */
-export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, selected, onSelect, onMove, onDragging, books }: LayerProps) {
+export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, selected, onSelect, onMove, onDragging, books, onBookPress }: LayerProps) {
   if (width <= 0) return null;
   const room = { width, height, unit: roomUnit(width) };
   const { items, under } = drawOrder(design.roomItems, room);
@@ -101,9 +103,9 @@ export function RoomItemsLayer({ design, width, height, decorating, zoom = 1, se
     onMove([{ id, x, y }, ...carried.map((d) => ({ id: d.id, x: d.x + (x - it.x), y: d.y + (y - it.y) }))]);
   };
   return (
-    <View pointerEvents={decorating ? 'box-none' : 'none'} style={StyleSheet.absoluteFill}>
+    <View pointerEvents={decorating || onBookPress ? 'box-none' : 'none'} style={StyleSheet.absoluteFill}>
       {items.map((it) => (
-        <PlacedItem key={it.id} item={it} design={design} width={width} height={height} decorating={decorating} zoom={zoom} selected={it.id === selected} onSelect={onSelect} onMove={move} onDragging={onDragging} books={books} />
+        <PlacedItem key={it.id} item={it} design={design} width={width} height={height} decorating={decorating} zoom={zoom} selected={it.id === selected} onSelect={onSelect} onMove={move} onDragging={onDragging} books={books} onBookPress={onBookPress} />
       ))}
     </View>
   );
@@ -117,7 +119,7 @@ const TAP_SLOP = 8;
  * a swipe that starts on (or crosses) any other just looks around the room, and nothing moves that
  * you didn't mean to move.
  */
-function PlacedItem({ item, design, width, height, decorating, zoom = 1, selected, onSelect, onMove, onDragging, books }: { item: RoomItem; onMove: (id: string, x: number, y: number) => void } & Omit<LayerProps, 'selected' | 'onMove'> & { selected: boolean }) {
+function PlacedItem({ item, design, width, height, decorating, zoom = 1, selected, onSelect, onMove, onDragging, books, onBookPress }: { item: RoomItem; onMove: (id: string, x: number, y: number) => void } & Omit<LayerProps, 'selected' | 'onMove'> & { selected: boolean }) {
   const scale = roomUnit(width) * item.scale;
   const { w, h } = itemSize(item.kind, item);
   const [drag, setDrag] = useState({ dx: 0, dy: 0 });
@@ -166,6 +168,8 @@ function PlacedItem({ item, design, width, height, decorating, zoom = 1, selecte
   return (
     <View
       {...(decorating ? handlers : {})}
+      // Out of decorating, only a bookcase's books take a tap; the rest of the room lets it through.
+      pointerEvents={decorating ? 'auto' : item.kind === 'bookcase' && onBookPress ? 'box-none' : 'none'}
       accessibilityLabel={decorating ? ROOM_ITEMS[item.kind].name : undefined}
       style={{
         position: 'absolute',
@@ -177,7 +181,7 @@ function PlacedItem({ item, design, width, height, decorating, zoom = 1, selecte
         // In a browser, a finger on the picked one drags it rather than scrolling the room.
         ...(decorating && selected && Platform.OS === 'web' ? ({ touchAction: 'none' } as object) : null),
       }}>
-      <RoomThing kind={item.kind} design={design} scale={scale} item={item} books={books} />
+      <RoomThing kind={item.kind} design={design} scale={scale} item={item} books={books} onBookPress={decorating ? undefined : onBookPress} />
       {decorating && <View pointerEvents="none" style={[styles.outline, selected ? styles.outlineOn : null]} />}
     </View>
   );

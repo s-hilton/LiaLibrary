@@ -483,23 +483,23 @@ export function roomBookcaseLayout(design: Design, books: Book[], shelves: RoomS
 }
 
 /** A room bookcase drawn at its usual size (ROOM_BOOKCASE_SIZE); scale it from outside. */
-export function RoomBookcaseArt({ design, books, shelves, selectedShelf, onShelfPress }: { design: Design; books: Book[]; shelves?: RoomShelfThing[][]; selectedShelf?: number; onShelfPress?: (r: number) => void }) {
+export function RoomBookcaseArt({ design, books, shelves, selectedShelf, onShelfPress, onBookPress }: { design: Design; books: Book[]; shelves?: RoomShelfThing[][]; selectedShelf?: number; onShelfPress?: (r: number) => void; /** Its books can be tapped, as on any other bookcase. */ onBookPress?: (book: Book) => void }) {
   const { w, h } = ROOM_BOOKCASE_SIZE;
   const look = roomBookcaseLook(design);
   const palette = PALETTES[design.palette];
   const { geo, rowH, scale, rows } = roomBookcaseLayout(design, books, shelves);
   return (
-    <View style={{ width: w, height: h }}>
+    <View pointerEvents="box-none" style={{ width: w, height: h }}>
       {/* Standing on the floor: the bookcase's foot at the bottom of its box, whatever its shape. */}
-      <View style={{ position: 'absolute', left: (w - geo.width) / 2, top: h - geo.height, width: geo.width, height: geo.height }}>
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: (w - geo.width) / 2, top: h - geo.height, width: geo.width, height: geo.height }}>
         <Frame geo={geo} wood={look.wood} back={look.back} rowH={rowH} accent={palette.accent} />
         {rows.map((row, r) => {
           const box = geo.rows[r];
           return (
-            <View key={r} pointerEvents="none" style={[styles.row, { left: box.x, top: box.y, width: box.w, height: rowH, paddingHorizontal: PAD }]}>
+            <View key={r} pointerEvents={onBookPress && !onShelfPress ? 'box-none' : 'none'} style={[styles.row, { left: box.x, top: box.y, width: box.w, height: rowH, paddingHorizontal: PAD }]}>
               {row.shown.map((it) =>
                 it.book ? (
-                  <Cover key={it.index} book={it.book} palette={palette} spineStyle={design.spines.style} shelfHeight={rowH} bare />
+                  <Cover key={it.index} book={it.book} palette={palette} spineStyle={design.spines.style} shelfHeight={rowH} bare onPress={onBookPress && !onShelfPress ? () => onBookPress(it.book!) : undefined} />
                 ) : (
                   <View key={it.index} style={styles.knick}>
                     <KnickknackArt kind={(it.thing as { knick: KnickknackKind }).knick} scale={scale} accent={palette.accent} />

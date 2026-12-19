@@ -67,14 +67,14 @@ function Framed({ kind, w, h }: { kind: 'landscape' | 'still_life' | 'seascape';
  * Any room item, `scale` times its usual size. A bookcase shows what's on its shelves, so it needs the
  * library's `books` (the room's owner's: yours, or a friend's while visiting).
  */
-export function RoomThing({ kind, design, scale = 1, item, books = [] }: { kind: RoomItemKind; design: Design; scale?: number; item?: RoomItem; books?: Book[] }) {
+export function RoomThing({ kind, design, scale = 1, item, books = [], onBookPress }: { kind: RoomItemKind; design: Design; scale?: number; item?: RoomItem; books?: Book[]; onBookPress?: (book: Book) => void }) {
   if (kind !== 'bookcase') return <RoomItemArt kind={kind} design={design} scale={scale} item={item} />;
   const { w, h } = ROOM_BOOKCASE_SIZE;
   return (
-    <View style={{ width: w * scale, height: h * scale }}>
+    <View pointerEvents="box-none" style={{ width: w * scale, height: h * scale }}>
       {/* Drawn at its usual size and scaled about its centre, so it keeps one fixed shape at any size. */}
-      <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, transform: [{ translateX: (w * scale - w) / 2 }, { translateY: (h * scale - h) / 2 }, { scale }] }}>
-        <RoomBookcaseArt design={design} books={books} shelves={item?.shelves} />
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, transform: [{ translateX: (w * scale - w) / 2 }, { translateY: (h * scale - h) / 2 }, { scale }] }}>
+        <RoomBookcaseArt design={design} books={books} shelves={item?.shelves} onBookPress={onBookPress} />
       </View>
     </View>
   );
