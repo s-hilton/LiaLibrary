@@ -8,7 +8,7 @@ import type { Book } from '@/lib/types';
 /** Longer than this, the synopsis starts folded, with "Read more". */
 const FOLD = 420;
 
-/** A book's synopsis, looked up the first time it's opened. */
+/** A book's synopsis, looked up the first time it's opened from a bookshelf. */
 export function Synopsis({ book }: { book: Book }) {
   const p = usePalette();
   const synopsis = useSynopsis(book);
@@ -20,7 +20,7 @@ export function Synopsis({ book }: { book: Book }) {
       {synopsis === 'loading' ? (
         <Body muted style={{ fontSize: 13 }}>Looking up the synopsis…</Body>
       ) : !synopsis ? (
-        <Body muted style={{ fontSize: 13 }}>No synopsis found for this book.</Body>
+        <Body muted style={{ fontSize: 13 }}>Synopsis not available.</Body>
       ) : (
         <>
           <Body style={{ lineHeight: 22 }}>{long && !open ? `${synopsis.slice(0, FOLD).replace(/\s+\S*$/, '')}…` : synopsis}</Body>

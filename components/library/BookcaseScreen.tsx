@@ -437,7 +437,7 @@ export function BookcaseScreen({ shelf, visit }: { shelf: ShelfKey; visit?: Visi
             revealShelf={chosen ? drawnShelf(chosen) : null}
             moving={moving}
             onPlaces={(places) => saveOrder({ sort: 'free', places })}
-            onBookPress={decorating || moving ? undefined : (b) => (visit ? visit.onBookPress(b) : router.push({ pathname: '/book/[id]', params: { id: b.id } }))}
+            onBookPress={decorating || moving ? undefined : (b) => (visit ? visit.onBookPress(b, true) : router.push({ pathname: '/book/[id]', params: { id: b.id, from: 'shelf' } }))}
             selectedKnickknack={selected}
             onKnickknackPress={decorating ? (k) => setSelected(k.id === selected ? null : k.id) : undefined}
           />

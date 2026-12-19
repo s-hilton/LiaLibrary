@@ -15,7 +15,8 @@ import { isReleaseDate, isReleased, releaseLabel, releasePatch, useToday } from 
 import { READARK_URL } from '@/lib/spice';
 
 export default function BookScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `from=shelf`: opened by tapping its cover on a bookshelf, which also shows its synopsis.
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const lib = useLibrary();
   const palette = usePalette();
   const book = lib.books.find((b) => b.id === id);
@@ -133,7 +134,7 @@ export default function BookScreen() {
           </View>
           {tagNames.length > 0 && <Body muted style={{ marginTop: 12 }}>Tags: {tagNames.join(', ')}</Body>}
 
-          <Synopsis book={book} />
+          {from === 'shelf' && <Synopsis book={book} />}
 
           {/* The cover finder found nothing: add one yourself, from Google Images or your photos. */}
           {!book.cover_url && !!book.cover_checked_at && (

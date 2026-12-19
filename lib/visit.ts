@@ -11,8 +11,11 @@ export type Visit = {
   library: Library;
   books: Book[];
   design: Design;
-  /** Tapping one of their books shows its details (nothing opens to change it). */
-  onBookPress: (book: Book) => void;
+  /**
+   * Tapping one of their books shows its details (nothing opens to change it); `fromShelf` when
+   * its cover was tapped on a bookshelf, which also shows its synopsis.
+   */
+  onBookPress: (book: Book, fromShelf?: boolean) => void;
   /** The bar across the top while visiting, in place of your own. */
   topBar: ReactNode;
 };
