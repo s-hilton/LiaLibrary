@@ -162,6 +162,7 @@ export default function DiscoverScreen() {
         release_date: f.released,
         release_checked_at: f.released ? new Date().toISOString() : null,
         genre: b.genre,
+        ...(f.series ? { series: f.series.slice(0, 200), series_position: f.position, series_checked_at: new Date().toISOString() } : {}),
       });
       await updateBook(b.id, watchPatch(false));
     } catch (e) {

@@ -7,6 +7,8 @@
 //   { "action": "covers", "goodreads_ids": ["58613451", ...] }             → { "covers": { "58613451": "https://…" } }
 //   { "action": "book", "id": 2638553 }                                    → { "book": Book | null }
 //   { "action": "releases", "goodreads_ids": ["58613451", ...] }           → { "releases": { "58613451": "2027-03-04" } }
+//   { "action": "series", "goodreads_ids": ["58613451", ...] }             → { "series": { "58613451": { "name": "…", "position": 1 } } }
+//     Only books Hardcover has in a series are listed.
 //   { "action": "search_many", "queries": ["fourth wing yarros", ...] }     → { "results": [[Book], ...] }
 //     Up to 20 searches in one request to Hardcover, so a whole library is looked up in a few
 //     requests rather than hundreds (Hardcover allows about 60 a minute).
@@ -181,6 +183,24 @@ Deno.serve(async (req) => {
       return json({ releases });
     }
 
+    if (body?.action === "series") {
+      const ids = [...new Set((Array.isArray(body.goodreads_ids) ? body.goodreads_ids : []).map(String).filter((s: string) => /^\d{1,12}$/.test(s)))].slice(0, 500);
+      if (!ids.length) return json({ series: {} });
+      // The book's featured series (the main one, when it's in several) and its place there.
+      const data = await hardcover(
+        key,
+        `query($ids: [String!]) { book_mappings(where: {platform_id: {_eq: 1}, external_id: {_in: $ids}}, limit: 1000) {
+          external_id book { book_series(limit: 1, order_by: {featured: desc}) { position series { name } } } } }`,
+        { ids }
+      );
+      const series: Record<string, { name: string; position: number | null }> = {};
+      for (const m of data?.book_mappings ?? []) {
+        const name = str(m.book?.book_series?.[0]?.series?.name);
+        if (name && !series[m.external_id]) series[m.external_id] = { name, position: num(m.book?.book_series?.[0]?.position) };
+      }
+      return json({ series });
+    }
+
     if (body?.action === "search_many") {
       const queries: string[] = (Array.isArray(body.queries) ? body.queries : []).slice(0, 20).map((q: unknown) => String(q ?? "").trim().slice(0, 200));
       if (!queries.some(Boolean)) return json({ results: queries.map(() => []) });
@@ -204,7 +224,7 @@ Deno.serve(async (req) => {
       return json({ book: data?.books_by_pk ? fromBook(data.books_by_pk) : null });
     }
 
-    return json({ error: "Unknown action. Use search, search_many, covers, releases or book." }, 400);
+    return json({ error: "Unknown action. Use search, search_many, covers, releases, series or book." }, 400);
   } catch (e) {
     const status = (e as { status?: number }).status ?? 502;
     console.error("hardcover:", (e as Error).message);

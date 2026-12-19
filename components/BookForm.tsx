@@ -32,6 +32,9 @@ export type BookFormValues = {
   total_pages: string;
   /** YYYY-MM-DD, YYYY-MM or YYYY; empty when unknown. */
   release_date: string;
+  /** The series it's in, and its number there ("2", "2.5"); empty when none. */
+  series: string;
+  series_position: string;
   tagIds: string[];
 };
 
@@ -54,6 +57,8 @@ export const formFromBook = (b?: Book): BookFormValues => ({
   finished_on: b?.finished_on ?? '',
   total_pages: b?.total_pages ? String(b.total_pages) : '',
   release_date: b?.release_date ?? '',
+  series: b?.series ?? '',
+  series_position: b?.series_position != null ? String(b.series_position) : '',
   tagIds: b?.tagIds ?? [],
 });
 
@@ -77,6 +82,9 @@ export function formToColumns(v: BookFormValues) {
   if (started && !isValidDate(started)) throw new Error('Start date should look like 2026-12-08.');
   if (started && started > today()) throw new Error('Start date can’t be in the future.');
   if (v.status === 'read' && started && finished && started > finished) throw new Error('Start date should be on or before the finish date.');
+  const series = v.series.trim().slice(0, 200) || null;
+  const position = series && v.series_position.trim() ? Number(v.series_position.trim().replace(',', '.')) : null;
+  if (position != null && !(Number.isFinite(position) && position >= 0 && position < 10000)) throw new Error('Number in series should be a number, like 2 or 2.5.');
   const release = v.release_date.trim() || null;
   if (release && !isReleaseDate(release)) throw new Error('Release date should look like 2027-03-04 (or just 2027-03, or 2027).');
   // Signed and several copies are about copies you own, so they go when it isn't owned.
@@ -106,6 +114,8 @@ export function formToColumns(v: BookFormValues) {
     finished_on: finished,
     total_pages: pages,
     release_date: release,
+    series,
+    series_position: position,
   };
 }
 
@@ -183,6 +193,11 @@ export function BookForm({ value, onChange, showStatus = true, showCover = true,
           <Field label="Finish date (YYYY-MM-DD)" value={value.finished_on} onChangeText={(t) => set('finished_on', t)} placeholder={today()} autoCapitalize="none" />
         )}
         <ReleaseDateField value={value.release_date} onChange={(t) => set('release_date', t)} />
+        <Field label="Series (optional)" value={value.series} onChangeText={(t) => set('series', t)} maxLength={200} placeholder="e.g. A Court of Thorns and Roses" />
+        {!!value.series.trim() && (
+          <Field label="Number in series (optional)" value={value.series_position} onChangeText={(t) => set('series_position', t.replace(/[^0-9.,]/g, ''))} keyboardType="decimal-pad" maxLength={6} placeholder="1" />
+        )}
+        <Body muted style={{ fontSize: 12, marginTop: -6, marginBottom: 12 }}>Found by itself for most books. Sorting a bookcase by author keeps each series together, in this order.</Body>
         <Field label="Total pages (optional)" value={value.total_pages} onChangeText={(t) => set('total_pages', t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" placeholder="384" />
         <Toggle label="I own a physical copy" value={value.owned} onChange={(v) => set('owned', v)} />
         {value.owned && (

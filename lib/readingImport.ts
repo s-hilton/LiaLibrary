@@ -4,6 +4,7 @@
 // no network, no database.
 import { GENRES } from './discover';
 import { duplicateKey } from './duplicates';
+import { seriesOf } from './series';
 import type { BookStatus } from './types';
 
 export type ImportBook = {
@@ -22,6 +23,9 @@ export type ImportBook = {
   /** A cover picture from the file, when it has one. */
   cover_url: string | null;
   source_key: string;
+  /** The series named in the file's title ("(A Court of Thorns and Roses, #1)"), which is taken off the title. */
+  series: string | null;
+  series_position: number | null;
   /** Your other shelves and tags from the file, named the way tags are written here ("Enemies to lovers"). */
   shelves: string[];
 };
@@ -358,7 +362,9 @@ export function readReadingExport(text: string, options: ReadOptions): ReadingIm
   let unsure = 0;
   for (const r of rows) {
     const get = (i: number) => (i >= 0 ? (r[i] ?? '').trim() : '');
-    const title = withoutSeries(get(at.title)).slice(0, 300).trim();
+    const fullTitle = get(at.title);
+    const title = withoutSeries(fullTitle).slice(0, 300).trim();
+    const inSeries = title !== fullTitle.trim() ? seriesOf(fullTitle) : null;
     if (!title) continue;
     const author = (get(at.author) || firstLast(get(at.authorLastFirst))).slice(0, 200).trim();
     const key = bookKey(title, author);
@@ -448,6 +454,8 @@ export function readReadingExport(text: string, options: ReadOptions): ReadingIm
       genre,
       cover_url: coverUrl(get(at.cover)),
       source_key: sourceKey,
+      series: inSeries?.name.slice(0, 200) || null,
+      series_position: inSeries?.number ?? null,
       shelves,
     });
   }

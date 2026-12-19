@@ -69,6 +69,22 @@ export async function hardcoverReleases(goodreadsIds: string[]): Promise<Map<str
   return out;
 }
 
+/**
+ * The series of books imported from Goodreads, by Goodreads ID: exact, and many at once. A map of
+ * ID → series and place (only books Hardcover has in a series); null if Hardcover couldn't be asked.
+ */
+export async function hardcoverSeries(goodreadsIds: string[]): Promise<Map<string, { name: string; position: number | null }> | null> {
+  const out = new Map<string, { name: string; position: number | null }>();
+  for (let i = 0; i < goodreadsIds.length; i += CHUNK) {
+    const res = await call<{ series?: Record<string, { name?: unknown; position?: unknown }> }>({ action: 'series', goodreads_ids: goodreadsIds.slice(i, i + CHUNK) });
+    if (!res) return i === 0 ? null : out;
+    for (const [id, s] of Object.entries(res.series ?? {})) {
+      if (typeof s?.name === 'string' && s.name.trim()) out.set(id, { name: s.name.trim(), position: typeof s.position === 'number' ? s.position : null });
+    }
+  }
+  return out;
+}
+
 /** One Hardcover search, up to `limit` books (25 at most); null if Hardcover couldn't be asked. */
 export async function hardcoverSearch(q: string, limit = 25): Promise<HardcoverBook[] | null> {
   const res = await call<{ books?: HardcoverBook[] }>({ action: 'search', q, limit });

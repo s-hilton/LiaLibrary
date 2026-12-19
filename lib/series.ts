@@ -1,5 +1,6 @@
-// Finding which series a book belongs to from its title, so books of one series can stand together
-// on a bookcase. Pure functions only.
+// Finding which series a book belongs to, so books of one series can stand together on a bookcase:
+// from its series and series_position (looked up on Hardcover by lib/seriesFinder.ts, kept from an
+// import, or typed in), else from its title. Pure functions only.
 //
 // Titles carry the series in a bracket at the end: "Order (Nightmare Misfits Book 3)",
 // "Validus Vale Academy: Book One (Essence Bound Series 1)", "A Court of Thorns and Roses (…, #1)",
@@ -18,7 +19,11 @@ const toNumber = (s: string) => WORD_NUMBERS[s.toLowerCase()] ?? Number(s);
 
 const squash = (s: string) => s.toLowerCase().replace(/&/g, ' and ').normalize('NFKD').replace(/[^a-z0-9]+/g, '');
 
-export type SeriesInfo = { key: string; number: number | null };
+/** `key` matches the same series however it's written; `name` is how this title writes it. */
+export type SeriesInfo = { key: string; name: string; number: number | null };
+
+/** The key a series name is matched by: "The Fourth Pack Series" and "Fourth Pack" are one series. */
+export const seriesKey = (name: string) => squash(name.trim().replace(/^the\s+/i, '').replace(/\s+(series|saga|trilogy|chronicles|cycle)$/i, ''));
 
 /** The series a title names, and the book's place in it if given; null when it names none. */
 export function seriesOf(title: string): SeriesInfo | null {
@@ -39,18 +44,26 @@ export function seriesOf(title: string): SeriesInfo | null {
     if (inTitle) number = toNumber(inTitle[1]);
   }
 
-  // "The Fourth Pack Series" and "Fourth Pack" are one series.
-  const key = squash(name.replace(/^the\s+/i, '').replace(/\s+(series|saga|trilogy|chronicles|cycle)$/i, ''));
+  const key = seriesKey(name);
   if (!key || /^\d+$/.test(key)) return null;
-  return { key, number: Number.isFinite(number) ? number : null };
+  return { key, name: name.replace(/[,:\s]+$/, ''), number: Number.isFinite(number) ? number : null };
+}
+
+type SeriesFields = { title: string; series?: string | null; series_position?: number | null };
+
+/** A book's series: the one saved for it, else the one its title names. */
+export function bookSeries(b: SeriesFields): SeriesInfo | null {
+  const key = b.series ? seriesKey(b.series) : '';
+  if (key) return { key, name: b.series!.trim(), number: b.series_position ?? seriesOf(b.title)?.number ?? null };
+  return seriesOf(b.title);
 }
 
 /**
  * The same books with each series gathered together, in series order, where its first book stands.
  * Books outside a series (or alone in theirs) keep their places.
  */
-export function gatherSeries<T extends { title: string }>(books: T[]): T[] {
-  const info = books.map((b) => seriesOf(b.title));
+export function gatherSeries<T extends SeriesFields>(books: T[]): T[] {
+  const info = books.map(bookSeries);
   const members = new Map<string, number[]>();
   info.forEach((s, i) => s && members.set(s.key, [...(members.get(s.key) ?? []), i]));
 
