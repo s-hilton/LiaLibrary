@@ -26,6 +26,8 @@ export type BookFormValues = {
   copy_count: string;
   /** One link per line. */
   copy_links: string;
+  /** Empty when unknown: set by itself when a book goes onto Currently Reading. */
+  started_on: string;
   finished_on: string;
   total_pages: string;
   /** YYYY-MM-DD, YYYY-MM or YYYY; empty when unknown. */
@@ -48,6 +50,7 @@ export const formFromBook = (b?: Book): BookFormValues => ({
   multiple_copies: b?.multiple_copies ?? false,
   copy_count: b?.copy_count ? String(b.copy_count) : '',
   copy_links: (b?.copy_links ?? []).join('\n'),
+  started_on: b?.started_on ?? '',
   finished_on: b?.finished_on ?? '',
   total_pages: b?.total_pages ? String(b.total_pages) : '',
   release_date: b?.release_date ?? '',
@@ -70,6 +73,10 @@ export function formToColumns(v: BookFormValues) {
   let finished = v.finished_on.trim() || null;
   if (v.status === 'read' && !finished) finished = today();
   if (finished && !isValidDate(finished)) throw new Error('Finish date should look like 2026-12-08.');
+  const started = v.started_on.trim() || null;
+  if (started && !isValidDate(started)) throw new Error('Start date should look like 2026-12-08.');
+  if (started && started > today()) throw new Error('Start date can’t be in the future.');
+  if (v.status === 'read' && started && finished && started > finished) throw new Error('Start date should be on or before the finish date.');
   const release = v.release_date.trim() || null;
   if (release && !isReleaseDate(release)) throw new Error('Release date should look like 2027-03-04 (or just 2027-03, or 2027).');
   // Signed and several copies are about copies you own, so they go when it isn't owned.
@@ -95,6 +102,7 @@ export function formToColumns(v: BookFormValues) {
     multiple_copies: multiple,
     copy_count: copies,
     copy_links: links,
+    started_on: started,
     finished_on: finished,
     total_pages: pages,
     release_date: release,
@@ -134,7 +142,11 @@ export function BookForm({ value, onChange, showStatus = true, showCover = true,
                 key={s}
                 label={shelfLabel(s, library)}
                 selected={value.status === s}
-                onPress={() => onChange({ ...value, status: s, finished_on: s === 'read' && !value.finished_on ? today() : value.finished_on })}
+                onPress={() => {
+                  // Finishing a re-read: an old finish date from before it began gives way to today.
+                  const stale = !value.finished_on || (!!value.started_on && value.finished_on < value.started_on);
+                  onChange({ ...value, status: s, finished_on: s === 'read' && stale ? today() : value.finished_on });
+                }}
               />
             ))}
           </ChipRow>
@@ -161,6 +173,12 @@ export function BookForm({ value, onChange, showStatus = true, showCover = true,
       <TagPicker value={value.tagIds} onChange={(ids) => set('tagIds', ids)} />
 
       <Section title="Details">
+        {(value.status === 'read' || value.status === 'reading' || !!value.started_on) && (
+          <>
+            <Field label="Start date (YYYY-MM-DD, optional)" value={value.started_on} onChangeText={(t) => set('started_on', t)} placeholder={value.status === 'reading' ? today() : 'When you started it'} autoCapitalize="none" />
+            <Body muted style={{ fontSize: 12, marginTop: -6, marginBottom: 12 }}>Set by itself when you start reading a book; change it if it’s off.</Body>
+          </>
+        )}
         {(value.status === 'read' || value.finished_on) && (
           <Field label="Finish date (YYYY-MM-DD)" value={value.finished_on} onChangeText={(t) => set('finished_on', t)} placeholder={today()} autoCapitalize="none" />
         )}

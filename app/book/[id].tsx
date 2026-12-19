@@ -10,7 +10,7 @@ import { BookCover } from '@/components/library/BookOnPodium';
 import { Body, Button, ErrorText, Flames, Heading, Stars, Page, Section, usePalette } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
 import { today, useLibrary } from '@/lib/library';
-import { customShelves, hasProgress, progressLabel, shelfLabel } from '@/lib/queries';
+import { customShelves, daysLabel, hasProgress, progressLabel, readDays, shelfLabel } from '@/lib/queries';
 import { isReleaseDate, isReleased, releaseLabel, releasePatch, useToday } from '@/lib/releases';
 import { READARK_URL } from '@/lib/spice';
 
@@ -65,7 +65,7 @@ export default function BookScreen() {
       await lib.updateBook(book.id, { ...patch, ...release, ...cover });
       await lib.setBookTags(book.id, value.tagIds);
       if (status !== book.status) {
-        if (status === 'reading') await lib.startReading(book.id);
+        if (status === 'reading') await lib.startReading(book.id, cols.started_on !== book.started_on ? cols.started_on : null);
         else await lib.setStatus(book.id, status, cols.finished_on);
       }
       setEditing(false);
@@ -97,7 +97,9 @@ export default function BookScreen() {
               <Heading sub={(book.author || 'Unknown author') + (book.edition ? ` · ${book.edition}` : '')}>{book.title}</Heading>
               <Body>
                 {onPodium ? 'Open on the podium' : reading ? 'Currently reading (floating above the podium)' : `Shelved in ${statusName}`}
+                {reading && book.started_on ? ` · started ${book.started_on}` : ''}
                 {book.status === 'read' && book.finished_on ? ` · finished ${book.finished_on}` : ''}
+                {book.status === 'read' && readDays(book) != null ? ` · read in ${daysLabel(readDays(book)!)}` : ''}
               </Body>
               {!!book.release_date && (
                 <Body style={isReleased(book.release_date, nowDate) ? { opacity: 0.7, fontSize: 14 } : { color: palette.accent, fontWeight: '700' }}>

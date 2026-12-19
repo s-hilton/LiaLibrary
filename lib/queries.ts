@@ -228,3 +228,67 @@ export function isValidDate(s: string) {
 /** What a shelf (or a book's status) is called: one of yours goes by the name you gave it. */
 export const shelfLabel = (shelf: BookStatus, library: Library | null | undefined) =>
   isCustomShelf(shelf) ? library?.[CUSTOM_SHELF_COLUMN[shelf]] || 'My bookcase' : STATUS_LABEL[shelf];
+
+// ---- Reading dates: how long a book took, and what you were reading on any day ----
+
+/** 'YYYY-MM-DD' as a day count, so two dates can be subtracted (no time zones involved). */
+const dayIndex = (d: string) => Math.round(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) / 86400000);
+
+/** How many days a finished book took, counting the first and last days (started and finished the same day = 1). */
+export function readDays(b: Book): number | null {
+  if (b.status !== 'read' || !b.started_on || !b.finished_on || b.finished_on < b.started_on) return null;
+  return dayIndex(b.finished_on) - dayIndex(b.started_on) + 1;
+}
+
+export const daysLabel = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
+/** How long your finished books took: those with both a start and a finish date. */
+export function readingTimes(books: Book[]) {
+  const timed = books
+    .map((b) => ({ book: b, days: readDays(b) }))
+    .filter((t): t is { book: Book; days: number } => t.days != null)
+    .sort((a, b) => (b.book.finished_on ?? '').localeCompare(a.book.finished_on ?? ''));
+  const total = timed.reduce((sum, t) => sum + t.days, 0);
+  const paged = timed.filter((t) => t.book.total_pages);
+  const byDays = [...timed].sort((a, b) => a.days - b.days);
+  return {
+    timed,
+    averageDays: timed.length ? total / timed.length : null,
+    fastest: byDays[0] ?? null,
+    slowest: byDays.length > 1 ? byDays[byDays.length - 1] : null,
+    pagesPerDay: paged.length ? paged.reduce((s, t) => s + (t.book.total_pages ?? 0), 0) / paged.reduce((s, t) => s + t.days, 0) : null,
+  };
+}
+
+/**
+ * When a book was being read: from its start date to its finish date, or to today while you're
+ * still reading it. A finished book with no start date (an import) shows on its finish day only.
+ */
+export type ReadingSpan = { book: Book; start: string; end: string; finished: boolean; startKnown: boolean; ongoing: boolean };
+
+export function readingSpan(b: Book, today: string): ReadingSpan | null {
+  if (b.started_on && b.status === 'reading') return { book: b, start: b.started_on, end: today, finished: false, startKnown: true, ongoing: true };
+  if (b.status !== 'read' || !b.finished_on) return null;
+  if (b.started_on && b.started_on <= b.finished_on) return { book: b, start: b.started_on, end: b.finished_on, finished: true, startKnown: true, ongoing: false };
+  return { book: b, start: b.finished_on, end: b.finished_on, finished: true, startKnown: false, ongoing: false };
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** 'YYYY-MM-DD' for a day of a month (month 0–11). */
+export const dateOf = (year: number, month: number, day: number) => `${year}-${pad2(month + 1)}-${pad2(day)}`;
+
+/** The reading that touches a month (month 0–11), in the order it began. */
+export function monthReading(books: Book[], year: number, month: number, today: string) {
+  const first = dateOf(year, month, 1);
+  const last = dateOf(year, month, new Date(year, month + 1, 0).getDate());
+  return books
+    .map((b) => readingSpan(b, today))
+    .filter((s): s is ReadingSpan => !!s && s.start <= last && s.end >= first && s.start <= today)
+    .sort((a, b) => a.start.localeCompare(b.start) || a.book.title.localeCompare(b.book.title));
+}
+
+/** The first year anything was read in (by start or finish date), for picking a month to look at. */
+export function firstReadingYear(books: Book[], fallback: number) {
+  const years = books.flatMap((b) => [b.started_on, b.status === 'read' ? b.finished_on : null]).filter((d): d is string => !!d).map((d) => Number(d.slice(0, 4)));
+  return years.length ? Math.min(fallback, ...years) : fallback;
+}

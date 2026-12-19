@@ -11,6 +11,8 @@ const RETRY_MS = 7 * 24 * 60 * 60 * 1000;
 type Saved = { text: string | null; at: number };
 const memory = new Map<string, Saved>();
 const storageKey = (key: string) => `synopsis:${key}`;
+/** Worth showing as it is: a synopsis, or a "none found" recent enough not to look again yet. */
+const isFresh = (s: Saved | null | undefined): s is Saved => !!s && (!!s.text || Date.now() - s.at < RETRY_MS);
 
 type Wanted = { title: string; author: string; source_key: string | null };
 /** One book's synopsis whoever owns it: the same book has the same blurb. */
@@ -25,12 +27,12 @@ export function useSynopsis(book: Wanted | null): string | null | 'loading' {
   useEffect(() => {
     if (!book || !key) return;
     const cached = memory.get(key);
-    if (cached && (cached.text || Date.now() - cached.at < RETRY_MS)) return;
+    if (isFresh(cached)) return;
     const abort = new AbortController();
     (async () => {
       const raw = await AsyncStorage.getItem(storageKey(key)).catch(() => null);
       const stored = raw ? (JSON.parse(raw) as Saved) : null;
-      if (stored && (stored.text || Date.now() - stored.at < RETRY_MS)) {
+      if (isFresh(stored)) {
         memory.set(key, stored);
         if (!abort.signal.aborted) setFound({ key, text: stored.text });
         return;
@@ -49,6 +51,6 @@ export function useSynopsis(book: Wanted | null): string | null | 'loading' {
   }, [key]);
 
   if (!key) return null;
-  if (known && (known.text || Date.now() - known.at < RETRY_MS)) return known.text;
+  if (isFresh(known)) return known.text;
   return found?.key === key ? found.text : 'loading';
 }

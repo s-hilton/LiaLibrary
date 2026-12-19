@@ -35,7 +35,8 @@ type LibraryState = {
   updateBook: (id: string, patch: Partial<BookInput>) => Promise<void>;
   setBookTags: (id: string, tagIds: string[]) => Promise<void>;
   deleteBook: (id: string) => Promise<void>;
-  startReading: (id: string) => Promise<void>;
+  /** Puts a book on Currently Reading, starting today unless `startedOn` says another day. */
+  startReading: (id: string, startedOn?: string | null) => Promise<void>;
   setStatus: (id: string, status: Exclude<BookStatus, 'reading'>, finishedOn?: string | null) => Promise<void>;
   createTag: (name: string) => Promise<Tag>;
   /**
@@ -51,7 +52,7 @@ type LibraryState = {
 const Ctx = createContext<LibraryState | null>(null);
 
 export const BOOK_COLUMNS =
-  'id,title,author,edition,status,spice,spice_source,spice_checked_at,genre,rating,owned,signed,signed_where,multiple_copies,copy_count,copy_links,finished_on,total_pages,progress_page,progress_percent,progress_minutes,progress_time_kind,total_minutes,progress_updated_at,cover_url,cover_checked_at,source_key,release_date,release_manual,release_checked_at,release_noticed_at,release_popped,sequel_awaited_at,sequel_checked_at,sequel_found,created_at,book_tags(tag_id)';
+  'id,title,author,edition,status,spice,spice_source,spice_checked_at,genre,rating,owned,signed,signed_where,multiple_copies,copy_count,copy_links,started_on,finished_on,total_pages,progress_page,progress_percent,progress_minutes,progress_time_kind,total_minutes,progress_updated_at,cover_url,cover_checked_at,source_key,release_date,release_manual,release_checked_at,release_noticed_at,release_popped,sequel_awaited_at,sequel_checked_at,sequel_found,created_at,book_tags(tag_id)';
 
 export type BookRow = Omit<Book, 'tagIds'> & { book_tags?: { tag_id: string }[] };
 export const toBook = ({ book_tags, ...row }: BookRow): Book => ({
@@ -322,15 +323,23 @@ export function LibraryProvider({ children }: PropsWithChildren) {
       if (library?.current_book_id === id) setLibrary((l) => (l ? { ...l, current_book_id: null } : l));
     },
 
-    async startReading(id) {
+    async startReading(id, startedOn) {
       // Joins any other books in progress; the newly started one settles onto the podium.
-      await updateBook(id, { status: 'reading' });
+      // Starting it (again) starts the clock on how long it takes to read.
+      const already = books.find((b) => b.id === id)?.status === 'reading';
+      await updateBook(id, already && !startedOn ? { status: 'reading' } : { status: 'reading', started_on: startedOn || today() });
       await patchLibrary({ current_book_id: id });
     },
 
     async setStatus(id, status, finishedOn) {
       const patch: Partial<BookInput> = { status };
-      if (status === 'read') patch.finished_on = finishedOn ?? books.find((b) => b.id === id)?.finished_on ?? today();
+      if (status === 'read') {
+        const book = books.find((b) => b.id === id);
+        let finished = finishedOn ?? book?.finished_on ?? today();
+        // A finish date from before this read began belongs to an earlier read: this one ends today.
+        if (book?.started_on && finished < book.started_on) finished = today();
+        patch.finished_on = finished;
+      }
       await updateBook(id, patch);
       if (library?.current_book_id === id) await patchLibrary({ current_book_id: null });
     },
