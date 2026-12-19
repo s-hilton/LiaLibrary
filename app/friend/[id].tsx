@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,10 +9,11 @@ import { DoorIntro } from '@/components/library/Door';
 import { PodiumRoom } from '@/components/library/PodiumRoom';
 import { Synopsis } from '@/components/Synopsis';
 import { goHome, VisitBar, type Where } from '@/components/library/VisitBar';
-import { Body, Button, Flames, Heading, Page, Stars } from '@/components/ui';
+import { Body, Button, ErrorText, Flames, Heading, Page, Stars } from '@/components/ui';
 import { PALETTES, resolveDesign } from '@/lib/design';
 import { serif } from '@/lib/fonts';
-import { BOOK_COLUMNS, toBook, type BookRow } from '@/lib/library';
+import { duplicateKey } from '@/lib/duplicates';
+import { BOOK_COLUMNS, toBook, useLibrary, type BookInput, type BookRow } from '@/lib/library';
 import { useMotion } from '@/lib/motion';
 import { customShelves, shelfLabel } from '@/lib/queries';
 import { formatReleaseDate } from '@/lib/releases';
@@ -106,12 +107,58 @@ export default function FriendLibraryScreen() {
   );
 }
 
-/** A book's details, read only; with its synopsis when its cover was tapped on a bookshelf. */
+/** Your copy of a friend's book, if you have it on any bookcase (whatever the edition). */
+const yourCopy = (mine: Book[], book: Book) => {
+  const key = duplicateKey({ ...book, edition: null });
+  return mine.find((b) => (!!book.source_key && b.source_key === book.source_key) || duplicateKey({ ...b, edition: null }) === key);
+};
+
+/** The book as it goes onto your TBR: what it is, not what your friend made of it (their rating, dates, copies). */
+const tbrCopy = (book: Book): BookInput => ({
+  title: book.title,
+  author: book.author,
+  status: 'tbr',
+  cover_url: book.cover_url,
+  cover_checked_at: book.cover_checked_at,
+  genre: book.genre,
+  total_pages: book.total_pages,
+  source_key: book.source_key,
+  release_date: book.release_date,
+  release_checked_at: book.release_checked_at,
+  // Spice from Readark or an estimate is the book's; a level your friend chose is theirs, so yours is looked up.
+  ...(book.spice != null && book.spice_source ? { spice: book.spice, spice_source: book.spice_source, spice_checked_at: book.spice_checked_at } : {}),
+});
+
+/**
+ * A book's details, read only; with its synopsis when its cover was tapped on a bookshelf, and a
+ * button to put it on your own TBR (or open it, if you have it already).
+ */
 function BookPeek({ book, synopsis, library, onClose }: { book: Book | null; synopsis: boolean; library: Library; onClose: () => void }) {
   const p = PALETTES[resolveDesign(library.design).palette];
+  const mine = useLibrary();
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const have = book ? yourCopy(mine.books, book) : undefined;
+
+  const add = async () => {
+    if (!book) return;
+    setAdding(true);
+    setError(null);
+    try {
+      await mine.addBook(tbrCopy(book));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAdding(false);
+    }
+  };
+  const close = () => {
+    setError(null);
+    onClose();
+  };
   return (
-    <Modal visible={!!book} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close">
+    <Modal visible={!!book} transparent animationType="fade" onRequestClose={close}>
+      <Pressable style={styles.scrim} onPress={close} accessibilityLabel="Close">
         {book && (
           <Pressable style={[styles.sheet, { backgroundColor: p.paper }]} onPress={() => {}}>
             <View style={{ flexDirection: 'row', gap: 14 }}>
@@ -133,7 +180,27 @@ function BookPeek({ book, synopsis, library, onClose }: { book: Book | null; syn
                 <Synopsis book={book} />
               </ScrollView>
             )}
-            <Button label="Close" kind="secondary" onPress={onClose} style={{ marginTop: 14 }} />
+            {have ? (
+              <>
+                <Body muted style={{ marginTop: 14, fontSize: 13 }}>
+                  {have.status === 'tbr' ? 'On your TBR' : `In your library, on ${shelfLabel(have.status, mine.library)}`}
+                </Body>
+                <Button
+                  label="Open in your library"
+                  icon="bookshelf"
+                  kind="secondary"
+                  onPress={() => {
+                    close();
+                    router.push({ pathname: '/book/[id]', params: { id: have.id } });
+                  }}
+                  style={{ marginTop: 8 }}
+                />
+              </>
+            ) : (
+              <Button label="Add to my TBR" icon="bookmark-plus-outline" busy={adding} onPress={add} style={{ marginTop: 14 }} />
+            )}
+            <ErrorText>{error}</ErrorText>
+            <Button label="Close" kind="secondary" onPress={close} style={{ marginTop: 10 }} />
           </Pressable>
         )}
       </Pressable>
